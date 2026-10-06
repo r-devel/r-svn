@@ -218,6 +218,21 @@ local({
 ## vectors are checked (e.g. under ASan at -O0), in R <= 4.6.2
 
 
+## memDecompress(type = "gzip") with libdeflate allocated the uncompressed
+## size recorded in the gzip trailer before decoding anything, so a small
+## stream claiming 4 GB could exhaust memory (found by fuzzing)
+x <- as.raw(rep(0L, 1000))
+tf <- tempfile(fileext = ".gz")
+con <- gzfile(tf, "wb"); writeBin(x, con); close(con)
+g <- readBin(tf, "raw", file.size(tf)); unlink(tf)
+stopifnot(identical(memDecompress(g, "gzip"), x))
+g[length(g) - 3:0] <- as.raw(0xff)              # ISIZE = 2^32 - 1
+vs <- mem.maxVSize(); invisible(mem.maxVSize(1024))
+r <- tryCatch(memDecompress(g, "gzip"), error = conditionMessage)
+invisible(mem.maxVSize(vs))
+stopifnot(is.character(r), !grepl("memory limit", r, fixed = TRUE))
+## tried to allocate 4 GB in R <= 4.6.2
+
 
 ## parse_Rd() with a user macro whose expansion ends by calling itself -- PR#19348
 for (txt in c("\\newcommand{\\foo}{\\foo}\\foo", "\\newcommand{\\foo}{x\\foo}\\foo",
