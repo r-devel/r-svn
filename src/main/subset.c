@@ -67,7 +67,13 @@ static R_INLINE SEXP VECTOR_ELT_FIX_NAMED(SEXP y, R_xlen_t i) {
 */
 
 #define EXTRACT_SUBSET_LOOP(STDCODE, NACODE) do { \
-	if (TYPEOF(indx) == INTSXP) {		  \
+	if (compact_indx) {			  \
+	    ii = c_start;			  \
+	    for (i = 0; i < n; i++, ii += c_inc) {\
+		STDCODE;			  \
+	    }					  \
+	}					  \
+	else if (TYPEOF(indx) == INTSXP) {	  \
 	    const int *pindx = INTEGER_RO(indx);  \
 	    for (i = 0; i < n; i++) {		  \
 		ii = pindx[i];			  \
@@ -129,6 +135,17 @@ attribute_hidden SEXP ExtractSubset(SEXP x, SEXP indx, SEXP call)
     n = XLENGTH(indx);
     nx = xlength(x);
     int mode = TYPEOF(x);
+
+    R_xlen_t c_start = 0, c_inc = 0;
+    Rboolean compact_indx = FALSE;
+    if (ALTREP(indx)) {
+	R_xlen_t c_n, c_i0, c_i1;
+	if (R_compact_index_bounds(indx, nx, &c_n, &c_i0, &c_i1)) {
+	    compact_indx = TRUE;
+	    c_start = c_i0 - 1;
+	    c_inc = c_i0 <= c_i1 ? 1 : -1;
+	}
+    }
 
     /* protect allocation in case _ELT operations need to allocate */
     PROTECT(result = allocVector(mode, n));
