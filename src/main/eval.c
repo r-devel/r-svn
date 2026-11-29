@@ -6867,7 +6867,11 @@ typedef struct {
 #define GET_FOR_LOOP_INFO() ((R_loopinfo_t *) RAW0(GETSTACK_SXPVAL(-2)))
 #define GET_FOR_LOOP_BINDING() GETSTACK_SXPVAL(-3)
 #define GET_FOR_LOOP_SEQ() GETSTACK_SXPVAL(-4)
-#define SET_FOR_LOOP_SEQ(v) SETSTACK(-4, v);
+/* A pairlist is traversed with a cursor kept in the loop value slot.
+   The sequence slot is below R_BCProtTop for the whole loop, so its
+   link count may already be committed and it must keep its value. */
+#define GET_FOR_LOOP_CURSOR() GETSTACK_SXPVAL(-1)
+#define SET_FOR_LOOP_CURSOR(v) SETSTACK_NLNK(-1, v)
 #define SET_FOR_LOOP_BCPROT_OFFSET(v) SETSTACK_INTEGER(-5, (int) (v))
 #define GET_FOR_LOOP_BCPROT_OFFSET() GETSTACK_IVAL_PTR(R_BCNodeStackTop - 5)
 #define INSERT_FOR_LOOP_BCPROT_OFFSET() do {				\
@@ -7717,6 +7721,9 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	    INCREMENT_NAMED(value);
 	    BCNPUSH_NLNK(value);
 	    break;
+	case LISTSXP:
+	    BCNPUSH_NLNK(seq);
+	    break;
 	default: BCNPUSH(R_NilValue);
 	}
 	/* the seq, binding cell, and value on the stack are now boxed */
@@ -7821,10 +7828,13 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	    ENSURE_NAMEDMAX(value);
 	    break;
 	  case LISTSXP:
-	    value = CAR(seq);
-	    SET_FOR_LOOP_SEQ(CDR(seq));
-	    ENSURE_NAMEDMAX(value);
-	    break;
+	    {
+		SEXP cursor = GET_FOR_LOOP_CURSOR();
+		value = CAR(cursor);
+		SET_FOR_LOOP_CURSOR(CDR(cursor));
+		ENSURE_NAMEDMAX(value);
+		break;
+	    }
 	  default:
 	    error(_("invalid sequence argument in for loop"));
 	  }
