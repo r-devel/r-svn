@@ -4676,6 +4676,21 @@ stopifnot(.Internal(refcnt(pl)) == old_plr)
 ## the first cell gained a reference in R <= 4.6.x; with break, a later one lost one
 
 
+## leaving a for() loop by return() or an error drops its reference to the sequence
+x <- numeric(3)
+old_xr <- .Internal(refcnt(x))
+f <- compiler::cmpfun(function() for (v in x) for (w in x) return(NULL))
+g <- compiler::cmpfun(function() for (v in x) stop("boom"))
+f()
+try(g(), silent = TRUE)
+stopifnot(.Internal(refcnt(x)) == old_xr)
+e <- new.env()
+eval(quote(for (v in x) for (w in x) return(NULL)), e) # not byte-compiled
+try(eval(quote(for (v in x) stop("boom")), e), silent = TRUE)
+stopifnot(.Internal(refcnt(x)) == old_xr)
+## each loop left that way kept a reference in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

@@ -2759,6 +2759,13 @@ static R_INLINE Rboolean SET_BINDING_VALUE(SEXP loc, SEXP value) {
 	return FALSE;
 }
 
+/* Drops the links count held on a for() loop's sequence when a jump,
+   such as a return or an error, passes the loop's context. */
+static void for_cleanup(void *data)
+{
+    DECREMENT_LINKS((SEXP) data);
+}
+
 attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
     /* Need to declare volatile variables whose values are relied on
@@ -2823,6 +2830,8 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
 
     begincontext(&cntxt, CTXT_LOOP, R_NilValue, rho, R_BaseEnv, R_NilValue,
 		 R_NilValue);
+    cntxt.cend = &for_cleanup;
+    cntxt.cenddata = val;
     switch (SETJMP(cntxt.cjmpbuf)) {
     case CTXT_BREAK: goto for_break;
     case CTXT_NEXT: goto for_next;
@@ -7710,9 +7719,6 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	loopinfo->symbol = symbol;
 	BCNPUSH(value);
 
-	/* bump up links count of seq to avoid modification by loop code */
-	INCREMENT_LINKS(seq);
-
 	/* place initial loop variable value object on stack */
 	switch(TYPEOF(seq)) {
 	case LGLSXP:
@@ -7734,6 +7740,12 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 
 	SET_FOR_LOOP_BCPROT_OFFSET(R_BCProtTop - R_BCNodeStackBase);
 	INCLNK_stack(R_BCNodeStackTop);
+
+	/* Commit now, to bump up the links count of seq and so avoid
+	   modification by loop code. Counting the stack's reference,
+	   rather than a separate one, means that every way of leaving
+	   the loop drops it again. */
+	INCLNK_stack_commit();
 
 	BC_CHECK_SIGINT();
 	pc = codebase + label;
@@ -7850,8 +7862,6 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
       {
 	int offset = GET_FOR_LOOP_BCPROT_OFFSET();
 	DECLNK_stack(R_BCNodeStackBase + offset);
-	SEXP seq = GET_FOR_LOOP_SEQ();
-	DECREMENT_LINKS(seq);
 	R_BCNodeStackTop -= FOR_LOOP_STATE_SIZE - 1;
 	SETSTACK(-1, R_NilValue);
 	NEXT();
