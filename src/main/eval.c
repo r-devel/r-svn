@@ -3269,9 +3269,18 @@ static void enterAssignFcnSymbol(SEXP fun, SEXP val)
     defineVar(fun, val, R_ReplaceFunsTable);
 }
 
+typedef struct {
+    SEXP rho;
+    SEXP rhs; /* counted once more for the assignment, or NULL */
+} assign_cleanup_t;
+
 static void tmp_cleanup(void *data)
 {
-    unbindVar(R_TmpvalSymbol, (SEXP) data);
+    assign_cleanup_t *cleanup = data;
+
+    unbindVar(R_TmpvalSymbol, cleanup->rho);
+    if (cleanup->rhs != NULL)
+	DECREMENT_REFCNT(cleanup->rhs);
 }
 
 /* This macro stores the current assignment target in the saved
@@ -3388,10 +3397,6 @@ static SEXP applydefine(SEXP call, SEXP op, SEXP args, SEXP rho)
     INCLNK_stack_commit();
 
     PROTECT(saverhs = rhs = eval(CADR(args), rho));
-#ifdef SWITCH_TO_REFCNT
-    int refrhs = MAYBE_REFERENCED(saverhs);
-    if (refrhs) INCREMENT_REFCNT(saverhs);
-#endif
 
     /*  FIXME: We need to ensure that this works for hashed
 	environments.  This code only works for unhashed ones.  the
@@ -3460,10 +3465,21 @@ static SEXP applydefine(SEXP call, SEXP op, SEXP args, SEXP rho)
     /* Now set up a context to remove it when we are done, even in the
      * case of an error.  This all helps error() provide a better call.
      */
+    assign_cleanup_t cleanup = { rho, NULL };
     begincontext(&cntxt, CTXT_CCODE, call, R_BaseEnv, R_BaseEnv,
 		 R_NilValue, R_NilValue);
     cntxt.cend = &tmp_cleanup;
-    cntxt.cenddata = rho;
+    cntxt.cenddata = &cleanup;
+
+#ifdef SWITCH_TO_REFCNT
+    /* Counted here, and not where the RHS is evaluated, so that
+       tmp_cleanup() drops the count if the assignment fails. */
+    int refrhs = MAYBE_REFERENCED(saverhs);
+    if (refrhs) {
+	INCREMENT_REFCNT(saverhs);
+	cleanup.rhs = saverhs;
+    }
+#endif
 
     /*  Do a partial evaluation down through the LHS. */
     R_varloc_t lhsloc;
@@ -4794,6 +4810,24 @@ static SEXP seq_int(int n1, int n2)
 
 #define GETSTACK_FLAGS(n) (R_BCNodeStackTop[n].flags)
 #define SETSTACK_FLAGS(n, v) (R_BCNodeStackTop[n].flags = (v))
+
+/* A complex assignment counts its right-hand side value once more
+   while it runs. The count is the one for the value's stack slot,
+   taken by protecting the stack up to that slot, so that a jump out of
+   the assignment drops it as well. The slot's flags hold the
+   R_BCProtTop to go back to, as an offset plus one; zero means that
+   no count was taken. */
+#define LINK_ASSIGN_RHS() do {                                          \
+        int __off__ = (int) (R_BCProtTop - R_BCNodeStackBase);          \
+        SETSTACK_FLAGS(-1, __off__ + 1);                                \
+        INCLNK_stack(R_BCNodeStackTop);                                 \
+    } while (0)
+
+#define UNLINK_ASSIGN_RHS() do {                                        \
+        int __flags__ = GETSTACK_FLAGS(-1);                             \
+        if (__flags__)                                                  \
+            DECLNK_stack(R_BCNodeStackBase + (__flags__ - 1));          \
+    } while (0)
 
 static R_INLINE SEXP GETSTACK_PTR_TAG(R_bcstack_t *s)
 {
@@ -8229,14 +8263,14 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
     OP(DOTSERR, 0): error(_("'...' used in an incorrect context"));
     OP(STARTASSIGN, 1):
       {
-	INCLNK_stack_commit();
+	SETSTACK_FLAGS(-1, 0);
 	if (IS_STACKVAL_BOXED(-1)) {
 	    SEXP saverhs = GETSTACK(-1);
 	    FIXUP_RHS_NAMED(saverhs);
-	    int refrhs = MAYBE_REFERENCED(saverhs);
-	    SETSTACK_FLAGS(-1, refrhs);
-	    if (refrhs) INCREMENT_REFCNT(saverhs);
+	    if (MAYBE_REFERENCED(saverhs))
+		LINK_ASSIGN_RHS();
 	}
+	INCLNK_stack_commit();
 	int sidx = GETOP();
 	SEXP symbol = GETCONST(constants, sidx);
 	SEXP cell = GET_BINDING_CELL_CACHE(symbol, rho, vcache, sidx);
@@ -8293,10 +8327,9 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	if (IS_STACKVAL_BOXED(-1)) {
 	    SEXP saverhs = GETSTACK(-1);
 	    INCREMENT_NAMED(saverhs);
-	    int refrhs = GETSTACK_FLAGS(-1);
-	    if (refrhs) DECREMENT_REFCNT(saverhs);
 	}
 #endif
+	UNLINK_ASSIGN_RHS();
 	NEXT();
       }
     OP(STARTSUBSET, 2): DO_STARTDISPATCH("[");
@@ -8444,6 +8477,11 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
       }
     OP(STARTASSIGN2, 1):
       {
+	SETSTACK_FLAGS(-1, 0);
+	if (IS_STACKVAL_BOXED(-1)) {
+	    FIXUP_RHS_NAMED(GETSTACK(-1));
+	    LINK_ASSIGN_RHS();
+	}
 	INCLNK_stack_commit();
 	SEXP symbol = GETCONST(constants, GETOP());
 	R_varloc_t loc = R_findVarLoc(symbol, rho);
@@ -8462,10 +8500,6 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	BCNDUP3RD();
 	/* top four stack entries are now
 	   RHS value, LHS cell, LHS value, RHS value */
-	if (IS_STACKVAL_BOXED(-1)) {
-	    FIXUP_RHS_NAMED(GETSTACK(-1));
-	    INCREMENT_REFCNT(GETSTACK(-1));
-	}
 	NEXT();
       }
     OP(ENDASSIGN2, 1):
@@ -8486,7 +8520,7 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 #else
 	INCREMENT_NAMED(GETSTACK(-1));
 #endif
-	DECREMENT_REFCNT(GETSTACK(-1));
+	UNLINK_ASSIGN_RHS();
 	NEXT();
       }
     OP(SETTER_CALL, 2):
