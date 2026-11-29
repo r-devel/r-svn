@@ -176,6 +176,13 @@ stopifnot(idop(NULL, NULL), ! idop(NULL, list()),
           idop(1:3, c(1L, 2L, 3L)), ! idop(1L, 1), ! idop(1L, asS4(1L)),
           idop(e1, e1), ! idop(e1, e2), idop(0, -0), ! idop(NA_real_, NaN))
 
+## closures that differ only in their environments are not identical
+mkclo <- function() function(x) x
+clo1 <- mkclo()
+clo2 <- mkclo()
+stopifnot(! idop(clo1, clo2), ! idref(clo1, clo2),
+          identical(clo1, clo2, ignore.environment = TRUE))
+
 ## operands the interpreter keeps unboxed on its stack
 idimm <- cmpfun(function(i, d, n) {
     c(identical(i + 1L, 2L), identical(i, 1L), identical(1L, i),
@@ -193,7 +200,7 @@ stopifnot(identical(idimm(1L, 1, 1L),
                       FALSE, TRUE, TRUE)))
 
 ## visibility, and use as a condition
-idvis <- cmpfun(function(x) { invisible(x); identical(x, x) })
+idvis <- cmpfun(function(x) identical(x, invisible(x)))
 stopifnot(withVisible(idvis(1))$visible)
 idif <- cmpfun(function(x) if (identical(x, quote(expr = ))) "missing" else "not")
 stopifnot(idif(quote(expr = )) == "missing", idif(quote(a)) == "not",
