@@ -593,6 +593,113 @@ attribute_hidden SEXP R_compact_intrange(R_xlen_t n1, R_xlen_t n2)
 	return new_compact_intseq(n, (int) n1, n1 <= n2 ? 1 : -1);
 }
 
+/* Exact integer limit for IEEE 754 binary64 (2^53). */
+#define COMPACT_REALSEQ_EXACT_MAX 9007199254740992.0
+
+static Rboolean
+compact_index_bounds(SEXP s, R_xlen_t nx,
+		     R_xlen_t *ns_out, R_xlen_t *i0_out, R_xlen_t *i1_out)
+{
+    if (R_altrep_inherits(s, R_compact_intseq_class)) {
+#ifdef COMPACT_INTSEQ_MUTABLE
+	if (COMPACT_SEQ_EXPANDED(s) != R_NilValue)
+	    return FALSE;
+#endif
+	SEXP info = COMPACT_SEQ_INFO(s);
+	R_xlen_t ns = COMPACT_INTSEQ_INFO_LENGTH(info);
+	if (ns <= 0 || ns > nx)
+	    return FALSE;
+	R_xlen_t i0 = COMPACT_INTSEQ_INFO_FIRST(info);
+	int inc = COMPACT_INTSEQ_INFO_INCR(info);
+	R_xlen_t i1 = i0 + inc * (ns - 1);
+	R_xlen_t imin = inc > 0 ? i0 : i1;
+	R_xlen_t imax = inc > 0 ? i1 : i0;
+	if (imin < 1 || imax > nx)
+	    return FALSE;
+	*ns_out = ns;
+	*i0_out = i0;
+	*i1_out = i1;
+	return TRUE;
+    }
+    else if (R_altrep_inherits(s, R_compact_realseq_class)) {
+#ifdef COMPACT_REALSEQ_MUTABLE
+	if (COMPACT_SEQ_EXPANDED(s) != R_NilValue)
+	    return FALSE;
+#endif
+	SEXP info = COMPACT_SEQ_INFO(s);
+	R_xlen_t ns = COMPACT_REALSEQ_INFO_LENGTH(info);
+	if (ns <= 0 || ns > nx)
+	    return FALSE;
+	double d0 = COMPACT_REALSEQ_INFO_FIRST(info);
+	double inc = COMPACT_REALSEQ_INFO_INCR(info);
+	if (!(d0 >= 1.0 && d0 <= (double) nx && trunc(d0) == d0))
+	    return FALSE;
+	double d1 = d0 + inc * (double)(ns - 1);
+	if (!(d1 >= 1.0 && d1 <= (double) nx))
+	    return FALSE;
+	*ns_out = ns;
+	*i0_out = (R_xlen_t) d0;
+	*i1_out = (R_xlen_t) d1;
+	return TRUE;
+    }
+    return FALSE;
+}
+
+static SEXP compact_intseq_subset(SEXP x, SEXP s)
+{
+#ifdef COMPACT_INTSEQ_MUTABLE
+    if (COMPACT_SEQ_EXPANDED(x) != R_NilValue)
+	return NULL;
+#endif
+    SEXP info = COMPACT_SEQ_INFO(x);
+    R_xlen_t nx = COMPACT_INTSEQ_INFO_LENGTH(info);
+    R_xlen_t ns, i0, i1;
+    if (!compact_index_bounds(s, nx, &ns, &i0, &i1))
+	return NULL;
+    int x0 = COMPACT_INTSEQ_INFO_FIRST(info);
+    int xinc = COMPACT_INTSEQ_INFO_INCR(info);
+    int new_first = (int)(x0 + xinc * (i0 - 1));
+    int new_inc = i0 <= i1 ? xinc : -xinc;
+    return new_compact_intseq(ns, new_first, new_inc);
+}
+
+static SEXP compact_realseq_subset(SEXP x, SEXP s)
+{
+#ifdef COMPACT_REALSEQ_MUTABLE
+    if (COMPACT_SEQ_EXPANDED(x) != R_NilValue)
+	return NULL;
+#endif
+    SEXP info = COMPACT_SEQ_INFO(x);
+    R_xlen_t nx = COMPACT_REALSEQ_INFO_LENGTH(info);
+    if (nx <= 0 || nx > R_XLEN_T_MAX)
+	return NULL;
+    R_xlen_t ns, i0, i1;
+    if (!compact_index_bounds(s, nx, &ns, &i0, &i1))
+	return NULL;
+    double x0 = COMPACT_REALSEQ_INFO_FIRST(info);
+    double xinc = COMPACT_REALSEQ_INFO_INCR(info);
+    double dn = (double)(nx - 1);
+    if (!(trunc(x0) == x0 &&
+	  (xinc > 0 ? (x0 >= -COMPACT_REALSEQ_EXACT_MAX &&
+		       x0 <= COMPACT_REALSEQ_EXACT_MAX - dn)
+		    : (x0 <= COMPACT_REALSEQ_EXACT_MAX &&
+		       x0 >= -COMPACT_REALSEQ_EXACT_MAX + dn))))
+	return NULL;
+    double new_first = x0 + xinc * (double)(i0 - 1);
+    double new_inc = i0 <= i1 ? xinc : -xinc;
+    return new_compact_realseq(ns, new_first, new_inc);
+}
+
+attribute_hidden SEXP R_compact_seq_subset(SEXP x, SEXP s)
+{
+    if (R_altrep_inherits(x, R_compact_intseq_class))
+	return compact_intseq_subset(x, s);
+    else if (R_altrep_inherits(x, R_compact_realseq_class))
+	return compact_realseq_subset(x, s);
+    else
+	return NULL;
+}
+
 
 /**
  ** Deferred String Coercions

@@ -753,6 +753,7 @@ const void *ALTVEC_DATAPTR_RO(SEXP x);
 const void *ALTVEC_DATAPTR_OR_NULL(SEXP x);
 SEXP ALTVEC_EXTRACT_SUBSET(SEXP x, SEXP indx, SEXP call);
 Rboolean R_is_compact_intseq(SEXP x);
+SEXP R_compact_seq_subset(SEXP x, SEXP s);
 void *(STDVEC_DATAPTR)(SEXP x);
 
 /* data access */
