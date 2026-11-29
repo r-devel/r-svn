@@ -3664,10 +3664,15 @@ cmpIdentical <- function(e, cb, cntxt) {
         ! identical(args[-(1:2)], identicalDefaultOptions))
         cmpDotInternalCall(call, cb, cntxt)
     else {
+        needInc <- typeof(args[[2]]) %in% c("symbol", "language")
         ncntxt <- make.nonTailCallContext(cntxt)
         cmp(args[[1]], cb, ncntxt)
+        if (needInc)
+            cb$putcode(INCLNK.OP)
         ncntxt <- make.argContext(cntxt)
         cmp(args[[2]], cb, ncntxt)
+        if (needInc)
+            cb$putcode(DECLNK.OP)
         cb$putcode(IDENTICAL.OP)
         if (cntxt$tailcall)
             cb$putcode(RETURN.OP)
@@ -3675,6 +3680,17 @@ cmpIdentical <- function(e, cb, cntxt) {
     }
 }
 @ %def cmpIdentical
+The [[.Internal]] call keeps a link to each argument value in its
+argument list.  Here the first value waits on the stack while the
+second one is computed, and that computation, or a promise it forces,
+may release the last reference to the first value and then reuse it
+for a result, as in
+\begin{verbatim}
+identical(x, x + { x <- NULL; 1 })
+\end{verbatim}
+[[INCLNK]] and [[DECLNK]] instructions therefore protect the first
+value unless the second argument is a constant.
+
 The option values are taken from the [[.Internal]] call produced by
 [[inlineSimpleInternalCall]], so it does not matter whether they come
 from the defaults in the definition of [[identical]] or are given in

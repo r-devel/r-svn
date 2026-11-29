@@ -108,16 +108,43 @@ stopifnot(all(sapply(compiler:::safeBaseInternals,
 stopifnot(compiler:::is.simpleInternal(identical))
 stopifnot(checkCode(quote(identical(x, y)),
                     c(GETVAR.OP, 1L,
+                      INCLNK.OP,
                       GETVAR.OP, 2L,
+                      DECLNK.OP,
                       IDENTICAL.OP,
                       RETURN.OP),
                     optimize = 3))
 stopifnot(checkCode(quote(identical(y = y, x = x, num.eq = TRUE)),
                     c(GETVAR.OP, 1L,
+                      INCLNK.OP,
                       GETVAR.OP, 2L,
+                      DECLNK.OP,
                       IDENTICAL.OP,
                       RETURN.OP),
                     optimize = 3))
+stopifnot(checkCode(quote(identical(x, NULL)),
+                    c(GETVAR.OP, 1L,
+                      LDNULL.OP,
+                      IDENTICAL.OP,
+                      RETURN.OP),
+                    optimize = 3))
+
+## x is evaluated before y, whatever the order in the call
+idorder <- cmpfun(function() { v <- 0L; identical(y = v, x = (v <- 1L)) })
+stopifnot(idorder())
+
+## the first value is protected while the second one is computed
+idprot <- cmpfun(function() {
+    x <- vector("double", 2L)
+    identical(x, x + { x <- NULL; 1 })
+})
+stopifnot(! idprot())
+idprot <- cmpfun(function() {
+    x <- vector("double", 2L)
+    delayedAssign("y", x + { x <- NULL; 1 })
+    identical(x, y)
+})
+stopifnot(! idprot())
 usesIdenticalOp <- function(expr) {
     v <- compile(expr, options = list(optimize = 3))
     compiler:::IDENTICAL.OP %in% .Internal(disassemble(v))[[2]][-1]
