@@ -4651,6 +4651,18 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## a complex assignment two byte-compiled calls down keeps reference counts
+h <- compiler::cmpfun(function() { y <- c(1, 2, 3); y[1] <- 0; y })
+g <- compiler::cmpfun(function() h())
+f <- compiler::cmpfun(function() {
+    x <- c(1, 2, 3)
+    x + g() # 'x' waits on the stack while h() assigns
+    .Internal(refcnt(x))
+})
+stopifnot(identical(f(), 1L))
+## the count was 2 in R <= 4.6.x, so later updates of 'x' copied it
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

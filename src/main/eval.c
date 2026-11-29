@@ -7207,7 +7207,6 @@ struct bcEval_globals {
     int old_current_opcode;
 #endif
     R_bcstack_t *old_bcprot_top;
-    R_bcstack_t *old_bcprot_committed; // **** not sure this is really needed
     int oldevdepth;
 };
 
@@ -7223,7 +7222,6 @@ static R_INLINE void save_bcEval_globals(struct bcEval_globals *g)
     g->old_current_opcode = current_opcode;
 #endif
     g->old_bcprot_top = R_BCProtTop;
-    g->old_bcprot_committed = R_BCProtCommitted;
     g->oldevdepth = R_EvalDepth;
     INCREMENT_BCSTACK_LINKS();
 }
@@ -7233,7 +7231,6 @@ static R_INLINE void restore_bcEval_globals(struct bcEval_globals *g)
     R_BCNodeStackTop = R_BCProtTop;
     DECREMENT_BCSTACK_LINKS(g->old_bcprot_top);
     R_EvalDepth = g->oldevdepth;
-    R_BCProtCommitted = g->old_bcprot_committed;
     R_BCNodeStackTop = g->oldntop;
     R_BCIntActive = g->oldbcintactive;
     R_BCbody = g->oldbcbody;
