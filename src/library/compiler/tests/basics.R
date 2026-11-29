@@ -207,9 +207,13 @@ stopifnot(idif(quote(expr = )) == "missing", idif(quote(a)) == "not",
           idif(NULL) == "not")
 
 
-## quote() is compiled to a constant load
-stopifnot(checkCode(quote(quote(x + y)),
+## quote() of a symbol or a constant is compiled to a constant load
+stopifnot(checkCode(quote(quote(x)),
                     c(LDCONST.OP, 1L,
+                      RETURN.OP),
+                    optimize = 3),
+          checkCode(quote(quote(x + y)),
+                    c(CALLSPECIAL.OP, 0L,
                       RETURN.OP),
                     optimize = 3),
           checkCode(quote(quote(expr = )),
@@ -242,11 +246,23 @@ qerr <- cmpfun(function(which)
 for (i in 1:3)
     stopifnot(inherits(tryCatch(qerr(i), error = identity), "error"))
 
-## the constant is not modified through the value of quote()
+## the quoted call is not modified through the value of quote()
 qmod <- cmpfun(function() {
     x <- quote(f(a))
     x[[1]] <- quote(g)
     list(x, quote(f(a)))
 })
 stopifnot(identical(qmod(), list(quote(g(a)), quote(f(a)))))
+
+## a quoted call is not an object the compiled code uses as a call:
+## evaluating it must not assign in place
+qset <- cmpfun(function() {
+    v <- list(a = 0L)
+    v$a <- 1L
+    quote(`$<-`(`*tmp*`, a, value = 1L))
+})
+`*tmp*` <- list(a = 0L)
+stopifnot(identical(eval(qset()), list(a = 1L)),
+          identical(`*tmp*`, list(a = 0L)))
+rm(`*tmp*`)
 stopifnot(withVisible(cmpfun(function(x) { invisible(x); quote(a) })(1))$visible)
