@@ -4671,6 +4671,8 @@ old_plr <- .Internal(refcnt(pl))
 f <- compiler::cmpfun(function(p) for (v in p) NULL)
 f(pl)
 stopifnot(.Internal(refcnt(pl)) == old_plr)
+local(for (v in pl) NULL) # not byte-compiled
+stopifnot(.Internal(refcnt(pl)) == old_plr)
 ## the first cell gained a reference in R <= 4.6.x; with break, a later one lost one
 
 

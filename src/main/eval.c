@@ -2768,7 +2768,7 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
        to be safe we declare them volatile as well. */
     volatile R_xlen_t i = 0, n;
     volatile int bgn;
-    volatile SEXP v, val, cell;
+    volatile SEXP v, val, cell, cursor;
     int dbg, val_type;
     SEXP sym, body;
     RCNTXT cntxt;
@@ -2815,6 +2815,10 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
     /* bump up links count of sequence to avoid modification by loop code */
     INCREMENT_LINKS(val);
 
+    /* a pairlist is traversed with a cursor, so that 'val' still names
+       the cell to decrement at the end */
+    cursor = val;
+
     PROTECT_WITH_INDEX(v = R_NilValue, &vpi);
 
     begincontext(&cntxt, CTXT_LOOP, R_NilValue, rho, R_BaseEnv, R_NilValue,
@@ -2839,9 +2843,9 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
 
 	case LISTSXP:
 	    /* make sure loop variable is not modified via other vars */
-	    ENSURE_NAMEDMAX(CAR(val));
-	    defineVar(sym, CAR(val), rho);
-	    val = CDR(val);
+	    ENSURE_NAMEDMAX(CAR(cursor));
+	    defineVar(sym, CAR(cursor), rho);
+	    cursor = CDR(cursor);
 	    break;
 
 	default:
