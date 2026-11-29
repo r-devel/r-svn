@@ -4668,12 +4668,17 @@ stopifnot(identical(f(), 0L))
 ## for() over a pairlist keeps the reference counts of its cells
 pl <- pairlist(1, 2, 3)
 old_plr <- .Internal(refcnt(pl))
-f <- compiler::cmpfun(function(p) for (v in p) NULL)
-f(pl)
-stopifnot(.Internal(refcnt(pl)) == old_plr)
-local(for (v in pl) NULL) # not byte-compiled
-stopifnot(.Internal(refcnt(pl)) == old_plr)
-## the first cell gained a reference in R <= 4.6.x; with break, a later one lost one
+loops <- list(function() for (v in pl) NULL,
+              function() for (v in pl) if (v == 2) break,
+              ## break in a promise, so that the compiled loop needs a context
+              function() for (v in pl) identity(if (v == 2) break else h()))
+for (f in loops) {
+    compiler::cmpfun(f)()
+    stopifnot(.Internal(refcnt(pl)) == old_plr)
+    eval(body(f), new.env()) # not byte-compiled
+    stopifnot(.Internal(refcnt(pl)) == old_plr)
+}
+## the first cell gained a reference in R <= 4.6.x
 
 
 ## leaving a for() loop by return() or an error drops its reference to the sequence
