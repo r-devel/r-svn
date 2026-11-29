@@ -999,7 +999,8 @@ static void forcePromise(SEXP e)
  * the AST interpreter, STARTASSIGN/STARTASSIGN2 and INCLNK/INCLNKSTK
  * in the byte code interpreter. Deferring until needed avoids the
  * cost of incrementing and decrementing for code written in a
- * functional style.
+ * functional style. STARTFOR commits as well: that is what keeps
+ * loop code from modifying the loop's sequence.
  */
 
 static R_bcstack_t *R_BCProtCommitted;
@@ -2819,9 +2820,6 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
     PROTECT(cell = GET_BINDING_CELL(sym, rho));
     bgn = BodyHasBraces(body);
 
-    /* bump up links count of sequence to avoid modification by loop code */
-    INCREMENT_LINKS(val);
-
     /* a pairlist is traversed with a cursor, so that 'val' still names
        the cell to decrement at the end */
     cursor = val;
@@ -2830,6 +2828,11 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
 
     begincontext(&cntxt, CTXT_LOOP, R_NilValue, rho, R_BaseEnv, R_NilValue,
 		 R_NilValue);
+
+    /* Bump up links count of sequence to avoid modification by loop
+       code. This comes after anything that can fail, as only a jump
+       that passes the context drops the count again. */
+    INCREMENT_LINKS(val);
     cntxt.cend = &for_cleanup;
     cntxt.cenddata = val;
     switch (SETJMP(cntxt.cjmpbuf)) {
@@ -6881,8 +6884,8 @@ typedef struct {
 #define GET_FOR_LOOP_BINDING() GETSTACK_SXPVAL(-3)
 #define GET_FOR_LOOP_SEQ() GETSTACK_SXPVAL(-4)
 /* A pairlist is traversed with a cursor kept in the loop value slot.
-   The sequence slot is below R_BCProtTop for the whole loop, so its
-   link count may already be committed and it must keep its value. */
+   The link count of the sequence slot is committed for the whole
+   loop, so the slot must keep its value. */
 #define GET_FOR_LOOP_CURSOR() GETSTACK_SXPVAL(-1)
 #define SET_FOR_LOOP_CURSOR(v) SETSTACK_NLNK(-1, v)
 #define SET_FOR_LOOP_BCPROT_OFFSET(v) SETSTACK_INTEGER(-5, (int) (v))
