@@ -4652,15 +4652,16 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 
 
 ## a complex assignment two byte-compiled calls down keeps reference counts
-h <- compiler::cmpfun(function() { y <- c(1, 2, 3); y[1] <- 0; y })
+h <- compiler::cmpfun(function() { y <- numeric(3); y[1] <- 1; y })
 g <- compiler::cmpfun(function() h())
 f <- compiler::cmpfun(function() {
-    x <- c(1, 2, 3)
+    x <- numeric(3) # not c(1, 2, 3), which can be folded to a constant
+    old_xr <- .Internal(refcnt(x))
     x + g() # 'x' waits on the stack while h() assigns
-    .Internal(refcnt(x))
+    .Internal(refcnt(x)) - old_xr
 })
-stopifnot(identical(f(), 1L))
-## the count was 2 in R <= 4.6.x, so later updates of 'x' copied it
+stopifnot(identical(f(), 0L))
+## the count grew by 1 in R <= 4.6.x, so later updates of 'x' copied it
 
 
 
