@@ -2557,21 +2557,21 @@ setInlineHandler("return", function(e, cb, cntxt) {
 \subsection{The [[quote]] function}
 A call to [[quote]] returns its argument without evaluating it, so the
 value of the call is known at compile time.  If the argument is a
-symbol or a constant then the value can be loaded as a constant.  This
-avoids a [[SPECIAL]] call for expressions like
+symbol then the value is loaded as a constant.  This avoids a
+[[SPECIAL]] call for expressions like
 \begin{verbatim}
 identical(x, quote(expr = ))
 \end{verbatim}
 where the argument of [[quote]] is the empty symbol that marks a
-missing argument.  The interpreter marks the value returned by
-[[quote]] as not mutable to protect the source code; the instructions
-for loading constants do the same.
+missing argument.
 
-A quoted call is not loaded as a constant.  The constant pool keeps
-one copy of identical constants, so the value could then be an object
-that the compiled code also uses as a call, and the interpreter marks
-some of these calls when it runs them.  A [[SPECIAL]] call returns the
-argument stored in the [[quote]] call itself.
+Other arguments are not loaded as constants.  The constant pool keeps
+one copy of constants that are identical, so the value of the call
+could then be a different object than the argument: an identical one
+from elsewhere in the code, or a call that the compiled code also uses
+itself and that the interpreter marks when it runs it.  A symbol has
+no copies.  A [[SPECIAL]] call returns the argument stored in the
+[[quote]] call itself.
 
 Calls with [[...]], which return the symbol [[...]], and calls that
 will produce runtime errors or might produce a partial matching
@@ -2582,7 +2582,7 @@ calls as well.
 setInlineHandler("quote", function(e, cb, cntxt) {
     if (anyDots(e) || length(e) != 2 ||
         ! (is.null(names(e)) || names(e)[[2]] %in% c("", "expr")) ||
-        typeof(e[[2]]) == "language")
+        typeof(e[[2]]) != "symbol")
         cmpSpecial(e, cb, cntxt)
     else
         cmpConst(e[[2]], cb, cntxt)

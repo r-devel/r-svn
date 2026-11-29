@@ -207,7 +207,7 @@ stopifnot(idif(quote(expr = )) == "missing", idif(quote(a)) == "not",
           idif(NULL) == "not")
 
 
-## quote() of a symbol or a constant is compiled to a constant load
+## quote() of a symbol is compiled to a constant load
 stopifnot(checkCode(quote(quote(x)),
                     c(LDCONST.OP, 1L,
                       RETURN.OP),
@@ -221,7 +221,11 @@ stopifnot(checkCode(quote(quote(x)),
                       RETURN.OP),
                     optimize = 3),
           checkCode(quote(quote(NULL)),
-                    c(LDNULL.OP,
+                    c(CALLSPECIAL.OP, 0L,
+                      RETURN.OP),
+                    optimize = 3),
+          checkCode(quote(quote(1L)),
+                    c(CALLSPECIAL.OP, 0L,
                       RETURN.OP),
                     optimize = 3),
           checkCode(quote(quote(e = x)),

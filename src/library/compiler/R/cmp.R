@@ -2467,7 +2467,7 @@ setInlineHandler("return", function(e, cb, cntxt) {
 setInlineHandler("quote", function(e, cb, cntxt) {
     if (anyDots(e) || length(e) != 2 ||
         ! (is.null(names(e)) || names(e)[[2]] %in% c("", "expr")) ||
-        typeof(e[[2]]) == "language")
+        typeof(e[[2]]) != "symbol")
         cmpSpecial(e, cb, cntxt)
     else
         cmpConst(e[[2]], cb, cntxt)
