@@ -3245,21 +3245,17 @@ cmpPrim2 <- function(e, cb, op, cntxt) {
 
 The [[INCLNK]] and [[DECLNK]] instructions are used to protect
 evaluated arguments on the stack from modifications during evaluation
-of subsequent arguments. These instructions can be omitted if the
-subsequent argument evaluations cannot modify values on the stack.
-With changes to stack protection this is mechanism is no longer
-needed, so the check just returns [[FALSE]].
+of subsequent arguments. A value waiting on the stack is not counted
+as a reference. If evaluating a subsequent argument removes its last
+counted reference, for example by assigning to the variable it was
+read from, then an arithmetic operation or a replacement function
+that is passed the same value is free to reuse or modify it. These
+instructions can be omitted if the subsequent argument is a constant.
+A symbol needs them as well, since evaluating it can force a promise
+or call the function of an active binding.
 <<[[checkNeedsInc]] function>>=
 checkNeedsInc <- function(e, cntxt)
-    return(FALSE)
-@ %def checkNeedsInc
-<<old [[checkNeedsInc]] function>>=
-checkNeedsInc <- function(e, cntxt) {
-    type <- typeof(e)
-    if (type %in% c("language", "bytecode", "promise"))
-        TRUE
-    else FALSE ## symbols and constants
-}
+    typeof(e) %in% c("symbol", "language", "bytecode", "promise")
 @ %def checkNeedsInc
 
 Calls to the power function [[^]] and the functions [[exp]] and
@@ -3756,7 +3752,8 @@ functions and is also used in base packages like [[stat]]. The
 allocating a list of arguments---the arguments are accumulated on the
 stack. For now only 16 or fewer arguments are handled; more arguments,
 and cases with named arguments, are handled by the standard [[.Call]]
-[[BUILTIN]].
+[[BUILTIN]]. The arguments are compiled by [[cmpIndices]], which
+protects each one while the later ones are evaluated.
 <<inline handler for [[.Call]]>>=
 setInlineHandler(".Call", function(e, cb, cntxt) {
     nargsmax <- 16 ## should match DOTCALL_MAX in eval.c
@@ -3769,8 +3766,7 @@ setInlineHandler(".Call", function(e, cb, cntxt) {
         nargs <- length(e) - 2
         if (nargs > 0) {
             ncntxt <- make.argContext(cntxt)
-            for (a in as.list(e[-(1:2)]))
-                cmp(a, cb, ncntxt);
+            cmpIndices(e[-(1:2)], cb, ncntxt)
         }
         ci <- cb$putconst(e)
         cb$putcode(DOTCALL.OP, ci, nargs)
@@ -5473,7 +5469,14 @@ cmpSubsetDispatch <- function(start.op, dflt.op, e, cb, cntxt) {
         cmp(oe, cb, ncntxt)
         cb$putcode(start.op, ci, label)
         indices <- e[-c(1, 2)]
-        cmpIndices(indices, cb, ncntxt)
+        needInc <- FALSE
+        for (i in seq_along(indices))
+            if (checkNeedsInc(indices[[i]], cntxt)) {
+                needInc <- TRUE
+                break
+            }
+        if (needInc) cb$putcode(INCLNK.OP)
+        cmpIndices(indices, cb, ncntxt, needInc)
         if (dflt.op$rank) cb$putcode(dflt.op$code, ci, length(indices))
         else cb$putcode(dflt.op$code, ci)
         cb$putlabel(label)
@@ -5482,12 +5485,15 @@ cmpSubsetDispatch <- function(start.op, dflt.op, e, cb, cntxt) {
     }
 }
 @ %def cmpSubsetDispatch
+The object being subset waits on the stack while the indices are
+evaluated, so its link count is incremented unless all indices are
+constants.
 
 Index expressions are compiled by
 <<[[cmpIndices]] function>>=
-cmpIndices <- function(indices, cb, cntxt) {
+cmpIndices <- function(indices, cb, cntxt, object = FALSE) {
     n <- length(indices)
-    needInc <- FALSE
+    needInc <- object
     for (i in seq_along(indices))
         if (i > 1 && checkNeedsInc(indices[[i]], cntxt)) {
             needInc <- TRUE
@@ -5498,16 +5504,19 @@ cmpIndices <- function(indices, cb, cntxt) {
         if (needInc && i < n) cb$putcode(INCLNK.OP)
     }
     if (needInc) {
-        if (n == 2) cb$putcode(DECLNK.OP)
-        else if (n > 2) cb$putcode(DECLNK_N.OP, n - 1)
+        nlinked <- if (object) n else n - 1
+        if (nlinked == 1) cb$putcode(DECLNK.OP)
+        else if (nlinked > 1) cb$putcode(DECLNK_N.OP, nlinked)
     }
 }
 @ %def cmpIndices
 This adds instructions to increment and later decrement link counts on
 previously computed values to prevent later computations from
-modifying earlier ones. Eventually it should be possible to eliminate
-some of these increment/decrement instructions in an optimization
-phase.
+modifying earlier ones. If [[object]] is true then the caller has
+incremented the link count of the value below the indices, and it is
+decremented along with those of the indices. Eventually it should be
+possible to eliminate some of these increment/decrement instructions
+in an optimization phase.
 
 The subsetting handlers fall back to using [[cmpDispatch]] if there
 are any named arguments or if an error would need to be signaled (we
