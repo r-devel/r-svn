@@ -152,6 +152,15 @@ usesIdenticalOp <- function(expr) {
 stopifnot(! usesIdenticalOp(quote(identical(x, y, num.eq = FALSE))),
           ! usesIdenticalOp(quote(identical(x, y, extptr.as.ref = TRUE))),
           ! usesIdenticalOp(quote(identical(x, y, ignore.srcref = z))))
+## other option values are still compiled as the .Internal call
+idcode <- function(expr) {
+    v <- compile(expr, options = list(optimize = 3))
+    .Internal(disassemble(v))[[2]][-1]
+}
+stopifnot(identical(idcode(quote(identical(x, y, num.eq = FALSE))),
+                    idcode(quote(.Internal(identical(x, y, FALSE, TRUE, TRUE,
+                                                     TRUE, FALSE, TRUE,
+                                                     FALSE))))))
 
 ## the instruction agrees with the .Internal call
 idop <- cmpfun(function(x, y) identical(x, y))
