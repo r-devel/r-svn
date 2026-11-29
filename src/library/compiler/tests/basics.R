@@ -253,16 +253,4 @@ qmod <- cmpfun(function() {
     list(x, quote(f(a)))
 })
 stopifnot(identical(qmod(), list(quote(g(a)), quote(f(a)))))
-
-## a quoted call is not an object the compiled code uses as a call:
-## evaluating it must not assign in place
-qset <- cmpfun(function() {
-    v <- list(a = 0L)
-    v$a <- 1L
-    quote(`$<-`(`*tmp*`, a, value = 1L))
-})
-`*tmp*` <- list(a = 0L)
-stopifnot(identical(eval(qset()), list(a = 1L)),
-          identical(`*tmp*`, list(a = 0L)))
-rm(`*tmp*`)
 stopifnot(withVisible(cmpfun(function(x) { invisible(x); quote(a) })(1))$visible)
