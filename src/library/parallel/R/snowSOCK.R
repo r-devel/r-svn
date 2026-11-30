@@ -258,8 +258,9 @@ makePSOCKcluster <- function(names, ...)
                 pending <- pending[-canReceive]
         }
     } else {
-        ## We could also use socketAccept() with sequential setup, but only
-        ## if all workers connect to the same port.
+        ## We could also use one server socket for all workers with
+        ## sequential setup, but only if they all connect to the same
+        ## address and port.
         for (i in seq_along(cl))
             cl[[i]] <- newPSOCKnode(names[[i]], options = options, rank = i)
     }

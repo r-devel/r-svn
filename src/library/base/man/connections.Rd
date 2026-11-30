@@ -251,9 +251,9 @@ socketTimeout(socket, timeout = -1)
   machine.  Creating it then fails when another process is already
   listening on that address only, at the same port.  Platforms differ
   when one process listens on all addresses and another on one of them:
-  on some (including macOS and Windows) both server sockets are
-  created, and connections made to that address are received by the
-  process listening on it only.
+  on some (including macOS and Windows) both server sockets can be
+  created, and connections made to that address are then received by
+  the process listening on it only.
 
   \code{socketConnection} and \code{socketAccept} support setting of
   socket-specific options. Currently only \code{"no-delay"} is
