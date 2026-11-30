@@ -548,6 +548,17 @@ typedef union {
 	DECREMENT_REFCNT(dl__x__);		\
     } while (0)
 
+/* Drop the link count an argument held while the arguments after it
+   were evaluated. If that leaves it without a reference it may still
+   be waiting on the byte code stack; see R_BCStackLinkWaiting(). */
+#define DECREMENT_ARG_LINKS(x) do {                                   \
+        SEXP dal__x__ = (x);                                          \
+        DECREMENT_LINKS(dal__x__);                                    \
+        if (NO_REFERENCES(dal__x__) &&                                \
+            R_BCNodeStackTop > R_BCNodeStackBase)                     \
+            R_BCStackLinkWaiting(dal__x__, R_BCNodeStackTop);         \
+    } while (0)
+
 /* Complex assignment support */
 /* temporary definition that will need to be refined to distinguish
    getter from setter calls */
@@ -1728,6 +1739,7 @@ extern SEXP R_getBCInterpreterExpression(void);
 extern ptrdiff_t R_BCRelPC(SEXP, void *);
 
 void R_BCProtReset(R_bcstack_t *);
+void R_BCStackLinkWaiting(SEXP, R_bcstack_t *);
 
 LibExtern int R_num_math_threads INI_as(1);
 LibExtern int R_max_num_math_threads INI_as(1);

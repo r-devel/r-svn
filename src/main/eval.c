@@ -1054,6 +1054,66 @@ attribute_hidden void R_BCProtReset(R_bcstack_t *ptop)
 	    DECLNK_stack(oldptop);			\
     } while (0)
 
+/*
+ * Values Waiting on the Stack During Calls to C Code
+ *
+ * A value waiting on the byte code stack for a later instruction holds
+ * no counted reference. If its last counted reference is dropped while
+ * it waits, for example by assigning to the variable it was read from,
+ * C code that is then passed the same value sees it as unreferenced and
+ * may reuse or modify it. R_BCStackLinkWaiting() is called where an
+ * evaluated argument is about to be handed to C code with no reference
+ * left, and gives it a link count if it is still waiting.
+ *
+ * Values below R_BCProtTop are covered by committing the stack
+ * protection, which counts them until the code that raised R_BCProtTop
+ * returns; eval() raises it when entered from byte code, as bcEval()
+ * does. The byte code interpreter does not raise it for its own frame,
+ * whose stack keeps changing, so the values from there up to top are
+ * searched instead. A value found there keeps its link count, which
+ * costs at most a later update in place.
+ */
+attribute_hidden void R_BCStackLinkWaiting(SEXP x, R_bcstack_t *top)
+{
+    INCLNK_stack_commit();
+    if (MAYBE_REFERENCED(x))
+	return;
+
+    for (R_bcstack_t *p = R_BCProtTop; p < top; p++) {
+	if (p->tag == RAWMEM_TAG || p->tag == CACHESZ_TAG)
+	    p += p->u.ival;
+	else if (p->tag == 0 && p->u.sxpval == x) {
+	    INCREMENT_LINKS(x);
+	    return;
+	}
+    }
+}
+
+/* For an argument taken from the byte code stack: the values below
+   top wait while C code runs with x. */
+static R_INLINE void linkIfWaiting(SEXP x, R_bcstack_t *top)
+{
+    if (NO_REFERENCES(x) && R_BCProtCommitted < top)
+	R_BCStackLinkWaiting(x, top);
+}
+
+/* DECREMENT_ARG_LINKS() with the cheaper test available in this file. */
+static R_INLINE void decrementArgLinks(SEXP x)
+{
+    DECREMENT_LINKS(x);
+    linkIfWaiting(x, R_BCNodeStackTop);
+}
+
+/* The top n stack values are the operands of an instruction that is
+   about to pass them to C code. */
+static R_INLINE void linkWaitingOperands(int n)
+{
+    R_bcstack_t *operands = R_BCNodeStackTop - n;
+    for (R_bcstack_t *p = operands; p < R_BCNodeStackTop; p++)
+	if (p->tag == 0)
+	    linkIfWaiting(p->u.sxpval, operands);
+}
+
 #define INCREMENT_EVAL_DEPTH() do {		\
 	R_EvalDepth++;				\
 	if (R_EvalDepth > R_Expressions)	\
@@ -1128,6 +1188,12 @@ SEXP eval(SEXP e, SEXP rho)
 
     int bcintactivesave = R_BCIntActive;
     R_BCIntActive = 0;
+
+    /* Entered from byte code: the values on its stack wait while this
+       evaluation runs, as they do during a nested bcEval(). */
+    R_bcstack_t *bcprottopsave = R_BCProtTop;
+    if (bcintactivesave)
+	INCREMENT_BCSTACK_LINKS();
 
     if (!rho)
 	error("'rho' cannot be C NULL: detected in C-level eval");
@@ -1290,6 +1356,8 @@ SEXP eval(SEXP e, SEXP rho)
     R_EvalDepth = depthsave;
     R_Srcref = srcrefsave;
     R_BCIntActive = bcintactivesave;
+    if (bcintactivesave)
+	DECREMENT_BCSTACK_LINKS(bcprottopsave);
     return (tmp);
 }
 
@@ -3696,7 +3764,7 @@ attribute_hidden SEXP evalList(SEXP el, SEXP rho, SEXP call, int n)
     }
 
     for(el = head; el != R_NilValue; el = CDR(el))
-	DECREMENT_LINKS(CAR(el));
+	decrementArgLinks(CAR(el));
 
     if (head != R_NilValue)
 	UNPROTECT(1);
@@ -3770,7 +3838,7 @@ attribute_hidden SEXP evalListKeepMissing(SEXP el, SEXP rho)
     }
 
     for(el = head; el != R_NilValue; el = CDR(el))
-	DECREMENT_LINKS(CAR(el));
+	decrementArgLinks(CAR(el));
 
     if (head!=R_NilValue)
 	UNPROTECT(1);
@@ -4270,7 +4338,7 @@ int DispatchOrEval(SEXP call, SEXP op, const char *generic, SEXP args,
 	else {
 	    INCREMENT_LINKS(x);
 	    PROTECT(*ans = CONS_NR(x, evalArgs(CDR(args), rho, dropmissing, call, 1)));
-	    DECREMENT_LINKS(x);
+	    decrementArgLinks(x);
 	    SET_TAG(*ans, CreateTag(TAG(args)));
 	    UNPROTECT(1);
 	}
@@ -5039,6 +5107,8 @@ static SEXP cmp_relop(SEXP call, int opval, SEXP opsym, SEXP x, SEXP y,
 
 static SEXP cmp_arith1(SEXP call, SEXP opsym, SEXP x, SEXP rho)
 {
+    linkWaitingOperands(1);
+
     SEXP op = getPrimitive(opsym, BUILTINSXP);
     if (isObject(x)) {
 	SEXP args, ans;
@@ -5056,6 +5126,8 @@ static SEXP cmp_arith1(SEXP call, SEXP opsym, SEXP x, SEXP rho)
 static SEXP cmp_arith2(SEXP call, int opval, SEXP opsym, SEXP x, SEXP y,
 		       SEXP rho)
 {
+    linkWaitingOperands(2);
+
     SEXP op = getPrimitive(opsym, BUILTINSXP);
     if (isObject(x) || isObject(y)) {
 	SEXP args, ans;
@@ -5070,13 +5142,14 @@ static SEXP cmp_arith2(SEXP call, int opval, SEXP opsym, SEXP x, SEXP y,
     return R_binary(call, op, x, y);
 }
 
-#define Builtin1(do_fun,which,rho) do {					\
-	SEXP call = GETCONST(constants, GETOP());			\
-	SETSTACK(-1, CONS_NR(GETSTACK(-1), R_NilValue));		\
-	SETSTACK(-1, do_fun(call, getPrimitive(which, BUILTINSXP),	\
-			    GETSTACK(-1), rho));			\
-	R_Visible = TRUE;						\
-	NEXT();								\
+#define Builtin1(do_fun,which,rho) do {                            \
+        linkWaitingOperands(1);                                    \
+        SEXP call = GETCONST(constants, GETOP());                  \
+        SETSTACK(-1, CONS_NR(GETSTACK(-1), R_NilValue));           \
+        SETSTACK(-1, do_fun(call, getPrimitive(which, BUILTINSXP), \
+                            GETSTACK(-1), rho));                   \
+        R_Visible = TRUE;                                          \
+        NEXT();                                                    \
     } while(0)
 
 #define Builtin2(do_fun,which,rho) do {					\
@@ -5219,57 +5292,59 @@ static SEXP cmp_arith2(SEXP call, int opval, SEXP opsym, SEXP x, SEXP y,
 
 #include "arithmetic.h"
 
-#define DO_LOG() do {							\
-	R_bcstack_t vvx;						\
-	R_bcstack_t *vx = bcStackScalarReal(R_BCNodeStackTop - 1, &vvx); \
-	if (vx->tag == REALSXP) {					\
-	    double dval = R_log(vx->u.dval);				\
-	    if (ISNAN(dval)) {						\
-		SEXP call = GETCONST(constants, GETOP());		\
-		if (ISNAN(vx->u.dval)) dval = vx->u.dval;		\
-		else warningcall(call, R_MSG_NA);			\
-	    }								\
-	    else SKIP_OP();						\
-	    SETSTACK_REAL(-1, dval);					\
-	    R_Visible = TRUE;						\
-	    NEXT();							\
-	}								\
-	SEXP call = GETCONST(constants, GETOP());			\
-	SEXP args = CONS_NR(GETSTACK(-1), R_NilValue);			\
-	SETSTACK(-1, args); /* to protect */				\
-	SEXP op = getPrimitive(R_LogSym, SPECIALSXP);			\
-	SETSTACK(-1, do_log_builtin(call, op, args, rho));		\
-	R_Visible = TRUE;						\
-	NEXT();								\
+#define DO_LOG() do {                                                    \
+        R_bcstack_t vvx;                                                 \
+        R_bcstack_t *vx = bcStackScalarReal(R_BCNodeStackTop - 1, &vvx); \
+        if (vx->tag == REALSXP) {                                        \
+            double dval = R_log(vx->u.dval);                             \
+            if (ISNAN(dval)) {                                           \
+                SEXP call = GETCONST(constants, GETOP());                \
+                if (ISNAN(vx->u.dval)) dval = vx->u.dval;                \
+                else warningcall(call, R_MSG_NA);                        \
+            }                                                            \
+            else SKIP_OP();                                              \
+            SETSTACK_REAL(-1, dval);                                     \
+            R_Visible = TRUE;                                            \
+            NEXT();                                                      \
+        }                                                                \
+        linkWaitingOperands(1);                                          \
+        SEXP call = GETCONST(constants, GETOP());                        \
+        SEXP args = CONS_NR(GETSTACK(-1), R_NilValue);                   \
+        SETSTACK(-1, args); /* to protect */                             \
+        SEXP op = getPrimitive(R_LogSym, SPECIALSXP);                    \
+        SETSTACK(-1, do_log_builtin(call, op, args, rho));               \
+        R_Visible = TRUE;                                                \
+        NEXT();                                                          \
  } while (0)
 
-#define DO_LOGBASE() do {						\
-	R_bcstack_t vvx, vvy;						\
-	R_bcstack_t *vx = bcStackScalarReal(R_BCNodeStackTop - 2, &vvx); \
-	R_bcstack_t *vy = bcStackScalarReal(R_BCNodeStackTop - 1, &vvy); \
-	if (vx->tag == REALSXP && vy->tag == REALSXP) {			\
-	    double dval = logbase(vx->u.dval, vy->u.dval);		\
-	    if (ISNAN(dval)) {						\
-		SEXP call = GETCONST(constants, GETOP());		\
-		if (ISNAN(vx->u.dval)) dval = vx->u.dval;		\
-		else if (ISNAN(vy->u.dval)) dval = vy->u.dval;		\
-		else warningcall(call, R_MSG_NA);			\
-	    }								\
-	    else SKIP_OP();						\
-	    R_BCNodeStackTop--;						\
-	    SETSTACK_REAL(-1, dval);					\
-	    R_Visible = TRUE;						\
-	    NEXT();							\
-	}								\
-	SEXP call = GETCONST(constants, GETOP());			\
-	SEXP tmp = GETSTACK(-2);					\
-	SEXP args = CONS_NR(tmp, CONS_NR(GETSTACK(-1), R_NilValue));	\
-	R_BCNodeStackTop--;						\
-	SETSTACK(-1, args); /* to protect */				\
-	SEXP op = getPrimitive(R_LogSym, SPECIALSXP);			\
-	SETSTACK(-1, do_log_builtin(call, op, args, rho));		\
-	R_Visible = TRUE;						\
-	NEXT();								\
+#define DO_LOGBASE() do {                                                \
+        R_bcstack_t vvx, vvy;                                            \
+        R_bcstack_t *vx = bcStackScalarReal(R_BCNodeStackTop - 2, &vvx); \
+        R_bcstack_t *vy = bcStackScalarReal(R_BCNodeStackTop - 1, &vvy); \
+        if (vx->tag == REALSXP && vy->tag == REALSXP) {                  \
+            double dval = logbase(vx->u.dval, vy->u.dval);               \
+            if (ISNAN(dval)) {                                           \
+                SEXP call = GETCONST(constants, GETOP());                \
+                if (ISNAN(vx->u.dval)) dval = vx->u.dval;                \
+                else if (ISNAN(vy->u.dval)) dval = vy->u.dval;           \
+                else warningcall(call, R_MSG_NA);                        \
+            }                                                            \
+            else SKIP_OP();                                              \
+            R_BCNodeStackTop--;                                          \
+            SETSTACK_REAL(-1, dval);                                     \
+            R_Visible = TRUE;                                            \
+            NEXT();                                                      \
+        }                                                                \
+        linkWaitingOperands(2);                                          \
+        SEXP call = GETCONST(constants, GETOP());                        \
+        SEXP tmp = GETSTACK(-2);                                         \
+        SEXP args = CONS_NR(tmp, CONS_NR(GETSTACK(-1), R_NilValue));     \
+        R_BCNodeStackTop--;                                              \
+        SETSTACK(-1, args); /* to protect */                             \
+        SEXP op = getPrimitive(R_LogSym, SPECIALSXP);                    \
+        SETSTACK(-1, do_log_builtin(call, op, args, rho));               \
+        R_Visible = TRUE;                                                \
+        NEXT();                                                          \
     } while (0)
 
 #include <Rmath.h>
@@ -5315,61 +5390,63 @@ static R_INLINE double (*getMath1Fun(int i, SEXP call))(double) {
     return math1funs[i].fun;
 }
 
-#define DO_MATH1() do {							\
-	SEXP call = GETCONST(constants, GETOP());			\
-	double (*fun)(double) = getMath1Fun(GETOP(), call);		\
-	R_bcstack_t vvx;						\
-	R_bcstack_t *vx = bcStackScalarReal(R_BCNodeStackTop - 1, &vvx); \
-	if (vx->tag == REALSXP) {					\
-	    double dval = fun(vx->u.dval);				\
-            if (ISNAN(dval)) {						\
-		if (ISNAN(vx->u.dval)) dval = vx->u.dval;		\
-		else warningcall(call, R_MSG_NA);			\
-	    }								\
-	    SETSTACK_REAL(-1, dval);					\
-	    R_Visible = TRUE;						\
-	    NEXT();							\
-	}								\
-	SEXP args = CONS_NR(GETSTACK(-1), R_NilValue);			\
-	SEXP sym = CAR(call);						\
-	SETSTACK(-1, args); /* to protect */				\
-	SEXP op = getPrimitive(sym, BUILTINSXP);			\
-	SETSTACK(-1, do_math1(call, op, args, rho));			\
-	R_Visible = TRUE;						\
-	NEXT();								\
+#define DO_MATH1() do {                                                  \
+        SEXP call = GETCONST(constants, GETOP());                        \
+        double (*fun)(double) = getMath1Fun(GETOP(), call);              \
+        R_bcstack_t vvx;                                                 \
+        R_bcstack_t *vx = bcStackScalarReal(R_BCNodeStackTop - 1, &vvx); \
+        if (vx->tag == REALSXP) {                                        \
+            double dval = fun(vx->u.dval);                               \
+            if (ISNAN(dval)) {                                           \
+                if (ISNAN(vx->u.dval)) dval = vx->u.dval;                \
+                else warningcall(call, R_MSG_NA);                        \
+            }                                                            \
+            SETSTACK_REAL(-1, dval);                                     \
+            R_Visible = TRUE;                                            \
+            NEXT();                                                      \
+        }                                                                \
+        linkWaitingOperands(1);                                          \
+        SEXP args = CONS_NR(GETSTACK(-1), R_NilValue);                   \
+        SEXP sym = CAR(call);                                            \
+        SETSTACK(-1, args); /* to protect */                             \
+        SEXP op = getPrimitive(sym, BUILTINSXP);                         \
+        SETSTACK(-1, do_math1(call, op, args, rho));                     \
+        R_Visible = TRUE;                                                \
+        NEXT();                                                          \
     } while (0)
 
 #include <Rdynpriv.h>
 
 #define DOTCALL_MAX 16
-#define DO_DOTCALL() do {						\
-	SEXP call = GETCONST(constants, GETOP());			\
-	int nargs = GETOP();						\
-	DL_FUNC ofun = R_dotCallFn(GETSTACK(- nargs - 1), call, nargs);	\
-	if (ofun && nargs <= DOTCALL_MAX) {				\
-	    SEXP cargs[DOTCALL_MAX];					\
-	    for (int i = 0; i < nargs; i++)				\
-		cargs[i] = GETSTACK(i - nargs);				\
-	    void *vmax = vmaxget();					\
-	    SEXP val = R_doDotCall(ofun, nargs, cargs, call);		\
-	    vmaxset(vmax);						\
-	    R_BCNodeStackTop -= nargs;					\
-	    SETSTACK(-1, val);						\
-	    R_Visible = TRUE;						\
-	    NEXT();							\
-	}								\
-	SEXP args = R_NilValue;						\
-	BCNPUSH(args); /* allocate space for protecting args */		\
-	while (nargs-- >= 0) {						\
-	    args = CONS_NR(GETSTACK(-2), args);				\
-	    SETSTACK(-2, args); /* to protect */			\
-	    BCNPOP_IGNORE_VALUE();					\
-	}								\
-	SEXP sym = CAR(call);						\
-	SEXP op = getPrimitive(sym, BUILTINSXP);			\
-	SETSTACK(-1, do_dotcall(call, op, args, rho));			\
-	R_Visible = TRUE;						\
-	NEXT();								\
+#define DO_DOTCALL() do {                                               \
+        SEXP call = GETCONST(constants, GETOP());                       \
+        int nargs = GETOP();                                            \
+        linkWaitingOperands(nargs);                                     \
+        DL_FUNC ofun = R_dotCallFn(GETSTACK(- nargs - 1), call, nargs); \
+        if (ofun && nargs <= DOTCALL_MAX) {                             \
+            SEXP cargs[DOTCALL_MAX];                                    \
+            for (int i = 0; i < nargs; i++)                             \
+                cargs[i] = GETSTACK(i - nargs);                         \
+            void *vmax = vmaxget();                                     \
+            SEXP val = R_doDotCall(ofun, nargs, cargs, call);           \
+            vmaxset(vmax);                                              \
+            R_BCNodeStackTop -= nargs;                                  \
+            SETSTACK(-1, val);                                          \
+            R_Visible = TRUE;                                           \
+            NEXT();                                                     \
+        }                                                               \
+        SEXP args = R_NilValue;                                         \
+        BCNPUSH(args); /* allocate space for protecting args */         \
+        while (nargs-- >= 0) {                                          \
+            args = CONS_NR(GETSTACK(-2), args);                         \
+            SETSTACK(-2, args); /* to protect */                        \
+            BCNPOP_IGNORE_VALUE();                                      \
+        }                                                               \
+        SEXP sym = CAR(call);                                           \
+        SEXP op = getPrimitive(sym, BUILTINSXP);                        \
+        SETSTACK(-1, do_dotcall(call, op, args, rho));                  \
+        R_Visible = TRUE;                                               \
+        NEXT();                                                         \
     } while (0)
 
 #define DO_COLON() do {							\
@@ -5993,6 +6070,19 @@ static R_INLINE SEXP BUILTIN_CALL_FRAME_ARGS(void)
     SEXP args = CALL_FRAME_ARGS();
     for (SEXP a = args; a  != R_NilValue; a = CDR(a))
 	DECREMENT_LINKS(CAR(a));
+    return args;
+}
+
+/* For a call that is not part of a complex assignment, where the LHS
+   value is meant to be on the stack while it is modified. */
+static R_INLINE SEXP BUILTIN_CALL_FRAME_ARGS_LINK_WAITING(void)
+{
+    SEXP args = CALL_FRAME_ARGS();
+    R_bcstack_t *frame = R_BCNodeStackTop - CALL_FRAME_SIZE();
+    for (SEXP a = args; a != R_NilValue; a = CDR(a)) {
+	DECREMENT_LINKS(CAR(a));
+	linkIfWaiting(CAR(a), frame);
+    }
     return args;
 }
 
@@ -8083,7 +8173,7 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	int flag;
 	switch (TYPEOF(fun)) {
 	case BUILTINSXP:
-	  args = BUILTIN_CALL_FRAME_ARGS();
+	  args = BUILTIN_CALL_FRAME_ARGS_LINK_WAITING();
 	  checkForMissings(args, call);
 	  flag = PRIMPRINT(fun);
 	  R_Visible = flag != 1;
@@ -8134,7 +8224,7 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
       {
 	SEXP fun = CALL_FRAME_FUN();
 	SEXP call = GETCONST(constants, GETOP());
-	SEXP args = BUILTIN_CALL_FRAME_ARGS();
+	SEXP args = BUILTIN_CALL_FRAME_ARGS_LINK_WAITING();
 	int flag;
 	const void *vmax = vmaxget();
 	if (TYPEOF(fun) != BUILTINSXP)

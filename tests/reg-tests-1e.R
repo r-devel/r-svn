@@ -4630,6 +4630,25 @@ stopifnot(identical(as.numeric(c("0x1p-1024", "0x1p-1040", "0x1p-1074",
 ## gave 0 in R <= 4.6.x, so also the round trip where "%a" gives 0x1p-1074
 
 
+## a value waiting on the byte code stack is not reused or modified in place
+f <- compiler::cmpfun(function() {
+    x <- c(1, 2)
+    add <- function(by) { x <<- x + by; by }
+    x * (x + add(1))
+})
+g <- compiler::cmpfun(function(y) x * (x + y)) # y: a promise assigning to x
+h <- compiler::cmpfun(function() {
+    x <- c(1, 2)
+    take <- function() { v <- x; x <<- NULL; v }
+    x + { `names<-`(take(), c("a", "b")); 0 }
+})
+x <- c(1, 2)
+stopifnot(identical(f(), c(2, 6)),
+          identical(g({ x <- x + 1; 1 }), c(2, 6)),
+          identical(h(), c(1, 2)))
+## gave c(4, 9), c(4, 9) and c(a = 1, b = 2) in R 4.0.0 to 4.6.x
+
+
 ## model.extract(*, <name>) is deprecated in favour of a string, r-dev-day#167
 mf <- model.frame(dist ~ speed, data = cars, subset = speed < 10,
                   weights = speed, offset = log(speed), z = log(dist))
