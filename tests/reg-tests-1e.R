@@ -4651,6 +4651,15 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## setTimeLimit() with the limit reached during Sys.sleep()
+## in a new R process: this one polls for events, as tcltk was loaded above
+code <- "cat(tryCatch({ setTimeLimit(elapsed = 0.2); Sys.sleep(2); 0 }, error = function(e) 1))"
+out <- system2(file.path(R.home("bin"), "Rscript"),
+               c("--vanilla", "-e", shQuote(code)), stdout = TRUE)
+stopifnot(identical(out, "1"))
+## no error, after the whole sleep, on a Unix-alike in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

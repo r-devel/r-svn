@@ -1488,6 +1488,11 @@ void Rsleep(double timeint)
 	if (R_wait_usec > 0) wt = R_wait_usec;
 	if (Rg_wait_usec > 0 && (wt < 0 || wt > Rg_wait_usec))
 	    wt = Rg_wait_usec;
+	/* Poll while a time limit is set, so that it is noticed when it is
+	   reached. The interval is short as R_CheckTimeLimits looks at the
+	   time in only some of its calls. */
+	if (wt < 0 && (cpuLimit > 0.0 || elapsedLimit > 0.0))
+	    wt = 10000;
 	int Timeout = (int) (wt > 0 ? R_MIN(tm, wt) : tm);
 	what = R_checkActivity(Timeout, 1);
 	/* For polling, elapsed time limit ... */
