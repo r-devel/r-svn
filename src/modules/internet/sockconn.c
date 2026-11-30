@@ -292,8 +292,13 @@ Rconnection in_R_newservsock(int port, const char *host)
     int sock = R_SockOpen(port, host);
     if(sock < 0) {
 	free(new->private); free(new->description); free(new->class); free(new);
-	error(_("creation of server socket failed: port %d cannot be opened"),
-	      port);
+	/* with a host, the cause may be that it is not a local address */
+	if (host)
+	    error(_("creation of server socket failed: port %d cannot be opened on host '%s'"),
+		  port, host);
+	else
+	    error(_("creation of server socket failed: port %d cannot be opened"),
+		  port);
 	/* for Solaris 12.5 */ new = NULL;
     }
 #ifdef Unix

@@ -187,9 +187,13 @@ registerClusterType(type, starter, make.default = FALSE)
 
   For the very common usage of running both master and worker on a
   single multi-core host, the default settings are the appropriate ones.
-  With these, and for \code{makeForkCluster}, the master accepts
-  connections from the workers only on the loopback interface
-  (\samp{localhost}), so not from other machines.
+  When the workers of a \code{"PSOCK"} cluster are started in parallel
+  (see option \code{setup_strategy}: this needs \code{names} to be a
+  number or an unnamed vector of \code{"localhost"}), and for
+  \code{makeForkCluster}, the master accepts connections from the
+  workers only on the loopback interface (\samp{localhost}), so not from
+  other machines.  Otherwise it accepts them on all (IPv4) addresses of
+  the machine.
 
   A socket \link{connection} is used to communicate from the master to
   each worker so the maximum number of connections (default 128 but some

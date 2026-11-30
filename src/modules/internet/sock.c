@@ -274,7 +274,19 @@ int Sock_open(Sock_port_t port, const char *host, int blocking,
 	    return Sock_error(perr, R_socket_errno(), h_errno);
 #endif
 	}
-	memcpy((char *)&server.sin_addr, hp->h_addr_list[0], hp->h_length);
+	/* the socket is AF_INET: an address of another family (as resolvers
+	   honouring RES_USE_INET6 return) does not fit sin_addr */
+	if (hp->h_addrtype != AF_INET ||
+	    hp->h_length != sizeof(server.sin_addr)) {
+	    R_close_socket(sock);
+#ifdef Win32
+	    return Sock_error(perr, WSAEAFNOSUPPORT, 0);
+#else
+	    return Sock_error(perr, EAFNOSUPPORT, 0);
+#endif
+	}
+	memcpy((char *)&server.sin_addr, hp->h_addr_list[0],
+	       sizeof(server.sin_addr));
     }
     server.sin_port = htons((short)port);
 
