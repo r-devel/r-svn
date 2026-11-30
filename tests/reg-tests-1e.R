@@ -4651,6 +4651,165 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## subsetting a compact sequence by an in-bounds compact sequence stays compact
+local({
+    altClass <- function(x) .Internal(altrep_class(x))[1L]
+    isCompact <- function(x)
+        any(grepl("(compact)", capture.output(.Internal(inspect(x))), fixed = TRUE))
+    checkCompact <- function(res, expected, cls) {
+        stopifnot(identical(altClass(res), cls),
+                  isCompact(res),
+                  identical(res, expected))
+    }
+
+    ## All four compact_intseq x compact_realseq combinations
+    for (x in list(1L:20L, 20L:1L, (-10L):10L, as.numeric(1L:20L), as.numeric(20L:1L))) {
+        xd <- x[]
+        n <- length(x)
+        cls <- if (is.integer(x)) "compact_intseq" else "compact_realseq"
+        for (i in list(n:1L, 1L:n, 3L:12L, 12L:3L,
+                       as.numeric(n:1L), as.numeric(12L:3L)))
+            checkCompact(x[i], xd[i[]], cls)
+        checkCompact(rev(x),      rev(xd),      cls)
+        checkCompact(head(x, 6L), head(xd, 6L), cls)
+        checkCompact(head(x, -6L), head(xd, -6L), cls)
+        checkCompact(tail(x, 6L), tail(xd, 6L), cls)
+        checkCompact(tail(x, -6L), tail(xd, -6L), cls)
+
+        ## Out-of-bounds, zero, negative, and mixed-sign indices fall back cleanly
+        for (i in list(15L:(n + 5L), (n + 5L):15L, (n + 1L):(n + 5L),
+                       0L:5L, 5L:0L, (-5L):(-1L), (-10L):(-5L),
+                       as.numeric(0L:5L), as.numeric((-5L):(-1L))))
+            stopifnot(identical(x[i], xd[i[]]))
+        assertErrV(x[(-2L):2L])
+        assertErrV(x[as.numeric((-2L):2L)])
+    }
+
+    ## ALTREP composition: deferred_string, data.frame, and wrap_meta wrappers
+    r_chr <- rev(as.character(1L:20L))
+    checkCompact(r_chr, as.character(20L:1L), "deferred_string")
+
+    df <- data.frame(a = 1L:20L, b = as.numeric(1L:20L), c = as.character(1L:20L))
+    rdf <- df[20L:1L, ]
+    stopifnot(identical(altClass(rdf$a), "compact_intseq"),
+              identical(altClass(rdf$b), "compact_realseq"),
+              identical(altClass(rdf$c), "deferred_string"),
+              isCompact(rdf$c),
+              identical(altClass(rownames(rdf)), "deferred_string"),
+              isCompact(rownames(rdf)),
+              identical(rdf$a, 20L:1L),
+              identical(rdf$b, as.numeric(20L:1L)),
+              identical(rdf$c, as.character(20L:1L)))
+
+    w <- .Internal(wrap_meta(1L:20L, 1L, 1L))
+    checkCompact(rev(w), 20L:1L, "compact_intseq")
+    names(w) <- letters[1L:20L]
+    rw <- rev(w)
+    checkCompact(rw, setNames(20L:1L, letters[20L:1L]), "compact_intseq")
+    rw2 <- rw
+    rw2[1L] <- 99L
+    stopifnot(identical(rw[1L], c(t = 20L)), identical(rw2[1L], c(t = 99L)))
+
+    ## Non-compact vectors: compact subscripts stay unexpanded in [ and [<-
+    vecs <- list(rep(c(TRUE, FALSE), 10L), seq.int(10L, 200L, by = 10L),
+                 seq(0.5, 19.5, by = 1), complex(real = 1:20, imaginary = 20:1),
+                 letters[1L:20L], as.raw(1L:20L), as.list(1L:20L))
+    id1 <- c(20L:1L)
+    id2 <- c(12L:3L)
+    id_oob <- c(15L:25L)
+    stopifnot(is.null(altClass(id1)), is.null(altClass(id2)), is.null(altClass(id_oob)))
+    for (v in vecs) {
+        i_int <- 20L:1L
+        i_dbl <- as.numeric(12L:3L)
+        y1 <- v[i_int]
+        y2 <- v[i_dbl]
+        stopifnot(isCompact(i_int), isCompact(i_dbl),
+                  identical(y1, v[id1]),
+                  identical(y2, v[id2]),
+                  identical(v[15L:25L], v[id_oob]),
+                  identical(v[as.numeric(15L:25L)], v[id_oob]))
+        z1 <- v; j1 <- 20L:1L; z1[j1] <- v
+        z2 <- v; j2 <- as.numeric(12L:3L); z2[j2] <- v[1L:2L]
+        z2_ref <- v; z2_ref[id2] <- v[1L:2L]
+        stopifnot(isCompact(j1), isCompact(j2),
+                  identical(z1, v[id1]),
+                  identical(z2, z2_ref))
+    }
+
+    ## Subassignment stretching, partial/fallback indices, and NA/matrix errors
+    z <- 1L:5L; k1 <- 1L:8L; z[k1] <- 11L:18L
+    stopifnot(isCompact(k1), identical(z, 11L:18L))
+    z <- 1L:5L; k2 <- 7L:9L; z[k2] <- 17L:19L
+    stopifnot(isCompact(k2), identical(z, c(1L:5L, NA_integer_, 17L:19L)))
+    z <- 1L:10L; z[0L:3L] <- 21L:23L; z[(-3L):(-1L)] <- 99L
+    stopifnot(identical(z, c(21L:23L, rep(99L, 7L))))
+    z[as.numeric(0L:3L)] <- 31L:33L
+    stopifnot(identical(z, c(31L:33L, rep(99L, 7L))))
+    assertErrV(z[c(1L, NA_integer_)] <- 11L:12L)
+    assertErrV(z[c(1, NA_real_)] <- 11L:12L)
+    m <- matrix(1L:10L, 2L, 5L)
+    assertErrV(m[1L:3L, 1L])
+    assertErrV(m[as.numeric(1L:3L), 1L])
+    assertErrV(m[(-1L):2L, 1L])
+    assertErrV(m[(-1L):3L, 1L])
+
+    ## Edge lengths, attributes, 1D arrays, and matrix subscripts
+    stopifnot(identical(rev(seq_len(0L)), integer(0)),
+              identical(rev(seq_len(1L)), 1L),
+              is.null(altClass(rev(seq_len(1L)))),
+              identical(setNames(1:5, letters[1:5])[5:1], setNames(5:1, letters[5:1])),
+              identical(array(1:5, 5L)[5:1], array(5:1, 5L)),
+              identical(matrix(1:9, 3L, 3L)[cbind(1:3, 1:3)], c(1L, 5L, 9L)))
+
+    ## IEEE 754 precision boundary (> 2^53): must not change rounding
+    big <- 1e16:(1e16 + 5)
+    b53 <- (2^53 - 2):(2^53 + 4)
+    b53_hi <- (2^53):(2^53 + 2)
+    stopifnot(identical(big[2:5] - 1e16, c(0, 2, 4, 4)),
+              identical(big[5:2] - 1e16, c(4, 4, 2, 0)),
+              identical(b53[4:7] - 2^53, c(0, 2, 4, 4)),
+              identical(b53_hi[2:3] - 2^53, c(0, 2)))
+
+    ## Long vectors (> INT_MAX) and exact 2^53 endpoints on 64-bit platforms
+    if (.Machine$sizeof.pointer >= 8L) {
+        r_long <- rev(seq_len(1e10))
+        h_long <- head(seq_len(1e10), 1e5L)
+        t_long <- tail(seq_len(1e10), 5e9)
+        r_lint <- rev((-2000000000L):(2000000000L))
+        r_cs   <- rev(as.character(seq_len(1e10)))
+        r_hi   <- rev((2^53 - 10):(2^53))
+        r_lo   <- rev((-2^53):(-2^53 + 10))
+        stopifnot(identical(altClass(r_long), "compact_realseq"),
+                  identical(length(r_long), 1e10),
+                  identical(r_long[1], 1e10),
+                  identical(r_long[1e10], 1),
+                  identical(altClass(h_long), "compact_realseq"),
+                  identical(length(h_long), 100000L),
+                  identical(h_long[1], 1),
+                  identical(h_long[1e5L], 1e5),
+                  identical(altClass(t_long), "compact_realseq"),
+                  identical(length(t_long), 5e9),
+                  identical(t_long[1], 5e9 + 1),
+                  identical(t_long[5e9], 1e10),
+                  identical(altClass(r_lint), "compact_intseq"),
+                  identical(length(r_lint), 4000000001),
+                  identical(r_lint[1], 2000000000L),
+                  identical(r_lint[4000000001], -2000000000L),
+                  identical(altClass(r_cs), "deferred_string"),
+                  isCompact(r_cs),
+                  identical(length(r_cs), 1e10),
+                  identical(r_cs[1], "1e+10"),
+                  identical(r_cs[1e10], "1"),
+                  identical(altClass(r_hi), "compact_realseq"),
+                  identical(r_hi - 2^53, as.double(0:(-10))),
+                  identical(altClass(r_lo), "compact_realseq"),
+                  identical(r_lo + 2^53, as.double(10:0)))
+        assertErrV((1:10)[1e16:(1e16 + 5)])
+    }
+})
+## expanded compact sequences (and OOMed on long sequences) in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
