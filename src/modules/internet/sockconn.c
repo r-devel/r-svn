@@ -50,7 +50,7 @@ static Rboolean sock_open(Rconnection con)
 
     if(this->server) {
 	if (this->serverfd == -1) {
-	    sock1 = R_SockOpen(this->port); /* socket(), bind(), listen() */
+	    sock1 = R_SockOpen(this->port, NULL); /* socket(), bind(), listen() */
 	    if(sock1 < 0) {
 		warning("port %d cannot be opened", this->port);
 		return FALSE;
@@ -258,9 +258,10 @@ Rconnection in_R_newsock(const char *host, int port, int server, int serverfd,
     return new;
 }
 
-Rconnection in_R_newservsock(int port)
+Rconnection in_R_newservsock(int port, const char *host)
 {
     Rconnection new;
+    const char *description = host ? host : "localhost";
 
     new = (Rconnection) malloc(sizeof(struct Rconn));
     if(!new) error(_("allocation of server socket connection failed"));
@@ -271,13 +272,13 @@ Rconnection in_R_newservsock(int port)
         /* for Solaris 12.5 */ new = NULL;
     }
     strcpy(new->class, "servsockconn");
-    new->description = (char *) malloc(strlen("localhost") + 10);
+    new->description = (char *) malloc(strlen(description) + 10);
     if(!new->description) {
 	free(new->class); free(new);
 	error(_("allocation of server socket connection failed"));
         /* for Solaris 12.5 */ new = NULL;
     }
-    init_con(new, "localhost", CE_NATIVE, "a+");
+    init_con(new, description, CE_NATIVE, "a+");
     new->close = &servsock_close;
     new->private = (void *) malloc(sizeof(struct servsockconn));
     if(!new->private) {
@@ -288,7 +289,7 @@ Rconnection in_R_newservsock(int port)
     ((Rservsockconn)new->private)-> port = port;
 
     /* socket(), bind(), listen() */
-    int sock = R_SockOpen(port); 
+    int sock = R_SockOpen(port, host);
     if(sock < 0) {
 	free(new->private); free(new->description); free(new->class); free(new);
 	error(_("creation of server socket failed: port %d cannot be opened"),

@@ -25,7 +25,8 @@ makeForkCluster <- function(nnodes = getOption("mc.cores", 2L), ...)
     if(is.na(nnodes) || nnodes < 1L) stop("'nnodes' must be >= 1")
     .check_ncores(nnodes)
     cl <- vector("list", nnodes)
-    socket <- serverSocket(port = port)
+    ## the workers connect to "localhost": see newForkNode()
+    socket <- serverSocket(port = port, host = "localhost")
     on.exit(close(socket))
     for (i in seq_along(cl)) {
         node <- tryCatch( newForkNode(..., rank = i, socket = socket,

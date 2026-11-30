@@ -176,8 +176,9 @@ makePSOCKcluster <- function(names, ...)
         cmd <- workerCommand("localhost", options,
                              setup_strategy = "parallel" )
 
-        ## Start listening and start workers.
-        socket <- serverSocket(port = port)
+        ## Start listening and start workers.  The workers connect to
+        ## "localhost", so there is no need to listen on other addresses.
+        socket <- serverSocket(port = port, host = "localhost")
         on.exit(close(socket), add = TRUE)
         if (.Platform$OS.type == "windows") {
             for(i in seq_along(cl))

@@ -87,7 +87,7 @@ void in_Rsockopen(int *port)
     struct Sock_error_t perr;
     check_init();
     perr.error = 0;
-    *port = enter_sock(Sock_open((Sock_port_t)*port, 1 /* blocking */,
+    *port = enter_sock(Sock_open((Sock_port_t)*port, NULL, 1 /* blocking */,
                                   &perr));
     if(perr.error)
 	REprintf("socket error: %s\n", R_socket_strerror(perr.error));
@@ -553,10 +553,10 @@ ssize_t R_SockRead(int sockp, void *buf, size_t len, int blocking, int timeout)
     }
 }
 
-int R_SockOpen(int port)
+int R_SockOpen(int port, const char *host)
 {
     check_init();
-    return Sock_open((Sock_port_t)port, 0 /* non-blocking */, NULL);
+    return Sock_open((Sock_port_t)port, host, 0 /* non-blocking */, NULL);
 }
 
 int R_SockListen(int sockp, char *buf, int len, int timeout)

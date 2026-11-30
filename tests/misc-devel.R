@@ -29,4 +29,28 @@ while(isIncomplete(incoming)) {
 close(incoming)
 stopifnot(identical(r, "hello")) # r was character(0) in error
 
+
+## serverSocket(host =) listens on that address only
+sock <- NULL
+for(p in round(runif(100, 27000, 28000))) {
+  sock <- tryCatch(serverSocket(p, host = "localhost"), error= function(e) NULL)
+  if (!is.null(sock)) {
+    port <- p
+    break
+  }
+}
+stopifnot(!is.null(sock),
+          inherits(tryCatch(serverSocket(port, host = "localhost"),
+                            error = identity), "error"),
+          inherits(tryCatch(serverSocket(port, host = NA_character_),
+                            error = identity), "error"))
+outgoing <- socketConnection("localhost", port, blocking = TRUE)
+incoming <- socketAccept(sock, blocking = TRUE)
+close(sock)
+writeLines("hello", outgoing)
+stopifnot(identical(readLines(incoming, 1), "hello"))
+close(outgoing)
+close(incoming)
+## serverSocket() listened on all addresses only, in R <= 4.6.z
+
 proc.time()

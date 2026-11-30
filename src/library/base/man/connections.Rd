@@ -79,7 +79,7 @@ socketConnection(host = "localhost", port, server = FALSE,
                  timeout = getOption("timeout"),
                  options = getOption("socketOptions"))
 
-serverSocket(port)
+serverSocket(port, host = NULL)
 
 socketAccept(socket, blocking = FALSE, open = "a+",
              encoding = getOption("encoding"),
@@ -134,7 +134,9 @@ socketTimeout(socket, timeout = -1)
   \item{options}{optional character vector with options. Currently only
     \code{"no-delay"} is supported on TCP sockets.}
   \item{filename}{a filename within a zip file.}
-  \item{host}{character string.  Host name for the port.}
+  \item{host}{character string.  Host name for the port.  For
+    \code{serverSocket}, the local address to listen on, or
+    \code{NULL} (the default) to listen on all local addresses.}
   \item{port}{integer.  The TCP port number.}
   \item{server}{logical.  Should the socket be a client or a server?}
   \item{socket}{a server socket listening for connections.}
@@ -238,6 +240,16 @@ socketTimeout(socket, timeout = -1)
   for accepting multiple socket connections by \code{socketAccept}.  To stop
   listening for new connections, a server socket needs to be closed
   explicitly by \code{close}.
+
+  By default a server socket accepts connections made to any (IPv4)
+  address of the machine, so also from other machines.  With
+  \code{host} specified it is bound to that address only: with
+  \code{host = "localhost"} it accepts connections only from the same
+  machine.  Binding to an address also makes creating the server socket
+  fail when another process is already listening on that address and
+  port.  With the default, on some platforms (including macOS and
+  Windows) the server socket is created nevertheless, and connections
+  made to that address are then received by the other process.
 
   \code{socketConnection} and \code{socketAccept} support setting of
   socket-specific options. Currently only \code{"no-delay"} is

@@ -140,8 +140,8 @@ socketAccept <- function(socket, blocking = FALSE, open = "a+",
                          options = getOption("socketOptions"))
     .Internal(socketAccept(socket, blocking, open, encoding, timeout, options))
 
-serverSocket <- function(port)
-    .Internal(serverSocket(port))
+serverSocket <- function(port, host = NULL)
+    .Internal(serverSocket(port, host))
 
 socketTimeout <- function(socket, timeout = -1)
     .Internal(socketTimeout(socket, timeout))
