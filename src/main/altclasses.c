@@ -605,45 +605,38 @@ attribute_hidden Rboolean
 R_unpack_compact_subscript(SEXP s, R_xlen_t nx,
 			   R_xlen_t *len, R_xlen_t *first, int *inc)
 {
+    R_xlen_t ns;
+    double d0, step;
     if (R_altrep_inherits(s, R_compact_intseq_class)) {
 #ifdef COMPACT_INTSEQ_MUTABLE
 	if (COMPACT_SEQ_EXPANDED(s) != R_NilValue)
 	    return FALSE;
 #endif
 	SEXP info = COMPACT_SEQ_INFO(s);
-	R_xlen_t ns = COMPACT_INTSEQ_INFO_LENGTH(info);
-	if (ns <= 0 || ns > nx)
-	    return FALSE;
-	R_xlen_t i0 = COMPACT_INTSEQ_INFO_FIRST(info);
-	int step = COMPACT_INTSEQ_INFO_INCR(info);
-	R_xlen_t i1 = i0 + step * (ns - 1);
-	R_xlen_t imin = step > 0 ? i0 : i1;
-	R_xlen_t imax = step > 0 ? i1 : i0;
-	if (imin < 1 || imax > nx)
-	    return FALSE;
-	*len = ns;
-	*first = i0;
-	*inc = step;
-	return TRUE;
+	ns = COMPACT_INTSEQ_INFO_LENGTH(info);
+	d0 = COMPACT_INTSEQ_INFO_FIRST(info);
+	step = COMPACT_INTSEQ_INFO_INCR(info);
     }
     else if (R_altrep_inherits(s, R_compact_realseq_class)) {
 	SEXP info = COMPACT_SEQ_INFO(s);
-	R_xlen_t ns = COMPACT_REALSEQ_INFO_LENGTH(info);
-	if (ns <= 0 || ns > nx)
-	    return FALSE;
-	double d0 = COMPACT_REALSEQ_INFO_FIRST(info);
-	double step = COMPACT_REALSEQ_INFO_INCR(info);
-	if (!(d0 >= 1.0 && d0 <= (double) nx && trunc(d0) == d0))
-	    return FALSE;
-	double d1 = d0 + step * (double)(ns - 1);
-	if (!(d1 >= 1.0 && d1 <= (double) nx))
-	    return FALSE;
-	*len = ns;
-	*first = (R_xlen_t) d0;
-	*inc = step > 0 ? 1 : -1;
-	return TRUE;
+	ns = COMPACT_REALSEQ_INFO_LENGTH(info);
+	d0 = COMPACT_REALSEQ_INFO_FIRST(info);
+	step = COMPACT_REALSEQ_INFO_INCR(info);
     }
-    return FALSE;
+    else
+	return FALSE;
+
+    if (ns <= 0 || ns > nx)
+	return FALSE;
+    if (!(d0 >= 1.0 && d0 <= (double) nx && trunc(d0) == d0))
+	return FALSE;
+    double d1 = d0 + step * (double)(ns - 1);
+    if (!(d1 >= 1.0 && d1 <= (double) nx))
+	return FALSE;
+    *len = ns;
+    *first = (R_xlen_t) d0;
+    *inc = step > 0 ? 1 : -1;
+    return TRUE;
 }
 
 static SEXP compact_intseq_Extract_subset(SEXP x, SEXP indx, SEXP call)
