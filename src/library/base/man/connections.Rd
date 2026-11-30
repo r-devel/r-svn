@@ -248,8 +248,8 @@ socketTimeout(socket, timeout = -1)
   used.  With \code{host} one of these addresses, \code{serverSocket}
   binds the server socket to that address only: with
   \code{host = "localhost"} it accepts connections only from the same
-  machine.  Creating it then fails when another process is already
-  listening on that address only, at the same port.
+  machine.  Creating it then fails if a server socket is already bound
+  to that address and port.
 
   \code{socketConnection} and \code{socketAccept} support setting of
   socket-specific options. Currently only \code{"no-delay"} is
