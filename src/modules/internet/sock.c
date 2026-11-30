@@ -259,31 +259,12 @@ int Sock_open(Sock_port_t port, const char *host, int blocking,
     if (host == NULL) {
 	server.sin_addr.s_addr = INADDR_ANY;
     } else {
-	/* With INADDR_ANY, bind() succeeds on macOS (given SO_REUSEADDR)
-	   and on Windows while another process listens on this port at a
-	   specific address such as 127.0.0.1, and that process then gets
-	   the connections made to that address.  With the address the
-	   clients connect to, bind() fails instead. */
+	/* bind() then fails when the port is in use at this address */
 	struct hostent *hp = R_gethostbyname(host);
 
 	if (hp == NULL) {
 	    R_close_socket(sock);
-#ifdef Win32
-	    return Sock_error(perr, R_socket_errno(), WSAGetLastError());
-#else
-	    return Sock_error(perr, R_socket_errno(), h_errno);
-#endif
-	}
-	/* the socket is AF_INET: an address of another family (as resolvers
-	   honouring RES_USE_INET6 return) does not fit sin_addr */
-	if (hp->h_addrtype != AF_INET ||
-	    hp->h_length != sizeof(server.sin_addr)) {
-	    R_close_socket(sock);
-#ifdef Win32
-	    return Sock_error(perr, WSAEAFNOSUPPORT, 0);
-#else
-	    return Sock_error(perr, EAFNOSUPPORT, 0);
-#endif
+	    return Sock_error(perr, R_socket_errno(), 0);
 	}
 	memcpy((char *)&server.sin_addr, hp->h_addr_list[0],
 	       sizeof(server.sin_addr));
