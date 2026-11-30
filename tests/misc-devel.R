@@ -40,20 +40,26 @@ for(p in round(runif(100, 27000, 28000))) {
   }
 }
 msg <- function(expr) tryCatch(expr, error = conditionMessage)
-## port 0: any free port, so these fail because of 'host' only.
-## 192.0.2.1 (TEST-NET-1, RFC 5737) is not an address of this machine.
+## port 0 is any free port, so with it only 'host' can be at fault
 stopifnot(!is.null(sock),
-          inherits(tryCatch(serverSocket(port, host = "localhost"),
-                            error = identity), "error"),
-          grepl("cannot be opened on host '192.0.2.1'",
-                msg(serverSocket(0, host = "192.0.2.1")), fixed = TRUE),
+          grepl("cannot be opened on host 'localhost'",
+                msg(serverSocket(port, host = "localhost")), fixed = TRUE),
           identical(msg(serverSocket(0, host = NA_character_)),
                     "invalid 'host' argument"),
           identical(msg(serverSocket(0, host = 1)),
                     "invalid 'host' argument"))
+## Where a second loopback address can be listened on (not on macOS), it
+## can be at the port in use at "localhost": 'host' selects the address.
+sock2 <- tryCatch(serverSocket(0, host = "127.0.0.2"), error = function(e) NULL)
+if (!is.null(sock2)) {
+  close(sock2)
+  close(serverSocket(port, host = "127.0.0.2"))
+}
 outgoing <- socketConnection("localhost", port, blocking = TRUE)
 incoming <- socketAccept(sock, blocking = TRUE)
 close(sock)
+## as parallel does for each local worker set up sequentially
+close(serverSocket(port, host = "localhost"))
 writeLines("hello", outgoing)
 stopifnot(identical(readLines(incoming, 1), "hello"))
 close(outgoing)

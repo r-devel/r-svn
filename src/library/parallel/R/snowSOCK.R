@@ -94,6 +94,16 @@ newPSOCKnode <- function(machine = "localhost", ...,
     useXDR <- getClusterOption("useXDR", options)
     cmd <- workerCommand(machine, options)
 
+    ## A worker on this machine connects to "localhost" (see
+    ## workerCommand()), so there is no need to listen on other addresses.
+    ## Listening before the worker is started makes a port that is in use
+    ## an error here.
+    socket <- NULL
+    if (machine == "localhost") {
+        socket <- serverSocket(port = port, host = "localhost")
+        on.exit(close(socket))
+    }
+
     if (manual) {
         cat("Manually start worker on", machine, "with\n    ", cmd, "\n")
         utils::flush.console()
@@ -119,8 +129,11 @@ newPSOCKnode <- function(machine = "localhost", ...,
         }
     }
 
-    con <- socketConnection("localhost", port = port, server = TRUE,
-                            blocking = TRUE, open = "a+b", timeout = timeout)
+    con <- if (is.null(socket))
+        socketConnection("localhost", port = port, server = TRUE,
+                         blocking = TRUE, open = "a+b", timeout = timeout)
+    else
+        socketAccept(socket, blocking = TRUE, open = "a+b", timeout = timeout)
     structure(list(con = con, host = machine, rank = rank),
               class = if(useXDR) "SOCKnode" else "SOCK0node")
 }

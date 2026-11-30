@@ -243,11 +243,11 @@ socketTimeout(socket, timeout = -1)
 
   By default a server socket accepts connections made to any (IPv4)
   address of the machine, so also from other machines.  With
-  \code{host} specified it is bound to that address only: with
-  \code{host = "localhost"} it accepts connections only from the same
-  machine.  Binding to an address also makes creating the server socket
-  fail when another process is already listening on that address and
-  port.  With the default, on some platforms (including macOS and
+  \code{host} one of these addresses it is bound to that address only:
+  with \code{host = "localhost"} it accepts connections only from the
+  same machine.  Binding to an address also makes creating the server
+  socket fail when another process is already listening on that address
+  and port.  With the default, on some platforms (including macOS and
   Windows) the server socket is created nevertheless, and connections
   made to that address are then received by the other process.
 
