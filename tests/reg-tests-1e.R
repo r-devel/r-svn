@@ -4651,7 +4651,7 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
-## setTimeLimit() with the limit reached while the JIT compiles a closure
+## setTimeLimit() with the limit reached while the JIT compiles a closure -- PR#19384
 f <- eval(parse(text = c("function(x) {", sprintf("x <- x + %d", 1:4000), "x }"),
                 keep.source = FALSE))
 oJIT <- compiler::enableJIT(3)
