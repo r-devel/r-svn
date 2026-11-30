@@ -40,14 +40,22 @@ for(p in round(runif(100, 27000, 28000))) {
   }
 }
 msg <- function(expr) tryCatch(expr, error = conditionMessage)
+inUse <- function(expr)
+  grepl("cannot be opened on host 'localhost'", msg(expr), fixed = TRUE)
 ## port 0 is any free port, so with it only 'host' can be at fault
 stopifnot(!is.null(sock),
-          grepl("cannot be opened on host 'localhost'",
-                msg(serverSocket(port, host = "localhost")), fixed = TRUE),
+          inUse(serverSocket(port, host = "localhost")),
           identical(msg(serverSocket(0, host = NA_character_)),
                     "invalid 'host' argument"),
           identical(msg(serverSocket(0, host = 1)),
                     "invalid 'host' argument"))
+## parallel listens on "localhost" for local workers, so it cannot use this
+## port.  The timeouts bound the wait for a worker should it listen.
+stopifnot(inUse(parallel::makePSOCKcluster(1L, port = port, setup_timeout = 5)),
+          inUse(parallel::makePSOCKcluster("localhost", port = port, timeout = 10,
+                                           setup_strategy = "sequential")),
+          .Platform$OS.type != "unix" ||
+          inUse(parallel::makeForkCluster(1L, port = port)))
 ## Where a second loopback address can be listened on (not on macOS), it
 ## can be at the port in use at "localhost": 'host' selects the address.
 sock2 <- tryCatch(serverSocket(0, host = "127.0.0.2"), error = function(e) NULL)
