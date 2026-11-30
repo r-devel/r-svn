@@ -36,9 +36,14 @@ setSessionTimeLimit(cpu = Inf, elapsed = Inf)
   systems measured.
 
   Time limits are checked whenever a user interrupt could occur.
-  This will happen frequently in \R code and during \code{\link{Sys.sleep}},
-  but only at points in compiled C and Fortran code identified by the
-  code author.
+  This will happen frequently in \R code, but only at points in compiled
+  C and Fortran code identified by the code author.
+
+  On Windows the limits are checked about every half second during
+  \code{\link{Sys.sleep}}.  On a Unix-alike they are checked during the
+  sleep only when \R is polling for events (for example, once package
+  \pkg{tcltk} has been loaded): otherwise a limit reached during the
+  sleep is only noticed after the sleep has ended.
 #ifdef unix
 
   \sQuote{Total CPU time} includes that used by child processes where
