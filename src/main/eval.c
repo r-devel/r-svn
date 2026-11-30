@@ -1817,16 +1817,36 @@ static R_INLINE Rboolean jit_srcref_match(SEXP cmpsrcref, SEXP srcref)
     return R_compute_identical(cmpsrcref, srcref, 0);
 }
 
-/* compiler:::tryCmpfun and compiler:::tryCompile catch errors, so the
-   error for a time limit reached while compiling ends there, with the
-   limits already cleared by R_CheckTimeLimits. Putting the limits back
-   has the error signaled again at the next check. */
+static SEXP evalInBaseEnv(void *call)
+{
+    return eval((SEXP) call, R_BaseEnv);
+}
+
+static void restoreJITEnabled(void *enabled)
+{
+    R_jit_enabled = *(int *) enabled;
+}
+
+/* Evaluate a call to compiler:::tryCmpfun or compiler:::tryCompile.
+
+   The JIT is off during the call. It is restored from a context, as
+   the call may be left by a non-local exit, e.g. for an interrupt.
+
+   The two functions catch errors, so the error for a time limit
+   reached while compiling ends there, with the limits already cleared
+   by R_CheckTimeLimits. Putting the limits back has the error signaled
+   again at the next check. */
 static SEXP evalCompilerCall(SEXP call)
 {
     double cpu = cpuLimit, cpu2 = cpuLimit2;
     double elapsed = elapsedLimit, elapsed2 = elapsedLimit2;
+    int enabled = R_jit_enabled;
 
-    SEXP val = eval(call, R_BaseEnv);
+    R_jit_enabled = 0;
+    SEXP val = R_ExecWithCleanup(evalInBaseEnv,
+				 call,
+				 restoreJITEnabled,
+				 &enabled);
 
     cpuLimit = cpu;
     cpuLimit2 = cpu2;
@@ -1944,15 +1964,12 @@ static SEXP R_compileExpr(SEXP expr, SEXP rho)
 
 static Rboolean R_compileAndExecute(SEXP call, SEXP rho)
 {
-    int old_enabled = R_jit_enabled;
     SEXP code;
     Rboolean ans = FALSE;
 
-    R_jit_enabled = 0;
     PROTECT(call);
     PROTECT(rho);
     PROTECT(code = R_compileExpr(call, rho));
-    R_jit_enabled = old_enabled;
 
     if (TYPEOF(code) == BCODESXP) {
 	bcEval(code, rho);
@@ -2372,11 +2389,8 @@ static R_INLINE SEXP R_execClosure(SEXP call, SEXP newrho, SEXP sysparent,
 
     body = BODY(op);
     if (R_CheckJIT(op)) {
-	int old_enabled = R_jit_enabled;
-	R_jit_enabled = 0;
 	R_cmpfun(op);
 	body = BODY(op);
-	R_jit_enabled = old_enabled;
     }
 
     /* Get the srcref record from the closure object. The old srcref was

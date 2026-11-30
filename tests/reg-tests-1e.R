@@ -4668,6 +4668,24 @@ stopifnot(inherits(E, "error"),
 ## no error, and the limit was dropped, in R <= 4.6.x
 
 
+## JIT level after the JIT's call to the compiler is left by a non-local exit
+length.jitExit <- function(x) { # called when the compiler folds constants
+    signalCondition(structure(class = c("jitExit", "condition"),
+                              list(message = "", call = NULL)))
+    1L
+}
+f <- eval(bquote(function() {
+    .(structure(0, class = "jitExit"))
+    for(i in 1:10) NULL
+}))
+oJIT <- compiler::enableJIT(3)
+r <- tryCatch(f(), jitExit = function(e) "exit")
+stopifnot(identical(r, "exit"),
+          identical(compiler::enableJIT(oJIT), 3L))
+rm(length.jitExit)
+## the JIT stayed off, as after an interrupt while it compiles, in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
