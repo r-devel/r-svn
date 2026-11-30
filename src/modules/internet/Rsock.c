@@ -706,8 +706,15 @@ struct hostent *R_gethostbyname(const char *name)
        "options inet6" gives in older glibc) returns IPv6 addresses. */
     if (ans != NULL &&
 	(ans->h_addrtype != AF_INET ||
-	 ans->h_length != sizeof(struct in_addr)))
+	 ans->h_length != sizeof(struct in_addr))) {
+	/* for R_socket_errno(): the lookup itself set no error */
+#ifdef Win32
+	WSASetLastError(WSAEAFNOSUPPORT);
+#else
+	errno = EAFNOSUPPORT;
+#endif
 	return NULL;
+    }
 
     return ans;
 }
