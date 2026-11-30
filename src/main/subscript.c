@@ -36,6 +36,7 @@
 #endif
 
 #include <Defn.h>
+#include <float.h> /* for DBL_EPSILON */
 
 #include <R_ext/Itermacros.h>
 
@@ -819,7 +820,7 @@ realSubscript(SEXP s, R_xlen_t ns, R_xlen_t nx, R_xlen_t *stretch,
 	double dn = (double)(ns - 1);
 	double min = s0 < s1 ? s0 : s1;
 	double max = s0 < s1 ? s1 : s0;
-	if (min >= 1.0 && max <= 9007199254740992.0 &&
+	if (min >= 1.0 && max <= 2.0 / DBL_EPSILON &&
 	    trunc(s0) == s0 && fabs(s1 - s0) == dn) {
 	    if (max >= (double) nx + 1.0) {
 #ifdef LONG_VECTOR_SUPPORT

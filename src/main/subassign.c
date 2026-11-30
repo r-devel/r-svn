@@ -724,14 +724,14 @@ static SEXP VectorAssign(SEXP call, SEXP rho, SEXP x, SEXP s, SEXP y)
     /* Since we are mutating existing objects, */
     /* any changes we make now are (likely to be) permanent.  Beware! */
 
-    R_xlen_t c_start = 0, c_inc = 0;
+    R_xlen_t c_start = 0;
+    int c_inc = 0;
     Rboolean compact_indx = FALSE;
     if (ALTREP(indx)) {
-	R_xlen_t c_n, c_i0, c_i1;
-	if (R_compact_index_bounds(indx, nx, &c_n, &c_i0, &c_i1)) {
+	R_xlen_t c_n, c_first;
+	if (R_unpack_compact_subscript(indx, nx, &c_n, &c_first, &c_inc)) {
 	    compact_indx = TRUE;
-	    c_start = c_i0 - 1;
-	    c_inc = c_i0 <= c_i1 ? 1 : -1;
+	    c_start = c_first - 1;
 	}
     }
 
