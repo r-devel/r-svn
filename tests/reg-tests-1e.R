@@ -4668,7 +4668,7 @@ stopifnot(inherits(E, "error"),
 ## no error, and the limit was dropped, in R <= 4.6.x
 
 
-## JIT level after the JIT's call to the compiler is left by a non-local exit
+## JIT level after the JIT's call to the compiler is left by a non-local exit -- PR#19385
 length.jitExit <- function(x) { # called when the compiler folds constants
     signalCondition(structure(class = c("jitExit", "condition"),
                               list(message = "", call = NULL)))
