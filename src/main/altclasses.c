@@ -621,7 +621,7 @@ unpack_compact_subscript(SEXP s, R_xlen_t nx,
     else
 	return FALSE;
 
-    if (ns <= 0 || ns > nx)
+    if (ns <= 0 || ns > nx || (step != 1.0 && step != -1.0))
 	return FALSE;
     if (!(d0 >= 1.0 && d0 <= (double) nx && trunc(d0) == d0))
 	return FALSE;
@@ -630,7 +630,7 @@ unpack_compact_subscript(SEXP s, R_xlen_t nx,
 	return FALSE;
     *len = ns;
     *first = (R_xlen_t) d0;
-    *inc = step > 0 ? 1 : -1;
+    *inc = (int) step;
     return TRUE;
 }
 
@@ -641,13 +641,15 @@ static SEXP compact_intseq_subset(SEXP x, SEXP s)
 	return NULL;
 #endif
     SEXP info = COMPACT_SEQ_INFO(x);
+    int xinc = COMPACT_INTSEQ_INFO_INCR(info);
+    if (xinc != 1 && xinc != -1)
+	return NULL;
     R_xlen_t nx = COMPACT_INTSEQ_INFO_LENGTH(info);
     R_xlen_t ns, s0;
     int sinc;
     if (!unpack_compact_subscript(s, nx, &ns, &s0, &sinc))
 	return NULL;
     int x0 = COMPACT_INTSEQ_INFO_FIRST(info);
-    int xinc = COMPACT_INTSEQ_INFO_INCR(info);
     int new_first = (int)(x0 + xinc * (s0 - 1));
     return new_compact_intseq(ns, new_first, xinc * sinc);
 }
@@ -655,6 +657,9 @@ static SEXP compact_intseq_subset(SEXP x, SEXP s)
 static SEXP compact_realseq_subset(SEXP x, SEXP s)
 {
     SEXP info = COMPACT_SEQ_INFO(x);
+    double xinc = COMPACT_REALSEQ_INFO_INCR(info);
+    if (xinc != 1.0 && xinc != -1.0)
+	return NULL;
     R_xlen_t nx = COMPACT_REALSEQ_INFO_LENGTH(info);
     if (nx <= 0 || nx > R_XLEN_T_MAX)
 	return NULL;
@@ -663,7 +668,6 @@ static SEXP compact_realseq_subset(SEXP x, SEXP s)
     if (!unpack_compact_subscript(s, nx, &ns, &s0, &sinc))
 	return NULL;
     double x0 = COMPACT_REALSEQ_INFO_FIRST(info);
-    double xinc = COMPACT_REALSEQ_INFO_INCR(info);
     const double exact_max = 2.0 / DBL_EPSILON; /* 2^DBL_MANT_DIG (2^53) */
     double dn = (double)(nx - 1);
     double x1 = x0 + xinc * dn;
