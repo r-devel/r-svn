@@ -4651,6 +4651,23 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## setTimeLimit() with the limit reached while the JIT compiles a closure
+f <- eval(parse(text = c("function(x) {", sprintf("x <- x + %d", 1:4000), "x }"),
+                keep.source = FALSE))
+oJIT <- compiler::enableJIT(3)
+E <- tryCid({
+    setTimeLimit(elapsed = 0.1, transient = TRUE)
+    f(1)
+    t0 <- proc.time()[[3L]]
+    while(proc.time()[[3L]] - t0 < 2) NULL
+})
+compiler::enableJIT(oJIT)
+stopifnot(inherits(E, "error"),
+          identical(conditionMessage(E),
+                    gettext("reached elapsed time limit", domain="R")))
+## no error, and the limit was dropped, in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
