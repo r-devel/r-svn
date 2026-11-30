@@ -30,7 +30,7 @@ close(incoming)
 stopifnot(identical(r, "hello")) # r was character(0) in error
 
 
-## serverSocket(host =) listens on that address only
+## serverSocket(host =) listens on that address only -- PR#19390
 sock <- NULL
 for(p in round(runif(100, 27000, 28000))) {
   sock <- tryCatch(serverSocket(p, host = "localhost"), error= function(e) NULL)
