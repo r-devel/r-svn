@@ -4219,7 +4219,6 @@ stopifnot(!bindingIsLocked("out", environment()))
 ## replaced the first
 
 
-
 ## unzip(*, unzip = "internal") leaks the zip handle on error -- PR#19233
 le <- function(x, n) writeBin(as.integer(x), raw(), size = n, endian = "little")
 entries <- as.raw(c(0x01, 0x00, 0x00, 0xff, 0, 0, 0, 0))
@@ -4238,6 +4237,7 @@ if(dir.exists(dfd <- "/dev/fd")) withAutoprint({
 })          # ^^^^^^^
 unlink(zipfile)
 ## n2 - n1 was 50 in R <= 4.6.2
+
 
 ## parse error after a #line directive read a freed srcfile -- PR#19255
 local({
@@ -4591,6 +4591,64 @@ local({
 })
 ## wrote past the end of the counts (C) or dropped points (R), in R <= 4.6.2
 
+
+## model.matrix() column names filling its name buffer -- PR#19363
+local({
+    A <- strrep("A", 2100L); B <- strrep("B", 2100L); L <- strrep("L", 4095L)
+    d <- as.data.frame(matrix(1, 2L, 5L,
+                              dimnames = list(NULL, c(A, B, L, "x", "y"))))
+    cn <- function(rhs) colnames(model.matrix(as.formula(paste("~", rhs)), d))
+    assertWarnV(cnL <- cn(paste(L, "x", "y", sep = ":")))
+    stopifnot(identical(cn(paste(A, "+", B)), c("(Intercept)", A, B)),
+              identical(cnL, c("(Intercept)", L)))
+})
+## B's column was named A, with a warning; L:x:y overflowed the buffer, in R <= 4.6.2
+
+
+## an error in a clipping path function left the PDF device locked -- PR#19335
+pdf(tf <- tempfile(fileext = ".pdf"))
+plot.new()
+try(grDevices:::.setClipPath(function() stop("no path"), NULL), silent = TRUE)
+w <- NULL
+withCallingHandlers(dev.off(), warning = function(e) {
+    w <<- conditionMessage(e)
+    invokeRestart("muffleWarning")
+})
+stopifnot(is.null(w))
+unlink(tf)
+## dev.off() warned "Killing locked device" in R <= 4.6.*
+
+
+## parse() hexadecimal constants with a binary exponent below -1023 -- PR#19942
+x <- c(2^-1024, 2^-1040, 2^-1074, 3 * 2^-1074, 2^-1074, 2^-1074)
+stopifnot(identical(as.numeric(c("0x1p-1024", "0x1p-1040", "0x1p-1074",
+                                 "0x1.8p-1073", "0x0.8p-1073", "0x1.8p-1075")),
+                    x),
+          identical(0x1p-1074, 2^-1074),
+          identical(as.numeric("0x1p-1075"), 0), # a tie, to even
+          identical(as.numeric(sprintf("%a", x)), x))
+## gave 0 in R <= 4.6.x, so also the round trip where "%a" gives 0x1p-1074
+
+
+## model.extract(*, <name>) is deprecated in favour of a string, r-dev-day#167
+mf <- model.frame(dist ~ speed, data = cars, subset = speed < 10,
+                  weights = speed, offset = log(speed), z = log(dist))
+for(cmp in c("response", "weights", "offset", "z", "nonexistent")) {
+    rs <- eval(substitute(model.extract(mf, CMP), list(CMP = cmp))) # NB: warnings would error (warn=2)
+    expr <-    substitute(model.extract(mf, CMP), list(CMP = as.name(cmp)))
+    ww <-         tryCatch(eval(expr), warning = identity)
+    rn <- suppressWarnings(eval(expr))
+    stopifnot(inherits(ww, "deprecatedWarning"),
+              grepl(if(cmp %in% c("response", "weights", "offset"))
+                        paste0("model.", cmp, "()") else paste0('"', cmp, '"'),
+                    conditionMessage(ww), fixed = TRUE),
+              identical(rn, rs))
+}
+stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
+          identical(names (model.extract(mf, "weights")), rownames(mf)),
+          identical(unname(model.extract(mf, "offset")),  model.offset(mf)),
+          is.null(model.extract(mf, "nonexistent")))
+## bare names were accepted silently in R <= 4.6.x
 
 
 
