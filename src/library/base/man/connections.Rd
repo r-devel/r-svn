@@ -241,15 +241,19 @@ socketTimeout(socket, timeout = -1)
   listening for new connections, a server socket needs to be closed
   explicitly by \code{close}.
 
-  By default a server socket accepts connections made to any (IPv4)
-  address of the machine, so also from other machines.  With
-  \code{host} one of these addresses it is bound to that address only:
-  with \code{host = "localhost"} it accepts connections only from the
-  same machine.  Binding to an address also makes creating the server
-  socket fail when another process is already listening on that address
-  and port.  With the default, on some platforms (including macOS and
-  Windows) the server socket is created nevertheless, and connections
-  made to that address are then received by the other process.
+  By default the server socket of \code{serverSocket} accepts
+  connections made to any (IPv4) address of the machine, so also from
+  other machines, as does the temporary one of
+  \code{socketConnection(server = TRUE)}, for which \code{host} is not
+  used.  With \code{host} one of these addresses, \code{serverSocket}
+  binds the server socket to that address only: with
+  \code{host = "localhost"} it accepts connections only from the same
+  machine.  Creating it then fails when another process is already
+  listening on that address only, at the same port.  Platforms differ
+  when one process listens on all addresses and another on one of them:
+  on some (including macOS and Windows) both server sockets are
+  created, and connections made to that address are received by the
+  process listening on it only.
 
   \code{socketConnection} and \code{socketAccept} support setting of
   socket-specific options. Currently only \code{"no-delay"} is
