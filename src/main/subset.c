@@ -188,6 +188,14 @@ static SEXP VectorSubset(SEXP x, SEXP s, SEXP call)
     /* If we do, make a real subscript vector and protect it. */
 
     PROTECT(s);
+    if (ALTREP(x) && ALTREP(s) &&
+	ATTRIB(x) == R_NilValue && ATTRIB(s) == R_NilValue) {
+	SEXP result = R_compact_seq_subset(x, s);
+	if (result != NULL) {
+	    UNPROTECT(1); /* s */
+	    return result;
+	}
+    }
     if (ATTRIB(s) != R_NilValue) { /* pretest to speed up simple case */
 	SEXP dim = getAttrib(x, R_DimSymbol);
 	if (isMatrix(s) && isArray(x) && ncols(s) == length(dim)) {
