@@ -2105,7 +2105,7 @@ cmpPrim1 <- function(e, cb, op, cntxt) {
 }
 
 checkNeedsInc <- function(e, cntxt)
-    return(FALSE)
+    typeof(e) %in% c("symbol", "language", "bytecode", "promise")
 
 cmpPrim2 <- function(e, cb, op, cntxt) {
     if (dots.or.missing(e[-1]))
@@ -2767,8 +2767,7 @@ setInlineHandler(".Call", function(e, cb, cntxt) {
         nargs <- length(e) - 2
         if (nargs > 0) {
             ncntxt <- make.argContext(cntxt)
-            for (a in as.list(e[-(1:2)]))
-                cmp(a, cb, ncntxt);
+            cmpIndices(e[-(1:2)], cb, ncntxt)
         }
         ci <- cb$putconst(e)
         cb$putcode(DOTCALL.OP, ci, nargs)
@@ -3286,9 +3285,9 @@ asm <- function(e, gen, env = .GlobalEnv, options = NULL) {
 ## Improved subset and subassign handling
 ##
 
-cmpIndices <- function(indices, cb, cntxt) {
+cmpIndices <- function(indices, cb, cntxt, object = FALSE) {
     n <- length(indices)
-    needInc <- FALSE
+    needInc <- object
     for (i in seq_along(indices))
         if (i > 1 && checkNeedsInc(indices[[i]], cntxt)) {
             needInc <- TRUE
@@ -3299,8 +3298,9 @@ cmpIndices <- function(indices, cb, cntxt) {
         if (needInc && i < n) cb$putcode(INCLNK.OP)
     }
     if (needInc) {
-        if (n == 2) cb$putcode(DECLNK.OP)
-        else if (n > 2) cb$putcode(DECLNK_N.OP, n - 1)
+        nlinked <- if (object) n else n - 1
+        if (nlinked == 1) cb$putcode(DECLNK.OP)
+        else if (nlinked > 1) cb$putcode(DECLNK_N.OP, nlinked)
     }
 }
 
@@ -3319,7 +3319,14 @@ cmpSubsetDispatch <- function(start.op, dflt.op, e, cb, cntxt) {
         cmp(oe, cb, ncntxt)
         cb$putcode(start.op, ci, label)
         indices <- e[-c(1, 2)]
-        cmpIndices(indices, cb, ncntxt)
+        needInc <- FALSE
+        for (i in seq_along(indices))
+            if (checkNeedsInc(indices[[i]], cntxt)) {
+                needInc <- TRUE
+                break
+            }
+        if (needInc) cb$putcode(INCLNK.OP)
+        cmpIndices(indices, cb, ncntxt, needInc)
         if (dflt.op$rank) cb$putcode(dflt.op$code, ci, length(indices))
         else cb$putcode(dflt.op$code, ci)
         cb$putlabel(label)
