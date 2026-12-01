@@ -32,7 +32,8 @@ typedef struct Sock_error_t {
 } *Sock_error_t;
 
 int Sock_init(void);
-int Sock_open(Sock_port_t port, int blocking, Sock_error_t perr);
+int Sock_open(Sock_port_t port, const char *host, int blocking,
+	      Sock_error_t perr);
 int Sock_listen(int fd, char *cname, int buflen, Sock_error_t perr);
 int Sock_connect(Sock_port_t port, char *sname, Sock_error_t perr);
 int Sock_close(int fd, Sock_error_t perr);
@@ -68,7 +69,7 @@ int in_Rsockselect(int nsock, int *insockfd, int *ready, int *write,
 		   double timeout);
 
 /* from Rsock.c, for sockconn.c */
-int R_SockOpen(int port);
+int R_SockOpen(int port, const char *host);
 int R_SockListen(int sockp, char *buf, int len, int timeout);
 int R_SockConnect(int port, char *host, int timeout);
 int R_SockClose(int sockp);

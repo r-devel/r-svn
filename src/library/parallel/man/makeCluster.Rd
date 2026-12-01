@@ -187,6 +187,12 @@ registerClusterType(type, starter, make.default = FALSE)
 
   For the very common usage of running both master and worker on a
   single multi-core host, the default settings are the appropriate ones.
+  For such workers (\code{names} a number, or the host name
+  \code{"localhost"}), and for \code{makeForkCluster}, the master
+  accepts the connection from a worker only on the loopback interface
+  (\samp{localhost}), so not from other machines.  For workers given by
+  another host name or address it accepts the connection on all (IPv4)
+  addresses of the machine.
 
   A socket \link{connection} is used to communicate from the master to
   each worker so the maximum number of connections (default 128 but some

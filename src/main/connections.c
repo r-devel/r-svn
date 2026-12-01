@@ -6958,8 +6958,9 @@ attribute_hidden SEXP do_sockselect(SEXP call, SEXP op, SEXP args, SEXP rho)
 
 attribute_hidden SEXP do_serversocket(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
-    SEXP ans, class;
+    SEXP ans, class, shost;
     int ncon, port;
+    const char *host = NULL;
     Rconnection con = NULL;
 
     checkArity(op, args);
@@ -6968,8 +6969,17 @@ attribute_hidden SEXP do_serversocket(SEXP call, SEXP op, SEXP args, SEXP rho)
     if(port == NA_INTEGER || port < 0)
 	error(_("invalid '%s' argument"), "port");
 
+    /* NULL: listen on all local addresses */
+    shost = CADR(args);
+    if(!isNull(shost)) {
+	if(!isString(shost) || LENGTH(shost) != 1 ||
+	   STRING_ELT(shost, 0) == NA_STRING)
+	    error(_("invalid '%s' argument"), "host");
+	host = translateCharFP(STRING_ELT(shost, 0));
+    }
+
     ncon = NextConnection();
-    con = R_newservsock(port);
+    con = R_newservsock(port, host);
     Connections[ncon] = con;
     con->ex_ptr = PROTECT(R_MakeExternalPtr(con->id, install("connection"), R_NilValue));
 

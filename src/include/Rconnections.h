@@ -83,8 +83,8 @@ Rconnection R_newurl(const char *description, const char * const mode,
 		     SEXP headers, int type);
 Rconnection R_newsock(const char *host, int port, int server, int serverfd, const char * const mode, int timeout, int options);
 Rconnection in_R_newsock(const char *host, int port, int server, int serverfd, const char *const mode, int timeout, int options);
-Rconnection R_newservsock(int port);
-Rconnection in_R_newservsock(int port);
+Rconnection R_newservsock(int port, const char *host);
+Rconnection in_R_newservsock(int port, const char *host);
 
 Rconnection R_newunz(const char *description, const char * const mode);
 int dummy_fgetc(Rconnection con);
