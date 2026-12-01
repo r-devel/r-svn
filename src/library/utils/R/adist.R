@@ -83,7 +83,7 @@ aregexec <-
 function(pattern, text, max.distance = 0.1, costs = NULL,
          ignore.case = FALSE, fixed = FALSE, useBytes = FALSE)
 {
-    if ( max.distance == 0 | sum(as.numeric(costs)) | 
+    if ( max.distance == 0 | !is.null(costs) & sum(as.numeric(costs)) | 
         sum(as.numeric(max.distance)) == 0) {
       return(regexec(pattern, text, ignore.case, fixed, useBytes))
     }
