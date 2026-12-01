@@ -153,6 +153,12 @@
       \item \code{format(<chr>)}, \code{encodeString()}, etc, have become
       considerably faster in some cases, thanks to \I{Kevin Ushey}'s
       \PR{19338}.
+
+      \item As documented, the formula interface of \code{free1way()}
+      interprets ordered grouping factors as unordered ones.  The
+      corresponding \code{model.frame()} and \code{model.matrix()}
+      methods now also return unordered groups and corresponding
+      treatment contrasts.  The same applies to blocks. 
     }
   }
 
@@ -681,6 +687,9 @@
       \item \code{[dpq]wilcox(*, m, n)} no longer re-use hashed values when
       (vector) \code{m} or \code{n} is decreasing, fixing \PR{19375}
       reported with patch by \I{Tasuku Kobayashi}.
+
+      \item \command{R CMD Rd2pdf} (thus PDF manuals) did not show
+      hyphens in \samp{\\doi} link text. (\PR{19377}, by Marco Maier)
     }
   }
 }
