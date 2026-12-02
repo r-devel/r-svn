@@ -4651,6 +4651,24 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## a complex assignment that fails drops its reference to the right-hand side
+y <- numeric(3)
+old_yr <- .Internal(refcnt(y))
+f <- compiler::cmpfun(function() { x <- list(); x[[stop("boom")]] <- y })
+g <- compiler::cmpfun(function() {
+    x <- list()
+    (function() x[[stop("boom")]] <<- y)()
+})
+try(f(), silent = TRUE)
+try(g(), silent = TRUE)
+stopifnot(.Internal(refcnt(y)) == old_yr)
+e <- new.env()
+try(eval(quote({ x <- list(); x[[stop("boom")]] <- y }), e), # not byte-compiled
+    silent = TRUE)
+stopifnot(.Internal(refcnt(y)) == old_yr)
+## each failed assignment kept a reference in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
