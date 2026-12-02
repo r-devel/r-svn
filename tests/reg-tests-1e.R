@@ -4651,6 +4651,36 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## a complex assignment in a byte-compiled callee keeps reference counts
+h <- compiler::cmpfun(function() { y <- numeric(3); y[1] <- 1; y })
+g <- compiler::cmpfun(function() h())
+f <- compiler::cmpfun(function() {
+    x <- numeric(3) # not c(1, 2, 3), which can be folded to a constant
+    old_xr <- .Internal(refcnt(x))
+    x + g() # 'x' waits on the stack while h() assigns
+    for (i in x) h() # as does a loop sequence
+    .Internal(refcnt(x)) - old_xr
+})
+stopifnot(identical(f(), 0L))
+## the count grew with each call in R <= 4.6.x, so later updates of 'x' copied it
+
+
+## for() over a pairlist keeps the reference counts of its cells
+pl <- pairlist(1, 2, 3)
+old_plr <- .Internal(refcnt(pl))
+loops <- list(function() for (v in pl) NULL,
+              function() for (v in pl) if (v == 2) break,
+              ## break in a promise, so that the compiled loop needs a context
+              function() for (v in pl) identity(if (v == 2) break else h()))
+for (f in loops) {
+    compiler::cmpfun(f)()
+    stopifnot(.Internal(refcnt(pl)) == old_plr)
+    eval(body(f), new.env()) # not byte-compiled
+    stopifnot(.Internal(refcnt(pl)) == old_plr)
+}
+## the first cell gained a reference in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
