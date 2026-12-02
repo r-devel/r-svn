@@ -30,10 +30,10 @@ typedef struct {
 
 struct structRPIPE {
     pinfo pi;
-    HANDLE thread;
     HANDLE read, write;
+    OVERLAPPED ov; /* for reads by R, see rpipeRead */
     int exitcode, active, timedout;
-    DWORD timeoutMillis;
+    DWORD timeoutMillis, startMillis;
 };
 
 typedef struct structRPIPE rpipe;

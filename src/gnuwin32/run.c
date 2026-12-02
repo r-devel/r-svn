@@ -449,35 +449,6 @@ static void pcreate(const char* cmd, cetype_t enc,
     return;
 }
 
-/* used in rpipeOpen */
-static DWORD CALLBACK
-threadedwait(LPVOID param)
-{
-    rpipe *p = (rpipe *) param;
-
-    if (p->timeoutMillis) {
-	DWORD wres = WaitForSingleObject(p->pi.pi.hProcess, p->timeoutMillis);
-	if (wres == WAIT_TIMEOUT) {
-	    TerminateProcess(p->pi.pi.hProcess, 124);
-	    p->timedout = 1;
-	    /* wait up to 10s for the  process to actually terminate */
-	    WaitForSingleObject(p->pi.pi.hProcess, 10000);
-	}
-    } else 
-	WaitForSingleObject(p->pi.pi.hProcess, INFINITE);
-
-    DWORD ret;
-    GetExitCodeProcess(p->pi.pi.hProcess, &ret);
-    p->exitcode = ret;
-    
-    FlushFileBuffers(p->write);
-    FlushFileBuffers(p->read);
-    p->active = 0;
-    CloseHandle(p->thread);
-    p->thread = NULL;
-    return 0;
-}
-
 char *runerror(void)
 {
     return RunError;
@@ -591,6 +562,31 @@ static void waitForJob(pinfo *pi, DWORD timeoutMillis, int* timedout)
     }
     CloseHandle(pi->port);
     CloseHandle(pi->job);
+    pi->port = pi->job = NULL;
+}
+
+/* Close the job handles of a child that has finished by itself.  The
+   job handle is kept while processes the child started remain in the
+   job: closing it would terminate them now, not when R exits. */
+static void releaseJob(pinfo *pi)
+{
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION jbai;
+
+    if (!pi->job)
+	return;
+    CloseHandle(pi->port);
+    pi->port = NULL;
+
+    ZeroMemory(&jbai, sizeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
+    if (QueryInformationJobObject(pi->job,
+				  JobObjectBasicAccountingInformation,
+				  &jbai,
+				  sizeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION),
+				  NULL) &&
+	jbai.ActiveProcesses == 0) {
+	CloseHandle(pi->job);
+	pi->job = NULL;
+    }
 }
 
 static void terminate_process(void *p)
@@ -709,6 +705,68 @@ int runcmd_timeout(const char *cmd, cetype_t enc, int wait, int visible,
     return ret;
 }
 
+#define RPIPE_BUFSIZE 65536
+
+/* Like CreatePipe(), but the read end is opened for overlapped I/O, so
+   that rpipeRead() can wait for output without polling.  Anonymous
+   pipes do not support that, hence a named pipe; the write end, which
+   the child inherits, is an ordinary synchronous handle. */
+static BOOL createReadPipe(HANDLE *hRead, HANDLE *hWrite)
+{
+    static unsigned int serial = 0;
+    char name[80];
+    LARGE_INTEGER now;
+
+    /* Anyone can create a pipe of a given name, so the name is made
+       hard to guess, and another one is tried when it is taken. */
+    for (int tries = 0; tries < 10; tries++) {
+	QueryPerformanceCounter(&now);
+	snprintf(name,
+		 80,
+		 "\\\\.\\pipe\\R-pipe-%lu-%u-%lx",
+		 (unsigned long) GetCurrentProcessId(),
+		 serial++,
+		 (unsigned long) now.LowPart);
+
+	*hRead = CreateNamedPipe(name,
+				 PIPE_ACCESS_INBOUND |
+				 FILE_FLAG_OVERLAPPED |
+				 FILE_FLAG_FIRST_PIPE_INSTANCE,
+				 PIPE_TYPE_BYTE |
+				 PIPE_WAIT |
+				 PIPE_REJECT_REMOTE_CLIENTS,
+				 1,
+				 RPIPE_BUFSIZE,
+				 RPIPE_BUFSIZE,
+				 0,
+				 NULL);
+	if (*hRead != INVALID_HANDLE_VALUE)
+	    break;
+
+	/* FILE_FLAG_FIRST_PIPE_INSTANCE gives the first of these for
+	   a name in use, unless all its instances exist already */
+	DWORD err = GetLastError();
+	if (err != ERROR_ACCESS_DENIED && err != ERROR_PIPE_BUSY)
+	    break;
+    }
+    if (*hRead == INVALID_HANDLE_VALUE)
+	return FALSE;
+
+    /* the access rights CreatePipe() gives to the write end */
+    *hWrite = CreateFile(name,
+			 GENERIC_WRITE | FILE_READ_ATTRIBUTES,
+			 0,
+			 NULL,
+			 OPEN_EXISTING,
+			 0,
+			 NULL);
+    if (*hWrite == INVALID_HANDLE_VALUE) {
+	CloseHandle(*hRead);
+	return FALSE;
+    }
+    return TRUE;
+}
+
 /*
    finput is either NULL or the name of a file from which to
      redirect stdin for the child.
@@ -724,7 +782,6 @@ rpipe * rpipeOpen(const char *cmd, cetype_t enc, int visible,
 {
     rpipe *r;
     HANDLE hTHIS, hIN, hOUT, hERR, hReadPipe, hWritePipe;
-    DWORD id;
     BOOL res;
     int close1 = 0, close2 = 0, close3 = 0;
     /* newconsole (~"!wait") means ignore Ctrl handler attribute
@@ -738,10 +795,16 @@ rpipe * rpipeOpen(const char *cmd, cetype_t enc, int visible,
     r->active = 0;
     r->pi.pi.hProcess = NULL;
     r->pi.job = NULL;
-    r->thread = NULL;
     r->timedout = 0;
     r->timeoutMillis = (DWORD) (1000*timeout);
-    res = CreatePipe(&hReadPipe, &hWritePipe, NULL, 0);
+    r->read = r->write = NULL;
+    ZeroMemory(&r->ov, sizeof(OVERLAPPED));
+    if (io == 1)
+	res = CreatePipe(&hReadPipe, &hWritePipe, NULL, 0);
+    else {
+	r->ov.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+	res = r->ov.hEvent && createReadPipe(&hReadPipe, &hWritePipe);
+    }
     if (res == FALSE) {
 	rpipeClose(r, NULL);
 	strcpy(RunError, "CreatePipe failed");
@@ -781,33 +844,23 @@ rpipe * rpipeOpen(const char *cmd, cetype_t enc, int visible,
     }
     
     pcreate(cmd, enc, newconsole, visible, hIN, hOUT, hERR, &(r->pi), 0);
+    r->startMillis = timeGetTime();
 
     if (close1) CloseHandle(hIN);
     if (close2) CloseHandle(hOUT);
     if (close3) CloseHandle(hERR);
 
-    r->active = 1;
-    if (!r->pi.pi.hProcess)
+    if (!r->pi.pi.hProcess) {
+	rpipeClose(r, NULL);
 	return NULL;
-    if (io != 1) {
-	/* FIXME: if still needed, should it be used also for io == 1? */
-	if (!(r->thread = CreateThread(NULL, 0, threadedwait, r, 0, &id))) {
-	    rpipeClose(r, NULL);
-	    strcpy(RunError, "CreateThread failed");
-	    return NULL;
-	}
     }
+    r->active = 1;
     return r;
 }
 
 static void
 rpipeTerminate(rpipe * r)
 {
-    if (r->thread) {
-	TerminateThread(r->thread, 0);
-	CloseHandle(r->thread);
-	r->thread = NULL;
-    }
     if (r->active) {
 	terminate_process(&(r->pi));
 	r->active = 0;
@@ -817,26 +870,61 @@ rpipeTerminate(rpipe * r)
 #include "graphapp/ga.h"
 extern Rboolean UserBreak;
 
-int
-rpipeGetc(rpipe * r)
-{
-    DWORD a, b;
-    char  c;
+/* Read up to len bytes of the child's output, waiting for the first of
+   them.  Returns 0 at the end of the output, on error and after a user
+   break.
 
-    if (!r)
-	return NOLAUNCH;
-    while (PeekNamedPipe(r->read, NULL, 0, NULL, &a, NULL)) {
-	if (!a && !r->active) {
-	    /* I got a case in which process terminated after Peek.. */
-	    PeekNamedPipe(r->read, NULL, 0, NULL, &a, NULL);
-	    if (!a) return NOLAUNCH;/* end of pipe */
+   This also notices that the child has exited or has run for longer
+   than its timeout: 'active' is cleared here, not by another thread. */
+static DWORD rpipeRead(rpipe *r, void *buf, DWORD len)
+{
+    HANDLE h[2] = { r->ov.hEvent, r->pi.pi.hProcess };
+    DWORD a, n;
+
+    for (;;) {
+	DWORD wait = 100;
+
+	if (r->active && r->timeoutMillis) {
+	    DWORD elapsed = timeGetTime() - r->startMillis;
+	    if (elapsed < r->timeoutMillis) {
+		if (r->timeoutMillis - elapsed < wait)
+		    wait = r->timeoutMillis - elapsed;
+	    } else if (WaitForSingleObject(r->pi.pi.hProcess, 0) ==
+		       WAIT_TIMEOUT) {
+		TerminateProcess(r->pi.pi.hProcess, 124);
+		r->timedout = 1;
+		/* wait up to 10s for the process to actually terminate */
+		WaitForSingleObject(r->pi.pi.hProcess, 10000);
+		r->active = 0;
+	    }
 	}
-	if (a) {
-	    if (ReadFile(r->read, &c, 1, &b, NULL) == TRUE)
-		return c;
-	    else
-		return NOLAUNCH;/* error but...treated as eof */
+
+	/* The wait ends when output arrives or the child exits, and
+	   after 100ms to look for events and a user break.  A read is
+	   not left pending then, as R_ProcessEvents() may not return. */
+	if (!ReadFile(r->read, buf, len, NULL, &r->ov)) {
+	    if (GetLastError() != ERROR_IO_PENDING)
+		return 0; /* error but...treated as eof */
+	    if (WaitForMultipleObjects(2, h, FALSE, wait) != WAIT_OBJECT_0)
+		CancelIo(r->read);
 	}
+	/* a cancelled read may still have completed with data */
+	if (GetOverlappedResult(r->read, &r->ov, &n, TRUE)) {
+	    if (n)
+		return n;
+	} else if (GetLastError() != ERROR_OPERATION_ABORTED)
+	    return 0;
+
+	if (r->active &&
+	    WaitForSingleObject(r->pi.pi.hProcess, 0) == WAIT_OBJECT_0)
+	    r->active = 0;
+	if (!r->active) {
+	    /* output may have arrived since the read, before the exit */
+	    if (!PeekNamedPipe(r->read, NULL, 0, NULL, &a, NULL) || !a)
+		return 0; /* end of pipe */
+	    continue;
+	}
+
 	/* we want to look for user break here */
 	while (peekevent()) doevent();
 	if (UserBreak) {
@@ -845,9 +933,18 @@ rpipeGetc(rpipe * r)
 	    break;
 	}
 	R_ProcessEvents();
-	Sleep(100);
     }
-    return NOLAUNCH;		/* again.. */
+    return 0;
+}
+
+int
+rpipeGetc(rpipe * r)
+{
+    char  c;
+
+    if (!r)
+	return NOLAUNCH;
+    return rpipeRead(r, &c, 1) ? c : NOLAUNCH;
 }
 
 
@@ -886,29 +983,19 @@ int rpipeClose(rpipe *r, int *timedout)
     /* Close both pipe ends before forcibly terminating the child process to
        let it read all data (if it is reading) and exit gracefully.
 
-       r->write and r->read are set to hNULL for the case that threadedwait
-       ends up flushing file buffers
-
        FIXME: should we be forcing the termination at all? */
-    HANDLE hNULL = CreateFile("NUL:", GENERIC_READ | GENERIC_WRITE, 0,
-                              NULL, OPEN_EXISTING, 0, NULL);
-    HANDLE tmp;
-    tmp = r->read;
-    r->read = hNULL;
-    CloseHandle(tmp);
-    tmp = r->write;
-    r->write = hNULL;
-    CloseHandle(tmp);
+    CloseHandle(r->read);
+    CloseHandle(r->write);
+    if (r->ov.hEvent)
+	CloseHandle(r->ov.hEvent);
 
     rpipeTerminate(r);
-    /* threadedwait may have obtained the exit code of the pipe process,
-       but also may have been terminated too early; retrieve the exit
-       code again to avoid race condition */
+    releaseJob(&(r->pi));
+
     DWORD ret;
     GetExitCodeProcess(r->pi.pi.hProcess, &ret);
     r->exitcode = ret;
     CloseHandle(r->pi.pi.hProcess);
-    CloseHandle(hNULL);
     i = r->exitcode;
     if (timedout)
 	*timedout = r->timedout;
@@ -1008,21 +1095,21 @@ static size_t Wpipe_read(void *ptr, size_t size, size_t nitems,
 			Rconnection con)
 {
     rpipe *rp = ((RWpipeconn)con->private) ->rp;
-    DWORD ntoread, read;
+    size_t nbytes = size * nitems, nread = 0;
 
-    while (PeekNamedPipe(rp->read, NULL, 0, NULL, &ntoread, NULL)) {
-	if (!ntoread && !rp->active) {
-	    /* I got a case in which process terminated after Peek.. */
-	    PeekNamedPipe(rp->read, NULL, 0, NULL, &ntoread, NULL);
-	    if (!ntoread) return 0; /* end of pipe */
-	}
-	if (ntoread) {
-	    if (ReadFile(rp->read, ptr, nitems * size, &read, NULL) == TRUE)
-		return read/size;
-	    else return 0; /* error */
-	}
+    /* As fread() does, read until all the items have arrived or the
+       output ends: callers such as readBin() and unserialize() do not
+       come back for the rest of a short read. */
+    while (nread < nbytes) {
+	size_t len = nbytes - nread;
+	DWORD n = rpipeRead(rp,
+			    (char *) ptr + nread,
+			    len < RPIPE_BUFSIZE ? (DWORD) len : RPIPE_BUFSIZE);
+	if (!n)
+	    break;
+	nread += n;
     }
-    return 0;
+    return nread/size;
 }
 
 static size_t Wpipe_write(const void *ptr, size_t size, size_t nitems,

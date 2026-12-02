@@ -4651,6 +4651,20 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## readBin() and readRDS() on a pipe() whose output arrives in pieces
+con <- pipe(if(onWindows) "<nul set /p =abc& ping -n 2 127.0.0.1 >nul& <nul set /p =defgh"
+            else "printf abc; sleep 1; printf defgh", "rb")
+x <- readBin(con, "integer", 2L)
+close(con)
+stopifnot(identical(x, readBin(charToRaw("abcdefgh"), "integer", 2L)))
+x <- seq_len(1e5) + 0.5
+saveRDS(x, tf <- tempfile(), compress = FALSE)
+con <- pipe(paste(if(onWindows) "type" else "cat", shQuote(normalizePath(tf))), "rb")
+stopifnot(identical(readRDS(con), x))
+close(con); unlink(tf)
+## on Windows, lost the bytes of a split item resp. failed in R 4.4.0 to 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
