@@ -858,6 +858,16 @@ rpipe * rpipeOpen(const char *cmd, cetype_t enc, int visible,
     return r;
 }
 
+/* The command of a pipe R reads from is not terminated once it has
+   exited by itself, nor are the processes it has left running. */
+static void rpipeUpdateActive(rpipe *r)
+{
+    if (r->active &&
+	r->ov.hEvent &&
+	WaitForSingleObject(r->pi.pi.hProcess, 0) == WAIT_OBJECT_0)
+	r->active = 0;
+}
+
 static void
 rpipeTerminate(rpipe * r)
 {
@@ -874,11 +884,12 @@ extern Rboolean UserBreak;
    them.  Returns 0 at the end of the output, on error and after a user
    break.
 
-   With 'events', events are processed while waiting, as they always
-   were for text-mode reads.  Their callbacks can run R code, which may
-   close this pipe or unserialize from another connection, so binary
-   reads do without, as before: they notice a user break, but only one
-   that does not need the event loop (Ctrl+C in Rterm).
+   With 'events', events are processed while waiting for output, as
+   they always were for text-mode reads.  Their callbacks can run R
+   code, which may close this pipe or unserialize from another
+   connection, so binary reads do without, as before: they notice a
+   user break, but only one that does not need the event loop (Ctrl+C
+   in Rterm).
 
    This also notices that the child has exited or has run for longer
    than its timeout: 'active' is cleared here, not by another thread. */
@@ -890,21 +901,29 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
     for (;;) {
 	DWORD now = timeGetTime(), wait = 100;
 
-	/* Look for events and a user break every 100ms, also while
-	   output keeps arriving.  No read is pending here, as
-	   R_ProcessEvents() may not return. */
+	/* Look for events and a user break every 100ms.  No read is
+	   pending here, as R_ProcessEvents() may not return. */
 	if (now - r->eventMillis < wait)
 	    wait -= now - r->eventMillis;
 	else {
-	    if (events)
+	    int userbreak = 0;
+
+	    if (!events) {
+		/* the read is not cut short while interrupts are suspended */
+		userbreak = UserBreak && !R_interrupts_suspended;
+	    } else if (PeekNamedPipe(r->read, NULL, 0, NULL, &a, NULL) && !a) {
+		/* as before, only once the output so far has been read */
 		while (peekevent()) doevent();
-	    if (UserBreak) {
+		userbreak = UserBreak;
+		if (!userbreak)
+		    R_ProcessEvents();
+	    }
+	    if (userbreak) {
 		/* FIXME: close handles */
+		rpipeUpdateActive(r);
 		rpipeTerminate(r);
 		return 0;
 	    }
-	    if (events)
-		R_ProcessEvents();
 	    r->eventMillis = now = timeGetTime();
 	}
 
@@ -938,9 +957,7 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 	} else if (GetLastError() != ERROR_OPERATION_ABORTED)
 	    return 0;
 
-	if (r->active &&
-	    WaitForSingleObject(r->pi.pi.hProcess, 0) == WAIT_OBJECT_0)
-	    r->active = 0;
+	rpipeUpdateActive(r);
 	if (!r->active) {
 	    /* output may have arrived since the read, before the exit */
 	    if (!PeekNamedPipe(r->read, NULL, 0, NULL, &a, NULL) || !a)
@@ -992,12 +1009,7 @@ int rpipeClose(rpipe *r, int *timedout)
     int   i;
 
     if (!r) return NOLAUNCH;
-    /* The command of a pipe R reads from is not terminated once it has
-       exited by itself, nor are the processes it has left running. */
-    if (r->active &&
-	r->ov.hEvent &&
-	WaitForSingleObject(r->pi.pi.hProcess, 0) == WAIT_OBJECT_0)
-	r->active = 0;
+    rpipeUpdateActive(r);
 
     /* Close both pipe ends before forcibly terminating the child process to
        let it read all data (if it is reading) and exit gracefully.
