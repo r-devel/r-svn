@@ -552,6 +552,29 @@ stopifnot(identical(attr(tt, "term.labels"), ":b"))
 ## wrote one byte past the label buffer in R <= 4.6.2 (visible under ASan)
 
 
+## model.matrix() of a factor with codes that its contrast matrix has no row for
+local({
+    o <- factor(c(1, 2, 3, 1, 2, 3), ordered = TRUE)
+    g <- factor(rep(c("u", "v"), 3))
+    h <- suppressWarnings(o * g) # codes up to 6, three levels
+    z <- structure(0:2, levels = c("a", "b"), class = "factor")
+    f <- factor(c("a", "b", "c"))
+    attr(f, "contrasts") <- matrix(c(0, 1), 2L)
+    x <- c(1, 2, 3)
+    errs <- list(tryCid(model.matrix(~ h)), tryCid(model.matrix(~ z)),
+                 tryCid(model.matrix(~ f)), tryCid(model.matrix(~ x:z)))
+    stopifnot(vapply(errs, inherits, NA, what = "error"),
+              grepl("codes outside the rows of its contrast matrix",
+                    vapply(errs, conditionMessage, ""), fixed = TRUE))
+    ## unchanged: NA codes, and contrasts with a row for every code
+    f[2L] <- NA
+    attr(f, "contrasts") <- matrix(c(0, 1, 2), 3L)
+    mm <- model.matrix(~ f, model.frame(~ f, na.action = na.pass))
+    stopifnot(identical(unname(mm[, 2L]), c(0, NA, 2)))
+})
+## read past the end of the contrast matrix in R <= 4.6.2 (visible under ASan)
+
+
 ## deparse() of a `=` call in list(), expression() or quote() -- PR#19352
 local({
     eq <- quote(`=`(a, 1))
