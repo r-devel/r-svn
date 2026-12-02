@@ -4663,9 +4663,13 @@ close(con)
 stopifnot(identical(x, readBin(charToRaw("abcd"), "integer", 1L)), identical(y, integer()))
 x <- seq_len(1e5) + 0.5
 saveRDS(x, tf <- tempfile(), compress = FALSE)
-con <- pipe(paste(if(onWindows) "type" else "cat", shQuote(normalizePath(tf))), "rb")
+cmd <- paste(if(onWindows) "type" else "cat", shQuote(normalizePath(tf)))
+con <- pipe(cmd, "rb")
 stopifnot(identical(readRDS(con), x))
-close(con); unlink(tf)
+close(con)
+con <- pipe(cmd, "rb"); r <- readBin(con, "raw", 1e6); close(con)
+stopifnot(identical(r, readBin(tf, "raw", 1e6)))
+unlink(tf)
 ## on Windows, lost the bytes of a split item resp. failed in R <= 4.6.x (Rterm: R >= 4.4.0)
 
 
