@@ -4651,6 +4651,41 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## setTimeLimit() with the limit reached while the JIT compiles a closure -- PR#19384
+f <- eval(parse(text = c("function(x) {", sprintf("x <- x + %d", 1:4000), "x }"),
+                keep.source = FALSE))
+oJIT <- compiler::enableJIT(3)
+E <- tryCid({
+    setTimeLimit(elapsed = 0.1, transient = TRUE)
+    f(1)
+    t0 <- proc.time()[[3L]]
+    while(proc.time()[[3L]] - t0 < 2) NULL
+})
+compiler::enableJIT(oJIT)
+stopifnot(inherits(E, "error"),
+          identical(conditionMessage(E),
+                    gettext("reached elapsed time limit", domain="R")))
+## no error, and the limit was dropped, in R <= 4.6.x
+
+
+## JIT level after the JIT's call to the compiler is left by a non-local exit -- PR#19385
+length.jitExit <- function(x) { # called when the compiler folds constants
+    signalCondition(structure(class = c("jitExit", "condition"),
+                              list(message = "", call = NULL)))
+    1L
+}
+f <- eval(bquote(function() {
+    .(structure(0, class = "jitExit"))
+    for(i in 1:10) NULL
+}))
+oJIT <- compiler::enableJIT(3)
+r <- tryCatch(f(), jitExit = function(e) "exit")
+stopifnot(identical(r, "exit"),
+          identical(compiler::enableJIT(oJIT), 3L))
+rm(length.jitExit)
+## the JIT stayed off, as after an interrupt while it compiles, in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

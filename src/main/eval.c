@@ -1817,6 +1817,45 @@ static R_INLINE Rboolean jit_srcref_match(SEXP cmpsrcref, SEXP srcref)
     return R_compute_identical(cmpsrcref, srcref, 0);
 }
 
+static SEXP evalInBaseEnv(void *call)
+{
+    return eval((SEXP) call, R_BaseEnv);
+}
+
+static void restoreJITEnabled(void *enabled)
+{
+    R_jit_enabled = *(int *) enabled;
+}
+
+/* Evaluate a call to compiler:::tryCmpfun or compiler:::tryCompile.
+
+   The JIT is off during the call. It is restored from a context, as
+   the call may be left by a non-local exit, e.g. for an interrupt.
+
+   The two functions catch errors, so the error for a time limit
+   reached while compiling ends there, with the limits already cleared
+   by R_CheckTimeLimits. Putting the limits back has the error signaled
+   again at the next check. */
+static SEXP evalCompilerCall(SEXP call)
+{
+    double cpu = cpuLimit, cpu2 = cpuLimit2;
+    double elapsed = elapsedLimit, elapsed2 = elapsedLimit2;
+    int enabled = R_jit_enabled;
+
+    R_jit_enabled = 0;
+    SEXP val = R_ExecWithCleanup(evalInBaseEnv,
+				 call,
+				 restoreJITEnabled,
+				 &enabled);
+
+    cpuLimit = cpu;
+    cpuLimit2 = cpu2;
+    elapsedLimit = elapsed;
+    elapsedLimit2 = elapsed2;
+
+    return val;
+}
+
 attribute_hidden SEXP R_cmpfun1(SEXP fun)
 {
     Rboolean old_visible = R_Visible;
@@ -1827,7 +1866,7 @@ attribute_hidden SEXP R_cmpfun1(SEXP fun)
 
     PROTECT(fcall = lang3(R_TripleColonSymbol, packsym, funsym));
     PROTECT(call = lang2(fcall, fun));
-    PROTECT(val = eval(call, R_BaseEnv));
+    PROTECT(val = evalCompilerCall(call));
     if (TYPEOF(BODY(val)) != BCODESXP)
 	/* Compilation may have failed because R allocator could not malloc
 	   memory to extend the R heap, so we run GC to release some pages.
@@ -1917,7 +1956,7 @@ static SEXP R_compileExpr(SEXP expr, SEXP rho)
     PROTECT(qexpr = lang2(quotesym, expr));
     /* compile(e, env, options, srcref) */
     PROTECT(call = lang5(fcall, qexpr, rho, R_NilValue, R_getCurrentSrcref()));
-    val = eval(call, R_BaseEnv);
+    val = evalCompilerCall(call);
     UNPROTECT(3);
     R_Visible = old_visible;
     return val;
@@ -1925,15 +1964,12 @@ static SEXP R_compileExpr(SEXP expr, SEXP rho)
 
 static Rboolean R_compileAndExecute(SEXP call, SEXP rho)
 {
-    int old_enabled = R_jit_enabled;
     SEXP code;
     Rboolean ans = FALSE;
 
-    R_jit_enabled = 0;
     PROTECT(call);
     PROTECT(rho);
     PROTECT(code = R_compileExpr(call, rho));
-    R_jit_enabled = old_enabled;
 
     if (TYPEOF(code) == BCODESXP) {
 	bcEval(code, rho);
@@ -2353,11 +2389,8 @@ static R_INLINE SEXP R_execClosure(SEXP call, SEXP newrho, SEXP sysparent,
 
     body = BODY(op);
     if (R_CheckJIT(op)) {
-	int old_enabled = R_jit_enabled;
-	R_jit_enabled = 0;
 	R_cmpfun(op);
 	body = BODY(op);
-	R_jit_enabled = old_enabled;
     }
 
     /* Get the srcref record from the closure object. The old srcref was
