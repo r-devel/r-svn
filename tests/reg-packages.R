@@ -548,6 +548,7 @@ local({
     tmp <- tempfile("repro_ks_")
     dir.create(tmp)
     on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+    tmp <- normalizePath(tmp, winslash = "/", mustWork = TRUE)
 
     make_pkg <- function(root, pkg, encoding = NULL) {
         p <- file.path(root, pkg)
@@ -571,7 +572,15 @@ local({
     r_bin <- file.path(R.home("bin"), "R")
     epoch <- 1700000000
     epoch_ct <- as.POSIXct(epoch, origin = "1970-01-01", tz = "UTC")
-    env <- paste0("SOURCE_DATE_EPOCH=", epoch)
+    ## Set SOURCE_DATE_EPOCH in the process environment rather than system2(env=)
+    ## because Windows R.exe ignores VAR=VAL arguments placed before CMD.
+    old_sde <- Sys.getenv("SOURCE_DATE_EPOCH", unset = NA_character_)
+    on.exit(
+        if (is.na(old_sde)) Sys.unsetenv("SOURCE_DATE_EPOCH")
+        else Sys.setenv(SOURCE_DATE_EPOCH = old_sde),
+        add = TRUE
+    )
+    Sys.setenv(SOURCE_DATE_EPOCH = as.character(epoch))
     read_bytes <- function(path) readBin(path, "raw", file.info(path)$size)
 
     ## 1. Staged installs from distinct build directories & times (both UTF-8
@@ -585,15 +594,15 @@ local({
         p1 <- make_pkg(s1, pkg, enc)
         p2 <- make_pkg(s2, pkg, enc)
         flags <- c("CMD", "INSTALL", "--without-keep.source",
-                   "--with-keep.parse.data", "-l", lib)
+                   "--with-keep.parse.data", "-l", shQuote(lib))
 
-        stopifnot(system2(r_bin, c(flags, p1), env = env,
+        stopifnot(system2(r_bin, c(flags, shQuote(p1)),
                           stdout = FALSE, stderr = FALSE) == 0L)
         rdb1 <- read_bytes(file.path(lib, pkg, "R", paste0(pkg, ".rdb")))
         rdx1 <- read_bytes(file.path(lib, pkg, "R", paste0(pkg, ".rdx")))
 
         Sys.sleep(2)
-        stopifnot(system2(r_bin, c(flags, p2), env = env,
+        stopifnot(system2(r_bin, c(flags, shQuote(p2)),
                           stdout = FALSE, stderr = FALSE) == 0L)
         rdb2 <- read_bytes(file.path(lib, pkg, "R", paste0(pkg, ".rdb")))
         rdx2 <- read_bytes(file.path(lib, pkg, "R", paste0(pkg, ".rdx")))
@@ -624,13 +633,14 @@ local({
     s1 <- file.path(sub, "src"); dir.create(s1, recursive = TRUE)
     lib <- file.path(sub, "lib"); dir.create(lib)
     p1 <- make_pkg(s1, "ksNoStage", "UTF-8")
-    flags <- c("CMD", "INSTALL", "--no-staged-install", "-l", lib, p1)
-    stopifnot(system2(r_bin, flags, env = env,
+    flags <- c("CMD", "INSTALL", "--no-staged-install",
+               "-l", shQuote(lib), shQuote(p1))
+    stopifnot(system2(r_bin, flags,
                       stdout = FALSE, stderr = FALSE) == 0L)
     rdb1 <- read_bytes(file.path(lib, "ksNoStage", "R", "ksNoStage.rdb"))
     rdx1 <- read_bytes(file.path(lib, "ksNoStage", "R", "ksNoStage.rdx"))
     Sys.sleep(2)
-    stopifnot(system2(r_bin, flags, env = env,
+    stopifnot(system2(r_bin, flags,
                       stdout = FALSE, stderr = FALSE) == 0L)
     rdb2 <- read_bytes(file.path(lib, "ksNoStage", "R", "ksNoStage.rdb"))
     rdx2 <- read_bytes(file.path(lib, "ksNoStage", "R", "ksNoStage.rdx"))
