@@ -132,7 +132,7 @@ static inline int Rwin_scan_format(const char *format, char *fixed)
 		l = 1;
 	    else if (*f == 'Z') {
 		/* otherwise the conversion for a counted string */
-		if (!f[1] || !strchr("diouxX", f[1]))
+		if (!f[1] || !strchr("diouxXn", f[1]))
 		    break;
 		res |= RWIN_FMT_UPPER_Z;
 		if (fixed)

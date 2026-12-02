@@ -1380,7 +1380,8 @@ Neither formatter takes @code{Z} as a length modifier, an old GNU
 spelling of @code{z} (as in @code{%Zu} for a @code{size_t}) which
 @I{trio} accepted and the format checking of @command{gcc} still does:
 both read @code{%Z} as the conversion for a counted string.  So a format
-using it before an integer conversion is copied with @code{z} first.
+using it before an integer conversion or @code{n} is copied with
+@code{z} first.
 
 A format the @abbr{UCRT} rejects calls the invalid parameter handler,
 which can terminate @R{} when @env{_R_WIN_CHECK_INVALID_PARAMETERS_} is

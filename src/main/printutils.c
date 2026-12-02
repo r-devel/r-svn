@@ -463,7 +463,8 @@ int Rwin_vsnprintf_wide(char *buf, size_t size, const char *format,
     if (len < 0)
 	/* No UTF-8 locale (UCRTs before Windows 10 1803), or an isolated
 	   surrogate, which UTF-8 cannot represent either: keep the message,
-	   but mingw-w64 stops a wide argument at the character */
+	   but mingw-w64 stops a wide argument at the character and prints
+	   positional conversions as they are */
 	return __mingw_vsnprintf(buf, size, format, ap);
 
     char *tmp = malloc((size_t) len + 1);
