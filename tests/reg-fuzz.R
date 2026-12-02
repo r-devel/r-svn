@@ -566,13 +566,32 @@ local({
     stopifnot(vapply(errs, inherits, NA, what = "error"),
               grepl("codes outside the rows of its contrast matrix",
                     vapply(errs, conditionMessage, ""), fixed = TRUE))
+    ## a factor array with three rows and no codes
+    s <- structure(integer(), dim = c(3L, 1L, 0L), levels = c("a", "b"),
+                   class = "factor")
+    err <- tryCid(model.matrix(~ s, model.frame(~ s, na.action = na.pass)))
+    stopifnot(inherits(err, "error"),
+              grepl("fewer elements than rows", conditionMessage(err),
+                    fixed = TRUE))
     ## unchanged: NA codes, and contrasts with a row for every code
     f[2L] <- NA
     attr(f, "contrasts") <- matrix(c(0, 1, 2), 3L)
     mm <- model.matrix(~ f, model.frame(~ f, na.action = na.pass))
     stopifnot(identical(unname(mm[, 2L]), c(0, NA, 2)))
+    ## unchanged: a logical response in an interaction, which is not
+    ## converted to a factor
+    d <- data.frame(y = c(TRUE, FALSE, TRUE, NA), x = c(1, 2, 3, 4))
+    mm <- model.matrix(y ~ y:x, model.frame(y ~ y:x, d, na.action = na.pass))
+    stopifnot(identical(unname(mm[, -1L]),
+                        cbind(c(0, 2, 0, NA), c(1, 0, 3, NA))))
+    ## unchanged: without contrast columns, no code is read
+    attr(s, "contrasts") <- matrix(0, 2L, 0L)
+    mm <- suppressWarnings(
+        model.matrix(~ s, model.frame(~ s, na.action = na.pass)))
+    stopifnot(identical(dim(mm), c(3L, 1L)))
 })
-## read past the end of the contrast matrix in R <= 4.6.2 (visible under ASan)
+## read past the end of the contrast matrix or of the codes, or crashed,
+## in R <= 4.6.2
 
 
 ## deparse() of a `=` call in list(), expression() or quote() -- PR#19352
