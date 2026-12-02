@@ -891,8 +891,9 @@ extern Rboolean UserBreak;
    as it always was for text-mode reads.  It runs the callbacks of tcltk
    and of an embedding front end, whose R code may close this pipe or
    unserialize from another connection, so binary reads do without, as
-   before.  They do dispatch window messages, as the Stop button and
-   menu item of Rgui make a user break from there. */
+   before.  In Rgui they do dispatch window messages, as its Stop button
+   and menu item make a user break from there; elsewhere the break
+   arrives without (Ctrl+C in Rterm, an embedding front end). */
 static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 {
     HANDLE h[2] = { r->ov.hEvent, r->pi.pi.hProcess };
@@ -950,7 +951,9 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 	   here, as R_ProcessEvents() and onintrNoResume() do not return
 	   from an error or interrupt. */
 	if (timeGetTime() - r->eventMillis >= 100) {
-	    while (peekevent()) doevent();
+	    if (events || CharacterMode == RGui) {
+		while (peekevent()) doevent();
+	    }
 	    /* a binary read is not cut short while interrupts are suspended */
 	    if (UserBreak && (events || !R_interrupts_suspended)) {
 		/* FIXME: close handles */
