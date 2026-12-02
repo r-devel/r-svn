@@ -999,7 +999,8 @@ static void forcePromise(SEXP e)
  * the AST interpreter, STARTASSIGN/STARTASSIGN2 and INCLNK/INCLNKSTK
  * in the byte code interpreter. Deferring until needed avoids the
  * cost of incrementing and decrementing for code written in a
- * functional style.
+ * functional style. STARTFOR commits as well: that is what keeps
+ * loop code from modifying the loop's sequence.
  */
 
 static R_bcstack_t *R_BCProtCommitted;
@@ -2759,6 +2760,13 @@ static R_INLINE Rboolean SET_BINDING_VALUE(SEXP loc, SEXP value) {
 	return FALSE;
 }
 
+/* Drops the links count held on a for() loop's sequence when a jump,
+   such as a return or an error, passes the loop's context. */
+static void for_cleanup(void *data)
+{
+    DECREMENT_LINKS((SEXP) data);
+}
+
 attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
     /* Need to declare volatile variables whose values are relied on
@@ -2768,7 +2776,7 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
        to be safe we declare them volatile as well. */
     volatile R_xlen_t i = 0, n;
     volatile int bgn;
-    volatile SEXP v, val, cell;
+    volatile SEXP v, val, cell, cursor;
     int dbg, val_type;
     SEXP sym, body;
     RCNTXT cntxt;
@@ -2812,13 +2820,21 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
     PROTECT(cell = GET_BINDING_CELL(sym, rho));
     bgn = BodyHasBraces(body);
 
-    /* bump up links count of sequence to avoid modification by loop code */
-    INCREMENT_LINKS(val);
+    /* a pairlist is traversed with a cursor, so that 'val' still names
+       the cell to decrement at the end */
+    cursor = val;
 
     PROTECT_WITH_INDEX(v = R_NilValue, &vpi);
 
     begincontext(&cntxt, CTXT_LOOP, R_NilValue, rho, R_BaseEnv, R_NilValue,
 		 R_NilValue);
+
+    /* Bump up links count of sequence to avoid modification by loop
+       code. This comes after anything that can fail, as only a jump
+       that passes the context drops the count again. */
+    INCREMENT_LINKS(val);
+    cntxt.cend = &for_cleanup;
+    cntxt.cenddata = val;
     switch (SETJMP(cntxt.cjmpbuf)) {
     case CTXT_BREAK: goto for_break;
     case CTXT_NEXT: goto for_next;
@@ -2839,9 +2855,9 @@ attribute_hidden SEXP do_for(SEXP call, SEXP op, SEXP args, SEXP rho)
 
 	case LISTSXP:
 	    /* make sure loop variable is not modified via other vars */
-	    ENSURE_NAMEDMAX(CAR(val));
-	    defineVar(sym, CAR(val), rho);
-	    val = CDR(val);
+	    ENSURE_NAMEDMAX(CAR(cursor));
+	    defineVar(sym, CAR(cursor), rho);
+	    cursor = CDR(cursor);
 	    break;
 
 	default:
@@ -6867,7 +6883,11 @@ typedef struct {
 #define GET_FOR_LOOP_INFO() ((R_loopinfo_t *) RAW0(GETSTACK_SXPVAL(-2)))
 #define GET_FOR_LOOP_BINDING() GETSTACK_SXPVAL(-3)
 #define GET_FOR_LOOP_SEQ() GETSTACK_SXPVAL(-4)
-#define SET_FOR_LOOP_SEQ(v) SETSTACK(-4, v);
+/* A pairlist is traversed with a cursor kept in the loop value slot.
+   The link count of the sequence slot is committed for the whole
+   loop, so the slot must keep its value. */
+#define GET_FOR_LOOP_CURSOR() GETSTACK_SXPVAL(-1)
+#define SET_FOR_LOOP_CURSOR(v) SETSTACK_NLNK(-1, v)
 #define SET_FOR_LOOP_BCPROT_OFFSET(v) SETSTACK_INTEGER(-5, (int) (v))
 #define GET_FOR_LOOP_BCPROT_OFFSET() GETSTACK_IVAL_PTR(R_BCNodeStackTop - 5)
 #define INSERT_FOR_LOOP_BCPROT_OFFSET() do {				\
@@ -7207,7 +7227,6 @@ struct bcEval_globals {
     int old_current_opcode;
 #endif
     R_bcstack_t *old_bcprot_top;
-    R_bcstack_t *old_bcprot_committed; // **** not sure this is really needed
     int oldevdepth;
 };
 
@@ -7223,7 +7242,6 @@ static R_INLINE void save_bcEval_globals(struct bcEval_globals *g)
     g->old_current_opcode = current_opcode;
 #endif
     g->old_bcprot_top = R_BCProtTop;
-    g->old_bcprot_committed = R_BCProtCommitted;
     g->oldevdepth = R_EvalDepth;
     INCREMENT_BCSTACK_LINKS();
 }
@@ -7233,7 +7251,6 @@ static R_INLINE void restore_bcEval_globals(struct bcEval_globals *g)
     R_BCNodeStackTop = R_BCProtTop;
     DECREMENT_BCSTACK_LINKS(g->old_bcprot_top);
     R_EvalDepth = g->oldevdepth;
-    R_BCProtCommitted = g->old_bcprot_committed;
     R_BCNodeStackTop = g->oldntop;
     R_BCIntActive = g->oldbcintactive;
     R_BCbody = g->oldbcbody;
@@ -7705,9 +7722,6 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	loopinfo->symbol = symbol;
 	BCNPUSH(value);
 
-	/* bump up links count of seq to avoid modification by loop code */
-	INCREMENT_LINKS(seq);
-
 	/* place initial loop variable value object on stack */
 	switch(TYPEOF(seq)) {
 	case LGLSXP:
@@ -7720,12 +7734,21 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	    INCREMENT_NAMED(value);
 	    BCNPUSH_NLNK(value);
 	    break;
+	case LISTSXP:
+	    BCNPUSH_NLNK(seq);
+	    break;
 	default: BCNPUSH(R_NilValue);
 	}
 	/* the seq, binding cell, and value on the stack are now boxed */
 
 	SET_FOR_LOOP_BCPROT_OFFSET(R_BCProtTop - R_BCNodeStackBase);
 	INCLNK_stack(R_BCNodeStackTop);
+
+	/* Commit now, to bump up the links count of seq and so avoid
+	   modification by loop code. Counting the stack's reference,
+	   rather than a separate one, means that every way of leaving
+	   the loop drops it again. */
+	INCLNK_stack_commit();
 
 	BC_CHECK_SIGINT();
 	pc = codebase + label;
@@ -7824,10 +7847,13 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	    ENSURE_NAMEDMAX(value);
 	    break;
 	  case LISTSXP:
-	    value = CAR(seq);
-	    SET_FOR_LOOP_SEQ(CDR(seq));
-	    ENSURE_NAMEDMAX(value);
-	    break;
+	    {
+		SEXP cursor = GET_FOR_LOOP_CURSOR();
+		value = CAR(cursor);
+		SET_FOR_LOOP_CURSOR(CDR(cursor));
+		ENSURE_NAMEDMAX(value);
+		break;
+	    }
 	  default:
 	    error(_("invalid sequence argument in for loop"));
 	  }
@@ -7839,8 +7865,6 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
       {
 	int offset = GET_FOR_LOOP_BCPROT_OFFSET();
 	DECLNK_stack(R_BCNodeStackBase + offset);
-	SEXP seq = GET_FOR_LOOP_SEQ();
-	DECREMENT_LINKS(seq);
 	R_BCNodeStackTop -= FOR_LOOP_STATE_SIZE - 1;
 	SETSTACK(-1, R_NilValue);
 	NEXT();
