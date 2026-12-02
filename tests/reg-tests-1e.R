@@ -4657,6 +4657,10 @@ con <- pipe(if(onWindows) "<nul set /p =abc& ping -n 2 127.0.0.1 >nul& <nul set 
 x <- readBin(con, "integer", 2L)
 close(con)
 stopifnot(identical(x, readBin(charToRaw("abcdefgh"), "integer", 2L)))
+con <- pipe(if(onWindows) "<nul set /p =abcde" else "printf abcde", "rb")
+x <- readBin(con, "integer", 2L); y <- readBin(con, "integer", 2L)
+close(con)
+stopifnot(identical(x, readBin(charToRaw("abcd"), "integer", 1L)), identical(y, integer()))
 x <- seq_len(1e5) + 0.5
 saveRDS(x, tf <- tempfile(), compress = FALSE)
 con <- pipe(paste(if(onWindows) "type" else "cat", shQuote(normalizePath(tf))), "rb")

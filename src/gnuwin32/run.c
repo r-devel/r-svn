@@ -947,7 +947,8 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 
 	/* As before, events are processed only once the output so far
 	   has been read and while the command runs.  No read is pending
-	   here, as R_ProcessEvents() and onintr() may not return. */
+	   here, as R_ProcessEvents() and onintrNoResume() do not return
+	   from an error or interrupt. */
 	if (timeGetTime() - r->eventMillis >= 100) {
 	    int userbreak;
 
@@ -962,12 +963,13 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 	    }
 	    if (userbreak) {
 		/* FIXME: close handles */
+		rpipeUpdateActive(r); /* it may have exited meanwhile */
 		rpipeTerminate(r);
 		if (!events) {
 		    /* what has arrived of the items asked for is not
 		       returned as if the output had ended */
 		    UserBreak = FALSE;
-		    onintr();
+		    onintrNoResume();
 		}
 		return 0;
 	    }
