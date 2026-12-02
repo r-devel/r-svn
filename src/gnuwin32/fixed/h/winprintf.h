@@ -35,6 +35,11 @@
    embedded (see R-ints), so that is turned off around the UCRT calls:
    they then fail as trio did.
 
+   Neither takes 'Z' as a length modifier, an old GNU spelling of 'z'
+   ("%Zu" for a size_t) which trio took and GCC's format checking still
+   accepts: to both "%Z" is the conversion for a counted string, which
+   reads its argument as a pointer.  So such formats are copied with 'z'.
+
    Include this after the system headers, in sources linked into R.dll
    only (it needs Rwin_vsnprintf_wide): the names are function-like
    macros, so struct members such as con->vfprintf are left alone.
@@ -102,9 +107,13 @@ static inline int Rwin_ucrt_vfprintf(FILE *fp, const char *format,
 #define RWIN_FMT_HEX_FLOAT   8
 #define RWIN_FMT_FLOAT      16
 #define RWIN_FMT_REJECTED   32 /* by the UCRT */
+#define RWIN_FMT_UPPER_Z    64 /* as a length modifier */
 
-static inline int Rwin_scan_format(const char *f)
+/* If 'fixed' is not NULL it is a copy of the format, in which the 'Z'
+   length modifiers are replaced by 'z' */
+static inline int Rwin_scan_format(const char *format, char *fixed)
 {
+    const char *f = format;
     int res = 0;
 
     while ((f = strchr(f, '%'))) {
@@ -116,11 +125,19 @@ static inline int Rwin_scan_format(const char *f)
 		res |= RWIN_FMT_POSITIONAL;
 	    else if (*f == '\'')
 		res |= RWIN_FMT_REJECTED;
-	for (; *f && strchr("hlLjztwI0123456789", *f); f++)
+	for (; *f && strchr("hlLjztwIZ0123456789", *f); f++)
 	    if (*f == 'L')
 		res |= RWIN_FMT_LONG_DOUBLE;
 	    else if (*f == 'l' || *f == 'w')
 		l = 1;
+	    else if (*f == 'Z') {
+		/* otherwise the conversion for a counted string */
+		if (!f[1] || !strchr("diouxX", f[1]))
+		    break;
+		res |= RWIN_FMT_UPPER_Z;
+		if (fixed)
+		    fixed[f - format] = 'z';
+	    }
 
 	switch (*f) {
 	case '\0':
@@ -147,6 +164,19 @@ static inline int Rwin_scan_format(const char *f)
 	f++;
     }
     return res;
+}
+
+/* A copy of the format with 'z' for the 'Z' length modifiers, to be freed */
+static inline char *Rwin_fix_format(const char *format)
+{
+    size_t n = strlen(format) + 1;
+    char *fixed = malloc(n);
+
+    if (fixed) {
+	memcpy(fixed, format, n);
+	Rwin_scan_format(format, fixed);
+    }
+    return fixed;
 }
 
 static inline int Rwin_ucrt_snprintf(char *buf, size_t size,
@@ -193,7 +223,19 @@ static inline int Rwin_use_mingw(int fmt)
 static inline int Rwin_vsnprintf(char *buf, size_t size, const char *format,
 				 va_list ap)
 {
-    if (Rwin_use_mingw(Rwin_scan_format(format)))
+    int fmt = Rwin_scan_format(format, NULL);
+
+    if (fmt & RWIN_FMT_UPPER_Z) {
+	char *fixed = Rwin_fix_format(format);
+
+	if (!fixed)
+	    return -1;
+	int res = Rwin_vsnprintf(buf, size, fixed, ap);
+	free(fixed);
+	return res;
+    }
+
+    if (Rwin_use_mingw(fmt))
 	return __mingw_vsnprintf(buf, size, format, ap);
 
     va_list aq;
@@ -244,7 +286,17 @@ static inline int Rwin_vasprintf(char **strp, const char *format, va_list ap)
 
 static inline int Rwin_vfprintf(FILE *fp, const char *format, va_list ap)
 {
-    int fmt = Rwin_scan_format(format);
+    int fmt = Rwin_scan_format(format, NULL);
+
+    if (fmt & RWIN_FMT_UPPER_Z) {
+	char *fixed = Rwin_fix_format(format);
+
+	if (!fixed)
+	    return -1;
+	int res = Rwin_vfprintf(fp, fixed, ap);
+	free(fixed);
+	return res;
+    }
 
     if (Rwin_use_mingw(fmt))
 	return __mingw_vfprintf(fp, format, ap);

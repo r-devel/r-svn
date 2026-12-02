@@ -450,20 +450,22 @@ int Rwin_vsnprintf_wide(char *buf, size_t size, const char *format,
 			va_list ap)
 {
     static _locale_t utf8 = NULL;
+    int len = -1;
 
     if (!utf8)
 	utf8 = _create_locale(LC_CTYPE, ".UTF-8");
-    if (!utf8)
-	/* UCRTs before Windows 10 1803: keep the message, but mingw-w64
-	   stops a wide argument at the character */
+    if (utf8) {
+	va_list aq;
+	va_copy(aq, ap);
+	len = Rwin_ucrt_vsnprintf(NULL, 0, format, utf8, aq);
+	va_end(aq);
+    }
+    if (len < 0)
+	/* No UTF-8 locale (UCRTs before Windows 10 1803), or an isolated
+	   surrogate, which UTF-8 cannot represent either: keep the message,
+	   but mingw-w64 stops a wide argument at the character */
 	return __mingw_vsnprintf(buf, size, format, ap);
 
-    va_list aq;
-    va_copy(aq, ap);
-    int len = Rwin_ucrt_vsnprintf(NULL, 0, format, utf8, aq);
-    va_end(aq);
-    if (len < 0)
-	return len;
     char *tmp = malloc((size_t) len + 1);
     if (!tmp)
 	return -1;

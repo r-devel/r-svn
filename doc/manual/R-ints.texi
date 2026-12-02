@@ -1376,6 +1376,12 @@ arguments, @code{%ls} or @code{%lc}, which are escaped as below
 @abbr{UCRT} (@I{MinGW-w64}).  So @code{"%ls %a"} goes to the
 @abbr{UCRT}, and @code{"%Lf %ls"} to @I{MinGW-w64}.
 
+Neither formatter takes @code{Z} as a length modifier, an old GNU
+spelling of @code{z} (as in @code{%Zu} for a @code{size_t}) which
+@I{trio} accepted and the format checking of @command{gcc} still does:
+both read @code{%Z} as the conversion for a counted string.  So a format
+using it before an integer conversion is copied with @code{z} first.
+
 A format the @abbr{UCRT} rejects calls the invalid parameter handler,
 which can terminate @R{} when @env{_R_WIN_CHECK_INVALID_PARAMETERS_} is set
 or @R{} is embedded in an application built with another toolchain, so
@@ -1383,8 +1389,10 @@ the @abbr{UCRT} calls are made with a thread-local handler which returns
 and the call fails, as it did with @I{trio}.  When the current locale
 cannot represent a @code{%ls} or @code{%lc} argument in a call going to
 the @abbr{UCRT}, the call is repeated in a UTF-8 locale and such
-characters are shown as @samp{<U+xxxx>}.  The @abbr{UCRT} prints @code{%p} without a @samp{0x}
-prefix and in upper case, so the printing of environments, external
+characters are shown as @samp{<U+xxxx>}.  (An isolated surrogate, which
+UTF-8 cannot represent either, ends its argument: @I{MinGW-w64}'s
+formatter then formats the call.)  The @abbr{UCRT} prints @code{%p}
+without a @samp{0x} prefix and in upper case, so the printing of environments, external
 pointers, byte code and promises uses @code{EncodeAddress} to keep the
 form @R{} has always shown.
 

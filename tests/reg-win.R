@@ -73,8 +73,20 @@ stopifnot(exprs = {
               "c(0x1p+0, 0x0.0000000000001p-1022, 0x1p+1023)")
     grepl("^<environment: 0x[0-9a-f]{16}>$", format(new.env()))
     identical(format(new("externalptr")), "<pointer: (nil)>")
+    identical(capture.output(print(new("externalptr"))), "<pointer: (nil)>")
+    identical(deparse(new("externalptr")), "<pointer: (nil)>")
 })
 ## wrong digits beyond about 20 significant ones, and some ties, in R <= 4.6.x
+
+
+## sprintf() uses the decimal point of LC_NUMERIC, as on Unix
+old <- Sys.getlocale("LC_NUMERIC")
+if (nzchar(suppressWarnings(Sys.setlocale("LC_NUMERIC", "German_Germany.1252")))) {
+    x <- sprintf("%.1f", 1.5)
+    Sys.setlocale("LC_NUMERIC", old)
+    stopifnot(identical(x, "1,5"))
+}
+## was "1.5" in R <= 4.6.x
 
 
 ## hexadecimal ASCII serialization round trip, written with %a, read with %lg
