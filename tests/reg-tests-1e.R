@@ -4667,8 +4667,9 @@ cmd <- paste(if(onWindows) "type" else "cat", shQuote(normalizePath(tf)))
 con <- pipe(cmd, "rb")
 stopifnot(identical(readRDS(con), x))
 close(con)
-con <- pipe(cmd, "rb"); r <- readBin(con, "raw", 1e6); close(con)
-stopifnot(identical(r, readBin(tf, "raw", 1e6)))
+writeBin(z <- complex(real = x[1:5000], imaginary = -x[5000:1]), tf)
+con <- pipe(cmd, "rb"); r <- readBin(con, "complex", 5000L); close(con)
+stopifnot(identical(r, z)) # read by one request of 80000 bytes
 unlink(tf)
 ## on Windows, lost the bytes of a split item resp. failed in R <= 4.6.x (Rterm: R >= 4.4.0)
 
