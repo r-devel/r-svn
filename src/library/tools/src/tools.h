@@ -40,7 +40,7 @@ SEXP doTabExpand(SEXP strings, SEXP starts);
 SEXP ps_kill(SEXP pid, SEXP signal);
 SEXP ps_sigs(SEXP);
 SEXP ps_priority(SEXP pid, SEXP value);
-SEXP codeFilesAppend(SEXP f1, SEXP f2, SEXP enc);
+SEXP codeFilesAppend(SEXP f1, SEXP f2, SEXP enc, SEXP line_files);
 SEXP getfmts(SEXP format);
 SEXP startHTTPD(SEXP sIP, SEXP sPort);
 SEXP stopHTTPD(void);
