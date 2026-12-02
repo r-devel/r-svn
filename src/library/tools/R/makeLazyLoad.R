@@ -252,6 +252,12 @@ makeLazyLoadDB <- function(from, filebase, compress = TRUE, ascii = FALSE,
         }
     }
 
+    ## Reproducible builds: honor SOURCE_DATE_EPOCH when set (cf. methods).
+    sde <- Sys.getenv("SOURCE_DATE_EPOCH")
+    source_date_epoch <-
+        if (nzchar(sde) && is.finite(s <- suppressWarnings(as.numeric(sde))))
+            as.POSIXct(s, origin = "1970-01-01", tz = "UTC")
+
     envhook <- function(e) {
         if (is.environment(e)) {
             name <- table$getname(e)
@@ -260,14 +266,25 @@ makeLazyLoadDB <- function(from, filebase, compress = TRUE, ascii = FALSE,
                 bindings <- envlist(e)
                 key <- NULL
 
-                if (!is.null(set.install.dir)) {
-                    if (inherits(e, "srcfilecopy") &&
-                            "filename" %in% names(bindings))
-                        bindings[["filename"]] <- set.install.dir
-
-                    if (identical(e, nsinfo) && "path" %in% names(bindings))
-                        bindings[["path"]] <- set.install.dir
+                if (inherits(e, "srcfilecopy")) {
+                    if (!is.null(set.install.dir)) {
+                        if ("filename" %in% names(bindings))
+                            bindings[["filename"]] <- set.install.dir
+                        if ("wd" %in% names(bindings))
+                            bindings[["wd"]] <- set.install.dir
+                    }
+                    if (!is.null(source_date_epoch)) {
+                        if ("timestamp" %in% names(bindings))
+                            bindings[["timestamp"]] <- source_date_epoch
+                        if (is.null(set.install.dir) &&
+                                "wd" %in% names(bindings))
+                            bindings["wd"] <- list(NULL)
+                    }
                 }
+
+                if (!is.null(set.install.dir) &&
+                        identical(e, nsinfo) && "path" %in% names(bindings))
+                    bindings[["path"]] <- set.install.dir
 
                 if (inherits(e, "srcfile"))
                     key <- lazyenvhook(e, bindings, c("lines", "parseData"))
