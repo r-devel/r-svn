@@ -924,8 +924,9 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 	}
 
 	/* the wait ends when output arrives, when the child exits and
-	   when it is time to look for events */
-	if (!ReadFile(r->read, buf, len, NULL, &r->ov)) {
+	   when it is time to look for events; the count comes from
+	   GetOverlappedResult(), but Windows 7 does not accept NULL here */
+	if (!ReadFile(r->read, buf, len, &n, &r->ov)) {
 	    if (GetLastError() != ERROR_IO_PENDING)
 		return 0; /* error but...treated as eof */
 	    if (WaitForMultipleObjects(2, h, FALSE, wait) != WAIT_OBJECT_0)
