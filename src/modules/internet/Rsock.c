@@ -700,6 +700,22 @@ struct hostent *R_gethostbyname(const char *name)
 
     if (ans == NULL && !strcmp(name, "localhost"))
 	ans = gethostbyname("127.0.0.1");
+
+    /* The callers copy h_length bytes of the address into a struct
+       sockaddr_in.  A resolver with option RES_USE_INET6 set (as
+       "options inet6" gives in older glibc) returns IPv6 addresses. */
+    if (ans != NULL &&
+	(ans->h_addrtype != AF_INET ||
+	 ans->h_length != sizeof(struct in_addr))) {
+	/* for R_socket_errno(): the lookup itself set no error */
+#ifdef Win32
+	WSASetLastError(WSAEAFNOSUPPORT);
+#else
+	errno = EAFNOSUPPORT;
+#endif
+	return NULL;
+    }
+
     return ans;
 }
 
