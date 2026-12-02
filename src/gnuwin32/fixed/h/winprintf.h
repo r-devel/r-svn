@@ -38,7 +38,8 @@
    Neither takes 'Z' as a length modifier, an old GNU spelling of 'z'
    ("%Zu" for a size_t) which trio took and GCC's format checking still
    accepts: to both "%Z" is the conversion for a counted string, which
-   reads its argument as a pointer.  So such formats are copied with 'z'.
+   reads its argument as a pointer.  So formats with a 'Z' are copied with
+   'z', whatever follows it: R never had that conversion.
 
    Include this after the system headers, in sources linked into R.dll
    only (it needs Rwin_vsnprintf_wide): the names are function-like
@@ -132,9 +133,6 @@ static inline int Rwin_scan_format(const char *format, char *fixed)
 	    else if (*f == 'l' || *f == 'w')
 		l = 1;
 	    else if (*f == 'Z') {
-		/* otherwise the conversion for a counted string */
-		if (!f[1] || !strchr("diouxXn", f[1]))
-		    break;
 		res |= RWIN_FMT_UPPER_Z;
 		if (fixed)
 		    fixed[f - format] = 'z';
@@ -157,7 +155,7 @@ static inline int Rwin_scan_format(const char *format, char *fixed)
 	    res |= RWIN_FMT_WIDE;
 	    break;
 	case 'd': case 'i': case 'o': case 'u': case 'x': case 'X':
-	case 'p': case 'Z': case '%':
+	case 'p': case '%':
 	    break;
 	default:
 	    res |= RWIN_FMT_REJECTED;
