@@ -543,6 +543,113 @@ stopifnot(dir.exists(tdir <- system.file(package="parseDataEx", "tests")))
 invisible( lapply(dir(tdir, pattern="[.]R$", full.names = TRUE), source) )
 showProc.time()
 
+## Reproducible .rdb/.rdx under SOURCE_DATE_EPOCH with KeepSource: true
+local({
+    tmp <- tempfile("repro_ks_")
+    dir.create(tmp)
+    on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+
+    make_pkg <- function(root, pkg, encoding = NULL) {
+        p <- file.path(root, pkg)
+        dir.create(file.path(p, "R"), recursive = TRUE)
+        desc <- c(
+            paste0("Package: ", pkg),
+            "Version: 0.1.0",
+            "Title: Reproducible KeepSource Test",
+            "Description: Minimal test package.",
+            "License: MIT",
+            if (!is.null(encoding)) paste0("Encoding: ", encoding),
+            "KeepSource: true"
+        )
+        writeLines(desc, file.path(p, "DESCRIPTION"))
+        writeLines("export(f)", file.path(p, "NAMESPACE"))
+        writeLines(c("# comment", "f <- function(x) x + 1L"),
+                   file.path(p, "R", "f.R"))
+        p
+    }
+
+    r_bin <- file.path(R.home("bin"), "R")
+    epoch <- 1700000000
+    epoch_ct <- as.POSIXct(epoch, origin = "1970-01-01", tz = "UTC")
+    env <- paste0("SOURCE_DATE_EPOCH=", epoch)
+    read_bytes <- function(path) readBin(path, "raw", file.info(path)$size)
+
+    ## 1. Staged installs from distinct build directories & times (both UTF-8
+    ##    R re-encoding path and unencoded C codeFilesAppend path) + parseData
+    for (enc in list("UTF-8", NULL)) {
+        pkg <- if (is.null(enc)) "ksAscii" else "ksUtf8"
+        sub <- file.path(tmp, pkg)
+        s1 <- file.path(sub, "build1"); dir.create(s1, recursive = TRUE)
+        s2 <- file.path(sub, "build2"); dir.create(s2, recursive = TRUE)
+        lib <- file.path(sub, "lib");   dir.create(lib)
+        p1 <- make_pkg(s1, pkg, enc)
+        p2 <- make_pkg(s2, pkg, enc)
+        flags <- c("CMD", "INSTALL", "--without-keep.source",
+                   "--with-keep.parse.data", "-l", lib)
+
+        stopifnot(system2(r_bin, c(flags, p1), env = env,
+                          stdout = FALSE, stderr = FALSE) == 0L)
+        rdb1 <- read_bytes(file.path(lib, pkg, "R", paste0(pkg, ".rdb")))
+        rdx1 <- read_bytes(file.path(lib, pkg, "R", paste0(pkg, ".rdx")))
+
+        Sys.sleep(2)
+        stopifnot(system2(r_bin, c(flags, p2), env = env,
+                          stdout = FALSE, stderr = FALSE) == 0L)
+        rdb2 <- read_bytes(file.path(lib, pkg, "R", paste0(pkg, ".rdb")))
+        rdx2 <- read_bytes(file.path(lib, pkg, "R", paste0(pkg, ".rdx")))
+        stopifnot(identical(rdb1, rdb2), identical(rdx1, rdx2))
+
+        e <- new.env(parent = emptyenv())
+        lazyLoad(file.path(lib, pkg, "R", pkg), envir = e)
+        sf <- attr(getSrcref(e$f), "srcfile")
+        orig <- sf$original
+        inst_pkg <- normalizePath(file.path(lib, pkg), winslash = "/")
+        stopifnot(
+            inherits(sf, "srcfilealias"),
+            inherits(orig, "srcfilecopy"),
+            identical(orig$timestamp, epoch_ct),
+            identical(orig$wd, inst_pkg),
+            identical(orig$filename, inst_pkg),
+            identical(getSrcFilename(e$f), "f.R"),
+            identical(getSrcDirectory(e$f), file.path(inst_pkg, "R")),
+            !any(grepl("build2", orig$lines, fixed = TRUE)),
+            !any(grepl("build2", getParseData(e$f)$text, fixed = TRUE))
+        )
+        invisible(capture.output(summary(orig)))
+    }
+
+    ## 2. --no-staged-install preserves source #line paths (for covr/debuggers)
+    ##    while still clamping timestamp and clearing wd under SOURCE_DATE_EPOCH
+    sub <- file.path(tmp, "nostaged")
+    s1 <- file.path(sub, "src"); dir.create(s1, recursive = TRUE)
+    lib <- file.path(sub, "lib"); dir.create(lib)
+    p1 <- make_pkg(s1, "ksNoStage", "UTF-8")
+    flags <- c("CMD", "INSTALL", "--no-staged-install", "-l", lib, p1)
+    stopifnot(system2(r_bin, flags, env = env,
+                      stdout = FALSE, stderr = FALSE) == 0L)
+    rdb1 <- read_bytes(file.path(lib, "ksNoStage", "R", "ksNoStage.rdb"))
+    rdx1 <- read_bytes(file.path(lib, "ksNoStage", "R", "ksNoStage.rdx"))
+    Sys.sleep(2)
+    stopifnot(system2(r_bin, flags, env = env,
+                      stdout = FALSE, stderr = FALSE) == 0L)
+    rdb2 <- read_bytes(file.path(lib, "ksNoStage", "R", "ksNoStage.rdb"))
+    rdx2 <- read_bytes(file.path(lib, "ksNoStage", "R", "ksNoStage.rdx"))
+    stopifnot(identical(rdb1, rdb2), identical(rdx1, rdx2))
+
+    e <- new.env(parent = emptyenv())
+    lazyLoad(file.path(lib, "ksNoStage", "R", "ksNoStage"), envir = e)
+    sf <- attr(getSrcref(e$f), "srcfile")
+    orig <- sf$original
+    stopifnot(
+        identical(orig$timestamp, epoch_ct),
+        is.null(orig$wd),
+        identical(getSrcFilename(e$f, full.names = TRUE),
+                  file.path(normalizePath(p1, winslash = "/"), "R", "f.R"))
+    )
+    invisible(capture.output(summary(orig)))
+})
+showProc.time()
+
 
 ## Part 3: repository construction ---------------------------------------------
 ## test tools::write_PACKAGES and tools::update_PACKAGES
