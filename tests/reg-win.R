@@ -55,6 +55,8 @@ stopifnot(ok, file.mtime(src) == print(file.mtime(dst)))
 stopifnot(exprs = {
     identical(sprintf("%.0f", 2^70), "1180591620717411303424")
     identical(format(2^70, scientific = FALSE), "1180591620717411303424")
+    ## a tie at 16 digits: format.c must round as printutils.c does
+    identical(format(1e15 + 0.5, digits = 16, scientific = TRUE), "1e+15")
     identical(sprintf("%.0f", c(0.5, 1.5, 2.5)), c("0", "2", "2"))
     identical(sprintf("%.3f", 18266.3125), "18266.312")
     identical(sprintf("%.15g", -128710289995254.5), "-128710289995254")
