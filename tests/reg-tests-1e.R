@@ -4651,7 +4651,7 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
-## readBin() and readRDS() on a pipe() whose output arrives in pieces
+## readBin() and readRDS() on a pipe() whose output arrives in pieces -- PR#19392
 con <- pipe(if(onWindows) "<nul set /p =abc& ping -n 2 127.0.0.1 >nul& <nul set /p =defgh"
             else "printf abc; sleep 1; printf defgh", "rb")
 x <- readBin(con, "integer", 2L)
