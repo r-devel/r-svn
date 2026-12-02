@@ -884,15 +884,15 @@ extern Rboolean UserBreak;
    them.  Returns 0 at the end of the output, on error and after a user
    break.
 
+   This also notices that the child has exited or has run for longer
+   than its timeout: 'active' is cleared here, not by another thread.
+
    With 'events', events are processed while waiting for output, as
    they always were for text-mode reads.  Their callbacks can run R
    code, which may close this pipe or unserialize from another
    connection, so binary reads do without, as before: they notice a
    user break, but only one that does not need the event loop (Ctrl+C
-   in Rterm).
-
-   This also notices that the child has exited or has run for longer
-   than its timeout: 'active' is cleared here, not by another thread. */
+   in Rterm). */
 static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 {
     HANDLE h[2] = { r->ov.hEvent, r->pi.pi.hProcess };
@@ -901,31 +901,11 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
     for (;;) {
 	DWORD now = timeGetTime(), wait = 100;
 
-	/* Look for events and a user break every 100ms.  No read is
-	   pending here, as R_ProcessEvents() may not return. */
+	/* events and a user break are looked for every 100ms */
 	if (now - r->eventMillis < wait)
 	    wait -= now - r->eventMillis;
-	else {
-	    int userbreak = 0;
-
-	    if (!events) {
-		/* the read is not cut short while interrupts are suspended */
-		userbreak = UserBreak && !R_interrupts_suspended;
-	    } else if (PeekNamedPipe(r->read, NULL, 0, NULL, &a, NULL) && !a) {
-		/* as before, only once the output so far has been read */
-		while (peekevent()) doevent();
-		userbreak = UserBreak;
-		if (!userbreak)
-		    R_ProcessEvents();
-	    }
-	    if (userbreak) {
-		/* FIXME: close handles */
-		rpipeUpdateActive(r);
-		rpipeTerminate(r);
-		return 0;
-	    }
-	    r->eventMillis = now = timeGetTime();
-	}
+	else
+	    wait = 0;
 
 	if (r->active && r->timeoutMillis) {
 	    DWORD elapsed = now - r->startMillis;
@@ -943,7 +923,7 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 	}
 
 	/* the wait ends when output arrives, when the child exits and
-	   when it is time to look for events again */
+	   when it is time to look for events */
 	if (!ReadFile(r->read, buf, len, NULL, &r->ov)) {
 	    if (GetLastError() != ERROR_IO_PENDING)
 		return 0; /* error but...treated as eof */
@@ -962,6 +942,36 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 	    /* output may have arrived since the read, before the exit */
 	    if (!PeekNamedPipe(r->read, NULL, 0, NULL, &a, NULL) || !a)
 		return 0; /* end of pipe */
+	    continue;
+	}
+
+	/* As before, events are processed only once the output so far
+	   has been read and while the command runs.  No read is pending
+	   here, as R_ProcessEvents() and onintr() may not return. */
+	if (timeGetTime() - r->eventMillis >= 100) {
+	    int userbreak;
+
+	    if (events) {
+		while (peekevent()) doevent();
+		userbreak = UserBreak;
+		if (!userbreak)
+		    R_ProcessEvents();
+	    } else {
+		/* the read is not cut short while interrupts are suspended */
+		userbreak = UserBreak && !R_interrupts_suspended;
+	    }
+	    if (userbreak) {
+		/* FIXME: close handles */
+		rpipeTerminate(r);
+		if (!events) {
+		    /* what has arrived of the items asked for is not
+		       returned as if the output had ended */
+		    UserBreak = FALSE;
+		    onintr();
+		}
+		return 0;
+	    }
+	    r->eventMillis = timeGetTime();
 	}
     }
 }
