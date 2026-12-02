@@ -1380,7 +1380,11 @@ Neither formatter takes @code{Z} as a length modifier, an old GNU
 spelling of @code{z} (as in @code{%Zu} for a @code{size_t}) which
 @I{trio} accepted and the format checking of @command{gcc} still does:
 both read @code{%Z} as the conversion for a counted string.  So a format
-with a @code{Z} is copied with @code{z} first.
+with a @code{Z} is copied with @code{z} first.  Both also print
+@code{%p} as hexadecimal digits without a @samp{0x} prefix, the
+@abbr{UCRT} in upper case, so the copy has @code{0x%016zx} for a
+@code{%p} without flags or a width: the form @I{trio} printed and @R{}
+has always shown, as in @samp{0x000001f2a3b4c5d6}.
 
 A format the @abbr{UCRT} rejects calls the invalid parameter handler,
 which can terminate @R{} when @env{_R_WIN_CHECK_INVALID_PARAMETERS_} is
@@ -1391,10 +1395,10 @@ locale cannot represent a @code{%ls} or @code{%lc} argument in a call
 going to the @abbr{UCRT}, the call is repeated in a UTF-8 locale and
 such characters are shown as @samp{<U+xxxx>}.  (An isolated surrogate,
 which UTF-8 cannot represent either, ends its argument: @I{MinGW-w64}'s
-formatter then formats the call.)  The @abbr{UCRT} prints @code{%p}
-without a @samp{0x} prefix and in upper case, so the printing of
+formatter then formats the call.)  A null pointer printed by @code{%p}
+is shown as zeros, as replacing it needs the argument: the printing of
 environments, external pointers, byte code and promises uses
-@code{EncodeAddress} to keep the form @R{} has always shown.
+@code{EncodeAddress}, which keeps the @samp{(nil)} @I{trio} printed.
 
 Unlike the statically linked formatters, the @abbr{UCRT} is part of
 Windows, so its behaviour could depend on the version of Windows.  @R{}
@@ -1406,8 +1410,8 @@ formatted output exactly, so that any change is noticed.
 
 Source files linked into @file{R.dll} which use these functions should
 include @file{winprintf.h} (on Windows only, after the system headers).
-It needs @code{Rwin_vsnprintf_wide} from @file{src/main/printutils.c},
-so standalone programs such as the front ends cannot use it: they, like
+It needs functions defined in @file{src/main/printutils.c}, so
+standalone programs such as the front ends cannot use it: they, like
 other files, get the @abbr{UCRT} through the @I{MinGW-w64} wrappers.
 The @code{printf} calls in packages' own code are not affected: they use
 whichever formatter their toolchain and preprocessor flags select, by

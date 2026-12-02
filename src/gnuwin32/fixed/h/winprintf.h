@@ -41,8 +41,13 @@
    reads its argument as a pointer.  So formats with a 'Z' are copied with
    'z', whatever follows it: R never had that conversion.
 
+   Both print "%p" as bare hex digits (the UCRT in upper case), where trio
+   printed "0x" and the digits in lower case as glibc does, at full width.
+   So "%p" is copied as "0x%016zx": a null pointer no longer prints as
+   "(nil)", which needs the argument (see EncodeAddress in printutils.c).
+
    Include this after the system headers, in sources linked into R.dll
-   only (it needs Rwin_vsnprintf_wide): the names are function-like
+   only (it needs functions in printutils.c): the names are function-like
    macros, so struct members such as con->vfprintf are left alone.
    See also 'Formatted output on Windows' in the 'R Internals' manual. */
 
@@ -70,6 +75,7 @@ _set_thread_local_invalid_parameter_handler(_invalid_parameter_handler);
 /* in printutils.c */
 int Rwin_vsnprintf_wide(char *buf, size_t size, const char *format,
 			va_list ap);
+char *Rwin_fix_format(const char *format);
 
 static inline void Rwin_ignore_invalid_parameter(const wchar_t *expression,
 						 const wchar_t *function,
@@ -109,16 +115,32 @@ static inline int Rwin_ucrt_vfprintf(FILE *fp, const char *format,
 #define RWIN_FMT_HEX_FLOAT   8
 #define RWIN_FMT_FLOAT      16
 #define RWIN_FMT_REJECTED   32 /* by the UCRT */
-#define RWIN_FMT_UPPER_Z    64 /* as a length modifier */
+#define RWIN_FMT_FIX        64 /* a 'Z' length modifier or a "%p" */
 
-/* If 'fixed' is not NULL it is a copy of the format, in which the 'Z'
-   length modifiers are replaced by 'z' */
+/* A "%p" grows by 6 bytes in the copy made by Rwin_scan_format */
+#define RWIN_FMT_FIXED_SIZE(format) (4 * strlen(format) + 1)
+
+/* Appends the format from 'from' up to 'upto', then 's': returns the end */
+static inline char *Rwin_fix_append(char *fixed, const char *from,
+				    const char *upto, const char *s)
+{
+    size_t n = upto - from, ns = strlen(s);
+
+    memcpy(fixed, from, n);
+    memcpy(fixed + n, s, ns);
+    return fixed + n + ns;
+}
+
+/* If 'fixed' is not NULL, the format is copied there with 'z' for the 'Z'
+   length modifiers and "0x%016zx" for "%p" (R for Windows is 64-bit only,
+   so a pointer is passed as a size_t is): RWIN_FMT_FIXED_SIZE bytes */
 static inline int Rwin_scan_format(const char *format, char *fixed)
 {
-    const char *f = format;
+    const char *f = format, *copied = format;
     int res = 0;
 
     while ((f = strchr(f, '%'))) {
+	const char *conv = f;
 	int l = 0;
 
 	f++;
@@ -127,20 +149,27 @@ static inline int Rwin_scan_format(const char *format, char *fixed)
 		res |= RWIN_FMT_POSITIONAL;
 	    else if (*f == '\'')
 		res |= RWIN_FMT_REJECTED;
-	for (; *f && strchr("hlLjztwIZ0123456789", *f); f++)
+	/* nothing but the number of a positional argument so far */
+	int plain = f == conv + 1 || f[-1] == '$';
+	for (; *f && strchr("hlLjztwIZ0123456789", *f); f++) {
+	    plain = 0;
 	    if (*f == 'L')
 		res |= RWIN_FMT_LONG_DOUBLE;
 	    else if (*f == 'l' || *f == 'w')
 		l = 1;
 	    else if (*f == 'Z') {
-		res |= RWIN_FMT_UPPER_Z;
-		if (fixed)
-		    fixed[f - format] = 'z';
+		res |= RWIN_FMT_FIX;
+		if (fixed) {
+		    fixed = Rwin_fix_append(fixed, copied, f, "z");
+		    copied = f + 1;
+		}
 	    }
+	}
 
 	switch (*f) {
 	case '\0':
-	    return res | RWIN_FMT_REJECTED;
+	    res |= RWIN_FMT_REJECTED;
+	    continue;
 	case 'a': case 'A':
 	    res |= RWIN_FMT_HEX_FLOAT;
 	    break;
@@ -154,28 +183,29 @@ static inline int Rwin_scan_format(const char *format, char *fixed)
 	case 'S': case 'C':
 	    res |= RWIN_FMT_WIDE;
 	    break;
+	case 'p':
+	    /* with flags or a width, as the formatter prints it: trio
+	       ignored them */
+	    if (plain) {
+		res |= RWIN_FMT_FIX;
+		if (fixed) {
+		    fixed = Rwin_fix_append(fixed, copied, conv, "0x");
+		    fixed = Rwin_fix_append(fixed, conv, f, "016zx");
+		    copied = f + 1;
+		}
+	    }
+	    break;
 	case 'd': case 'i': case 'o': case 'u': case 'x': case 'X':
-	case 'p': case '%':
+	case '%':
 	    break;
 	default:
 	    res |= RWIN_FMT_REJECTED;
 	}
 	f++;
     }
+    if (fixed)
+	strcpy(fixed, copied);
     return res;
-}
-
-/* A copy of the format with 'z' for the 'Z' length modifiers, to be freed */
-static inline char *Rwin_fix_format(const char *format)
-{
-    size_t n = strlen(format) + 1;
-    char *fixed = malloc(n);
-
-    if (fixed) {
-	memcpy(fixed, format, n);
-	Rwin_scan_format(format, fixed);
-    }
-    return fixed;
 }
 
 static inline int Rwin_ucrt_snprintf(char *buf, size_t size,
@@ -236,7 +266,7 @@ static inline int Rwin_vsnprintf(char *buf, size_t size, const char *format,
 {
     int fmt = Rwin_scan_format(format, NULL);
 
-    if (fmt & RWIN_FMT_UPPER_Z) {
+    if (fmt & RWIN_FMT_FIX) {
 	char *fixed = Rwin_fix_format(format);
 
 	if (!fixed)
@@ -299,7 +329,7 @@ static inline int Rwin_vfprintf(FILE *fp, const char *format, va_list ap)
 {
     int fmt = Rwin_scan_format(format, NULL);
 
-    if (fmt & RWIN_FMT_UPPER_Z) {
+    if (fmt & RWIN_FMT_FIX) {
 	char *fixed = Rwin_fix_format(format);
 
 	if (!fixed)

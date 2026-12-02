@@ -585,6 +585,7 @@
  Rstrlen
  Rstrwid
  Rvsnprintf_mbcs
+ Rwin_fix_format
  Rwin_rename
  Rwin_vsnprintf_wide
  Rwin_wrename

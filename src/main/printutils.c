@@ -158,7 +158,7 @@ const char *EncodeRaw(Rbyte x, const char * prefix)
 }
 
 /* "%p" as glibc prints it, which R has always shown on Windows too (via
-   trio): the Windows C run-time omits the 0x prefix and uses upper case */
+   trio): winprintf.h keeps that form, but cannot print "(nil)" */
 attribute_hidden
 const char *EncodeAddress(const void *p)
 {
@@ -440,6 +440,17 @@ static size_t utf8_decode(const char *s, size_t n, unsigned int *ucs)
 	(*ucs >= 0xD800 && *ucs <= 0xDFFF))
 	return 0;
     return len;
+}
+
+/* The format as Rwin_scan_format copies it, to be freed.  Called from
+   winprintf.h. */
+char *Rwin_fix_format(const char *format)
+{
+    char *fixed = malloc(RWIN_FMT_FIXED_SIZE(format));
+
+    if (fixed)
+	Rwin_scan_format(format, fixed);
+    return fixed;
 }
 
 /* The UCRT fails with EILSEQ when a %ls or %lc argument has a character
