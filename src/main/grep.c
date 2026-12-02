@@ -61,6 +61,7 @@ As from R 4.1.0 we translate latin1 strings in a non-latin1-locale to UTF-8.
 /* How many encoding warnings to give */
 #define NWARN 5
 
+#define R_USE_SIGNALS 1 /* for the cleanup context in do_grep/do_regexpr */
 #include <Defn.h>
 #include <Internal.h>
 #include <R_ext/RS.h>  /* for R_Calloc/R_Free */
@@ -253,6 +254,9 @@ static void R_pcre_exec_error(int rc, R_xlen_t i)
 {
     if (rc >= 0 || rc == PCRE2_ERROR_NOMATCH)
 	return;
+    /* a failed match is not "no match" */
+    if (rc == PCRE2_ERROR_NOMEMORY)
+	error(_("out of memory in PCRE matching for element %d"), (int) i + 1);
     // too much effort to handle long-vector indices, including on Windows
     char buf[256];
     pcre2_get_error_message(rc, (PCRE2_UCHAR *)buf, sizeof(buf));
@@ -422,6 +426,8 @@ R_pcre2_prepare(const char *pattern, SEXP subject, bool use_UTF8,
 	options |= PCRE2_UTF | PCRE2_NO_UTF_CHECK;
     else {
 	ccontext = pcre2_compile_context_create(NULL);
+	if (!ccontext)
+	    error(_("allocation of PCRE compile context failed"));
 	/* PCRE2 internal tables by default are only for ASCII characters.
 	   They are needed for lower/upper case distinction and character
 	   classes in non-UTF mode. */
@@ -452,6 +458,15 @@ R_pcre2_prepare(const char *pattern, SEXP subject, bool use_UTF8,
     }
     pcre2_compile_context_free(ccontext);
     *mcontext = pcre2_match_context_create(NULL);
+    if (!*mcontext) {
+	pcre2_code_free(*re);
+	*re = NULL;
+	if (*tables) {
+	    free((void *)*tables);
+	    *tables = NULL;
+	}
+	error(_("allocation of PCRE match context failed"));
+    }
     if (R_PCRE_use_JIT) {
 	int rc = pcre2_jit_compile(*re, 0);
 	if (rc && rc != PCRE2_ERROR_JIT_BADOPTION) {
@@ -473,6 +488,26 @@ R_pcre2_prepare(const char *pattern, SEXP subject, bool use_UTF8,
        different meaning from those for recursion limit in versions before
        10.30 */
 # endif
+}
+
+/* pcre2_match() given a NULL match data block reports PCRE2_ERROR_NULL,
+   which callers treat like "no match". */
+static pcre2_match_data *
+R_pcre2_match_data_create(uint32_t ovecsize, pcre2_code *re,
+                          pcre2_match_context *mcontext,
+                          const unsigned char **tables)
+{
+    pcre2_match_data *mdata = pcre2_match_data_create(ovecsize, NULL);
+    if (!mdata) {
+	pcre2_code_free(re);
+	pcre2_match_context_free(mcontext);
+	if (*tables) {
+	    free((void *)*tables);
+	    *tables = NULL;
+	}
+	error(_("allocation of PCRE match data failed"));
+    }
+    return mdata;
 }
 #else /* ! HAVE_PCRE2 */
 static void
@@ -542,7 +577,93 @@ R_pcre_prepare(const char *pattern, SEXP subject, bool use_UTF8,
 }
 #endif
 
-// FIXME: Protect PCRE/PCRE2 data via contexts (as well as other data).
+/* The compiled pattern is malloc()ed, and the matching loops of the
+   regex functions below signal warnings about untranslatable input
+   strings, which options(warn = 2) turns into errors (gsub() and
+   regexec() raise errors there themselves).  The loops run under a
+   context whose cleanup releases the pattern on such an unwind.  The
+   context carries the call so that getCurrentCall() still finds it for
+   the warnings when the .Internal is not reached from byte code. */
+typedef struct {
+    bool fixed_opt, perl_opt;
+    regex_t *reg;
+    const unsigned char *tables;
+#ifdef HAVE_PCRE2
+    pcre2_code *re;
+    pcre2_match_data *mdata;
+    pcre2_match_context *mcontext;
+#else
+    pcre *re_pcre;
+    pcre_extra *re_pe;
+    int *ovector;
+#endif
+} regex_cleanup_info;
+
+static void regex_cleanup(void *data)
+{
+    regex_cleanup_info *ci = (regex_cleanup_info *) data;
+
+    if (ci->fixed_opt)
+	return;
+    if (ci->perl_opt) {
+#ifdef HAVE_PCRE2
+	pcre2_match_data_free(ci->mdata);
+	pcre2_code_free(ci->re);
+	pcre2_match_context_free(ci->mcontext);
+	if (ci->tables)
+	    /* new PCRE2 will have pcre2_maketables_free() */
+	    free((void *) ci->tables);
+#else
+	if (ci->re_pe)
+	    pcre_free_study(ci->re_pe);
+	pcre_free(ci->re_pcre);
+	pcre_free((void *) ci->tables);
+	free(ci->ovector);
+#endif
+    } else {
+	tre_regfree(ci->reg);
+    }
+}
+
+#ifdef HAVE_PCRE2
+static void regex_cleanup_begin(regex_cleanup_info *ci, RCNTXT *cntxt,
+				SEXP call, bool fixed_opt, bool perl_opt,
+				regex_t *reg, const unsigned char *tables,
+				pcre2_code *re, pcre2_match_data *mdata,
+				pcre2_match_context *mcontext)
+#else
+static void regex_cleanup_begin(regex_cleanup_info *ci, RCNTXT *cntxt,
+				SEXP call, bool fixed_opt, bool perl_opt,
+				regex_t *reg, const unsigned char *tables,
+				pcre *re_pcre, pcre_extra *re_pe, int *ovector)
+#endif
+{
+    ci->fixed_opt = fixed_opt;
+    ci->perl_opt = perl_opt;
+    ci->reg = reg;
+    ci->tables = tables;
+#ifdef HAVE_PCRE2
+    ci->re = re;
+    ci->mdata = mdata;
+    ci->mcontext = mcontext;
+#else
+    ci->re_pcre = re_pcre;
+    ci->re_pe = re_pe;
+    ci->ovector = ovector;
+#endif
+    begincontext(cntxt, CTXT_CCODE, call, R_BaseEnv, R_BaseEnv,
+		 R_NilValue, R_NilValue);
+    cntxt->cend = &regex_cleanup;
+    cntxt->cenddata = ci;
+}
+
+/* The normal exit: leave the context, then release the pattern. */
+static void regex_cleanup_end(regex_cleanup_info *ci, RCNTXT *cntxt)
+{
+    endcontext(cntxt);
+    regex_cleanup(ci);
+}
+
 // FIXME: Do not rebuild locale tables repeatedly.
 // FIXME: There is no documented way to free locale tables with PCRE2.
 //        Using free() would not work on Windows if PCRE2 is dynamically
@@ -823,7 +944,8 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 	    PCRE2_SIZE *ovector = NULL;
 	    uint32_t ovecsize = 10;
 	    R_pcre2_prepare(split, x, use_UTF8, false, &tables, &re, &mcontext);
-	    pcre2_match_data *mdata = pcre2_match_data_create(ovecsize, NULL);
+	    pcre2_match_data *mdata =
+		R_pcre2_match_data_create(ovecsize, re, mcontext, &tables);
 	    uint32_t eflag = 0;
 	    if (use_UTF8) eflag |= PCRE2_NO_UTF_CHECK;
 #else
@@ -834,6 +956,15 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 
 	    R_pcre_prepare(split, x, use_UTF8, false, true, &tables, &re_pcre,
 	                 &re_pe);
+#endif
+	    regex_cleanup_info ci;
+	    RCNTXT cntxt;
+#ifdef HAVE_PCRE2
+	    regex_cleanup_begin(&ci, &cntxt, call, false, true, NULL, tables,
+				re, mdata, mcontext);
+#else
+	    regex_cleanup_begin(&ci, &cntxt, call, false, true, NULL, tables,
+				re_pcre, re_pe, NULL);
 #endif
 	    vmax2 = vmaxget();
 	    for (i = itok; i < len; i += tlen) {
@@ -864,6 +995,9 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 			continue;
 		    }
 		}
+		/* Storing strlen() now, where passes below use the remaining length,
+		   not needing to call strlen() again */
+		size_t buflen = strlen(buf);
 		/* find out how many splits there will be */
 		ntok = 0;
 		bufp = buf;
@@ -871,12 +1005,12 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 		    int rc;
 #ifdef HAVE_PCRE2
 		    while((rc = pcre2_match(re, (PCRE2_SPTR) bufp,
-		                            PCRE2_ZERO_TERMINATED,
+		                            buflen - (size_t)(bufp - buf),
 					    0, eflag, mdata, mcontext)) >= 0) {
 			ovector = pcre2_get_ovector_pointer(mdata);
 #else
 		    while((rc = pcre_exec(re_pcre, re_pe, bufp,
-					  (int) strlen(bufp),
+					  (int) (buflen - (size_t)(bufp - buf)),
 					  0, 0, ovector, ovecsize)) >= 0) {
 #endif
 			/* Empty matches get the next char, so move by one. */
@@ -897,15 +1031,15 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 			       t = allocVector(STRSXP, ntok + (*bufp ? 1 : 0)));
 		/* and fill with the splits */
 		bufp = buf;
-		pt = R_Realloc(pt, strlen(buf)+1, char);
+		pt = R_Realloc(pt, buflen+1, char);
 		for (j = 0; j < ntok; j++) {
 #ifdef HAVE_PCRE2
 		    int rc = pcre2_match(re, (PCRE2_SPTR) bufp,
-				       PCRE2_ZERO_TERMINATED,
+				       buflen - (size_t)(bufp - buf),
 		                       0, eflag, mdata, mcontext);
 #else
 		    int rc = pcre_exec(re_pcre, re_pe, bufp,
-				       (int) strlen(bufp), 0, 0,
+				       (int) (buflen - (size_t)(bufp - buf)), 0, 0,
 				       ovector, ovecsize);
 #endif
 		    R_pcre_exec_error(rc, i);
@@ -939,14 +1073,10 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 		}
 		vmaxset(vmax2);
 	    }
-#ifdef HAVE_PCRE2
-	    pcre2_match_data_free(mdata);
-	    pcre2_code_free(re);
-	    pcre2_match_context_free(mcontext);
-#else
-	    if(re_pe) pcre_free_study(re_pe);
-	    pcre_free(re_pcre);
-#endif
+	    /* The character tables serve all tokens and are freed after the
+	       loop; the context releases them only on an unwind. */
+	    ci.tables = NULL;
+	    regex_cleanup_end(&ci, &cntxt);
 	} else if (!useBytes && use_UTF8) { /* ERE in wchar_t */
 	    regex_t reg;
 	    regmatch_t regmatch[1];
@@ -966,6 +1096,10 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 		error(_("'split' string %lld is invalid"), (long long)itok+1);
 	    if ((rc = tre_regwcomp(&reg, wsplit, cflags)))
 		reg_report(rc, &reg, translateChar(STRING_ELT(tok, itok)));
+	    regex_cleanup_info ci;
+	    RCNTXT cntxt;
+	    regex_cleanup_begin(&ci, &cntxt, call, false, false, &reg, NULL,
+				NULL, NULL, NULL);
 	    bool ascii_split = IS_ASCII(STRING_ELT(tok, itok));
 
 	    vmax2 = vmaxget();
@@ -1025,7 +1159,7 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 				                   ascii_split && ascii_xi));
 		vmaxset(vmax2);
 	    }
-	    tre_regfree(&reg);
+	    regex_cleanup_end(&ci, &cntxt);
 	} else { /* ERE in normal chars -- single byte */
 	         /* previously used also with MBCS */
 	    regex_t reg;
@@ -1054,6 +1188,11 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 		rc = tre_regcomp(&reg, split, cflags);
 
 	    if(rc) reg_report(rc, &reg, split);
+
+	    regex_cleanup_info ci;
+	    RCNTXT cntxt;
+	    regex_cleanup_begin(&ci, &cntxt, call, false, false, &reg, NULL,
+				NULL, NULL, NULL);
 
 	    vmax2 = vmaxget();
 	    for (i = itok; i < len; i += tlen) {
@@ -1099,7 +1238,7 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 		    }
 		    // AFAICS the only possible error report is REG_ESPACE
 		    if (rc == REG_ESPACE)
-			warning("Out-of-memory error in regexp matching for element %d",
+			error(_("out of memory in regexp matching for element %d"),
 				(int) i + 1);
 		}
 		SET_VECTOR_ELT(ans, i,
@@ -1114,7 +1253,7 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 
 		    // AFAICS the only possible error report is REG_ESPACE
 		    if (rc == REG_ESPACE)
-			warning("Out-of-memory error in regexp matching for element %d",
+			error(_("out of memory in regexp matching for element %d"),
 				(int) i + 1);
 		    if (regmatch[0].rm_eo > 0) {
 			/* Match was non-empty. */
@@ -1143,7 +1282,7 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 		}
 		vmaxset(vmax2);
 	    }
-	    tre_regfree(&reg);
+	    regex_cleanup_end(&ci, &cntxt);
 	}
 	vmaxset(vmax);
     }
@@ -1368,7 +1507,7 @@ attribute_hidden SEXP do_grep(SEXP call, SEXP op, SEXP args, SEXP env)
 #ifdef HAVE_PCRE2
 	R_pcre2_prepare(spat, text, use_UTF8, igcase_opt, &tables, &re,
 	                &mcontext);
-	mdata = pcre2_match_data_create(ovecsize, NULL);
+	mdata = R_pcre2_match_data_create(ovecsize, re, mcontext, &tables);
 #else
 	R_pcre_prepare(spat, text, use_UTF8, igcase_opt, false, &tables,
                      &re_pcre, &re_pe);
@@ -1382,6 +1521,16 @@ attribute_hidden SEXP do_grep(SEXP call, SEXP op, SEXP args, SEXP env)
 	    rc = tre_regwcomp(&reg, wpat, cflags);
 	if (rc) reg_report(rc, &reg, spat);
     }
+
+    regex_cleanup_info ci;
+    RCNTXT cntxt;
+#ifdef HAVE_PCRE2
+    regex_cleanup_begin(&ci, &cntxt, call, fixed_opt, perl_opt, &reg, tables,
+			re, mdata, mcontext);
+#else
+    regex_cleanup_begin(&ci, &cntxt, call, fixed_opt, perl_opt, &reg, tables,
+			re_pcre, re_pe, NULL);
+#endif
 
     PROTECT(ind = allocVector(LGLSXP, n));
     vmax = vmaxget();
@@ -1445,7 +1594,7 @@ attribute_hidden SEXP do_grep(SEXP call, SEXP op, SEXP args, SEXP env)
 		if (rc == 0) LOGICAL(ind)[i] = 1;
 		// AFAICS the only possible error report is REG_ESPACE
 		if (rc == REG_ESPACE)
-		    warning("Out-of-memory error in regexp matching for element %d",
+		    error(_("out of memory in regexp matching for element %d"),
 			    (int) i + 1);
 	    }
 	}
@@ -1453,22 +1602,7 @@ attribute_hidden SEXP do_grep(SEXP call, SEXP op, SEXP args, SEXP env)
 	if (invert ^ LOGICAL(ind)[i]) nmatches++;
     }
 
-    if (fixed_opt);
-    else if (perl_opt) {
-#ifdef HAVE_PCRE2
-	pcre2_match_data_free(mdata);
-	pcre2_code_free(re);
-	pcre2_match_context_free(mcontext);
-	if (tables)
-	    /* new PCRE2 will have pcre2_maketables_free() */
-	    free((void *)tables);
-#else
-	if (re_pe) pcre_free_study(re_pe);
-	pcre_free(re_pcre);
-	pcre_free((void *)tables);
-#endif
-    } else
-	tre_regfree(&reg);
+    regex_cleanup_end(&ci, &cntxt);
 
     if (PRIMVAL(op)) {/* grepl case */
 	UNPROTECT(1); /* ind */
@@ -2003,15 +2137,14 @@ char *R_pcre_string_adj(char *target, const char *orig, const char *repl,
 static wchar_t *wstring_adj(wchar_t *target, const wchar_t *orig,
 			    const wchar_t *repl, regmatch_t *regmatch)
 {
-    int i, k;
     const wchar_t *p = repl;
     wchar_t *t = target;
 
     while (*p) {
 	if (*p == L'\\') {
 	    if (L'1' <= p[1] && p[1] <= L'9') {
-		k = p[1] - L'0';
-		for (i = regmatch[k].rm_so ; i < regmatch[k].rm_eo ; i++)
+		int k = p[1] - L'0';
+		for (int i = regmatch[k].rm_so ; i < regmatch[k].rm_eo ; i++)
 		    *t++ = orig[i];
 		p += 2;
 	    }
@@ -2064,7 +2197,7 @@ sub_buffer_size_init(size_t replen, int ns, int nsubs, int global,
 	                                 (double)*maxrep + 1000.);
 }
 
-static int
+static bool
 sub_buffer_size_expand(double needed, int *nns)
 {
     int ineeded = sub_buffer_check_overflow(needed);
@@ -2075,9 +2208,9 @@ sub_buffer_size_expand(double needed, int *nns)
 	    (*nns) *= 2;
 	if (*nns < ineeded)
 	    (*nns) = ineeded;
-	return 1; 
+	return true; 
     } else
-	return 0;
+	return false;
 }
 
 static void
@@ -2228,7 +2361,7 @@ attribute_hidden SEXP do_gsub(SEXP call, SEXP op, SEXP args, SEXP env)
 #ifdef HAVE_PCRE2
 	R_pcre2_prepare(spat, text, use_UTF8, igcase_opt, &tables, &re,
 	                &mcontext);
-	mdata = pcre2_match_data_create(ovecsize, NULL);
+	mdata = R_pcre2_match_data_create(ovecsize, re, mcontext, &tables);
 #else
 	R_pcre_prepare(spat, text, use_UTF8, igcase_opt, false, &tables,
 	             &re_pcre, &re_pe);
@@ -2247,6 +2380,16 @@ attribute_hidden SEXP do_gsub(SEXP call, SEXP op, SEXP args, SEXP env)
 	    replen = wcslen(wrep);
 	}
     }
+
+    regex_cleanup_info ci;
+    RCNTXT cntxt;
+#ifdef HAVE_PCRE2
+    regex_cleanup_begin(&ci, &cntxt, call, fixed_opt, perl_opt, &reg, tables,
+			re, mdata, mcontext);
+#else
+    regex_cleanup_begin(&ci, &cntxt, call, fixed_opt, perl_opt, &reg, tables,
+			re_pcre, re_pe, NULL);
+#endif
 
     PROTECT(ans = allocVector(STRSXP, n));
     vmax = vmaxget();
@@ -2436,7 +2579,7 @@ attribute_hidden SEXP do_gsub(SEXP call, SEXP op, SEXP args, SEXP env)
 	    }
 	    // AFAICS the only possible error report is REG_ESPACE
 	    if (rc == REG_ESPACE)
-		warning("Out-of-memory error in regexp matching for element %d",
+		error(_("out of memory in regexp matching for element %d"),
 			(int) i + 1);
 
 	    if (nmatch == 0)
@@ -2504,21 +2647,7 @@ attribute_hidden SEXP do_gsub(SEXP call, SEXP op, SEXP args, SEXP env)
 	vmaxset(vmax);
     }
 
-    if (fixed_opt) ;
-    else if (perl_opt) {
-#ifdef HAVE_PCRE2
-	pcre2_match_data_free(mdata);
-	pcre2_code_free(re);
-	pcre2_match_context_free(mcontext);
-	if (tables)
-	    /* new PCRE2 will have pcre2_maketables_free() */
-	    free((void *)tables);
-#else
-	if (re_pe) pcre_free_study(re_pe);
-	pcre_free(re_pcre);
-	pcre_free((void *)tables);
-#endif
-    } else tre_regfree(&reg);
+    regex_cleanup_end(&ci, &cntxt);
 
   exit_gsub: 
     SHALLOW_DUPLICATE_ATTRIB(ans, text);
@@ -2624,7 +2753,7 @@ gregexpr_Regexc(const regex_t *reg, SEXP sstr, int useBytes, int use_WC,
 	eflags = REG_NOTBOL;
 	// AFAICS the only possible error report is REG_ESPACE
 	if (rc == REG_ESPACE)
-	    warning("Out-of-memory error in regexp matching for element %d",
+	    error(_("out of memory in regexp matching for element %d"),
 		    (int) i + 1);
     }
     PROTECT(ans = allocVector(INTSXP, matchIndex + 1));
@@ -3070,7 +3199,8 @@ attribute_hidden SEXP do_regexpr(SEXP call, SEXP op, SEXP args, SEXP env)
 	    error(_("'pcre2_patterninfo' returned '%d' "), info_code);
 	ovector_size = (int) capture_count + 1;
 	/* PCRE2 also has pcre2_match_data_create_from_pattern() */
-	mdata = pcre2_match_data_create(ovector_size, NULL);
+	mdata = R_pcre2_match_data_create(ovector_size, re, mcontext,
+	                                  &tables);
 	/* ovector_size not used below */
 #else
 	R_pcre_prepare(spat, text, use_UTF8, igcase_opt, false, &tables,
@@ -3107,6 +3237,16 @@ attribute_hidden SEXP do_regexpr(SEXP call, SEXP op, SEXP args, SEXP env)
 	    rc = tre_regwcomp(&reg, wpat, cflags);
 	if (rc) reg_report(rc, &reg, spat);
     }
+
+    regex_cleanup_info ci;
+    RCNTXT cntxt;
+#ifdef HAVE_PCRE2
+    regex_cleanup_begin(&ci, &cntxt, call, fixed_opt, perl_opt, &reg, tables,
+			re, mdata, mcontext);
+#else
+    regex_cleanup_begin(&ci, &cntxt, call, fixed_opt, perl_opt, &reg, tables,
+			re_pcre, re_pe, ovector);
+#endif
 
     if (PRIMVAL(op) == 0) { /* regexpr */
 	SEXP matchlen, capture_start, capturelen;
@@ -3229,7 +3369,7 @@ attribute_hidden SEXP do_regexpr(SEXP call, SEXP op, SEXP args, SEXP env)
 		    } else INTEGER(ans)[i] = INTEGER(matchlen)[i] = -1;
 		    // AFAICS the only possible error report is REG_ESPACE
 		    if (rc == REG_ESPACE)
-			warning("Out-of-memory error in regexp matching for element %d",
+			error(_("out of memory in regexp matching for element %d"),
 				(int) i + 1);
 		}
 	    }
@@ -3293,24 +3433,9 @@ attribute_hidden SEXP do_regexpr(SEXP call, SEXP op, SEXP args, SEXP env)
 	}
     }
 
-    if (fixed_opt) ;
-    else if (perl_opt) {
-#ifdef HAVE_PCRE2
-	pcre2_match_data_free(mdata);
-	pcre2_code_free(re);
-	pcre2_match_context_free(mcontext);
-	if (tables)
-	    /* new PCRE2 will have pcre2_maketables_free() */
-	    free((void *)tables);
-#else
-	if (re_pe) pcre_free_study(re_pe);
-	pcre_free(re_pcre);
-	pcre_free((void *)tables);
-	free(ovector);
-#endif
-	UNPROTECT(1);
-    } else
-	tre_regfree(&reg);
+    regex_cleanup_end(&ci, &cntxt);
+    if (perl_opt)
+	UNPROTECT(1); /* capture_names */
 
     UNPROTECT(2);
     return ans;
@@ -3399,9 +3524,15 @@ attribute_hidden SEXP do_regexec(SEXP call, SEXP op, SEXP args, SEXP env)
 	error(_("regcomp error: '%s'"), errbuf);
     }
 
+    regex_cleanup_info ci;
+    RCNTXT cntxt;
+    regex_cleanup_begin(&ci, &cntxt, call, false, false, &reg, NULL,
+			NULL, NULL, NULL);
+
     nmatch = reg.re_nsub + 1;
 
-    pmatch = (regmatch_t *) malloc(nmatch * sizeof(regmatch_t));
+    /* R_alloc()ed so that it is released on an error unwind as well */
+    pmatch = (regmatch_t *) R_alloc(nmatch, sizeof(regmatch_t));
 
     PROTECT(ans = allocVector(VECSXP, n));
 
@@ -3456,7 +3587,7 @@ attribute_hidden SEXP do_regexec(SEXP call, SEXP op, SEXP args, SEXP env)
 		 */
 		// AFAICS the only possible error report is REG_ESPACE
 		if (rc == REG_ESPACE)
-		    warning("Out-of-memory error in regexp matching for element %d",
+		    error(_("out of memory in regexp matching for element %d"),
 			    (int) i + 1);
 		PROTECT(matchpos = ScalarInteger(-1));
 		PROTECT(matchlen = ScalarInteger(-1));
@@ -3471,9 +3602,7 @@ attribute_hidden SEXP do_regexec(SEXP call, SEXP op, SEXP args, SEXP env)
 	}
     }
 
-    free(pmatch);
-
-    tre_regfree(&reg);
+    regex_cleanup_end(&ci, &cntxt);
 
     UNPROTECT(2);
 

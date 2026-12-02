@@ -1081,13 +1081,8 @@ checkRdaFiles <- function(paths)
     row.names(res) <- paths
     keep <- file.exists(paths)
     res$size[keep] <- file.size(paths)[keep]
+    res$compress[keep] <- .guess_file_compression_type(paths[keep])
     for(p in paths[keep]) {
-        magic <- readBin(p, "raw", n = 5)
-        res[p, "compress"] <- if(all(magic[1:2] == c(0x1f, 0x8b))) "gzip"
-        else if(rawToChar(magic[1:3]) == "BZh") "bzip2"
-        else if(magic[1L] == 0xFD && rawToChar(magic[2:5]) == "7zXZ") "xz"
-        else if(grepl("RD[ABX][1-9]", rawToChar(magic), useBytes = TRUE)) "none"
-        else "unknown"
         con <- gzfile(p)
         magic <- readChar(con, 5L, useBytes = TRUE)
         close(con)
@@ -1103,15 +1098,13 @@ checkRdaFiles <- function(paths)
 ### * resaveRdaFiles
 
 resaveRdaFiles <- function(paths,
-                           compress = c("auto", "gzip", "bzip2", "xz"),
+                           compress = c("auto", "gzip", "bzip2", "xz", "zstd"),
                            compression_level, version = NULL)
 {
     if(length(paths) == 1L && dir.exists(paths))
         paths <- Sys.glob(c(file.path(paths, "*.rda"),
                             file.path(paths, "*.RData")))
-    compress <- match.arg(compress)
-    if (missing(compression_level))
-        compression_level <- switch(compress, "gzip" = 6L, 9L)
+    compress <- unique(match.arg(compress, several.ok = TRUE))
 
     getVerLoad <- function(file)
     {
@@ -1126,30 +1119,39 @@ resaveRdaFiles <- function(paths,
         ver <- max(version, getVerLoad(p))  # to avoid losing features
         env <- new.env(hash = TRUE) # probably small, need not be
         suppressPackageStartupMessages(load(p, envir = env))
-        if(compress == "auto") {
-            f1 <- tempfile()
-            save(file = f1, list = ls(env, all.names = TRUE), envir = env,
-                 version = ver)
-            f2 <- tempfile()
-            save(file = f2, list = ls(env, all.names = TRUE), envir = env,
-                 compress = "bzip2", version = ver)
-            ss <- file.size(c(f1, f2)) * c(0.9, 1.0)
-            names(ss) <- c(f1, f2)
-            if(ss[1L] > 10240) {
-                f3 <- tempfile()
-                save(file = f3, list = ls(env, all.names = TRUE), envir = env,
-                     compress = "xz", version = ver)
-                ss <- c(ss, file.size(f3))
-		names(ss) <- c(f1, f2, f3)
+        # TODO(R > 4.7.0): remove the capabilities check
+        if("auto" %in% compress)
+            compress <- c("gzip", "bzip2", "xz",
+                          if (capabilities("zstd")) "zstd")
+        if (length(compress) > 1) {
+            if (all(c("gzip", "xz") %in% compress))
+                # need to try gzip before considering xz
+                compress <- c("gzip", setdiff(compress, c("gzip", "xz")), "xz")
+            nm <- character(length(compress))
+            ss <- numeric(length(compress))
+            for (i in seq_along(compress)) {
+                if (compress[[i]] == "xz" &&
+                    isTRUE(ss[compress == "gzip"] <= 10240)) {
+                    ss[[i]] <- NA
+                    next
+                }
+                nm[[i]] <- tempfile()
+                save(file = nm[[i]], list = ls(env, all.names = TRUE),
+                     envir = env, version = ver, compress = compress[[i]])
+                ss[[i]] <- file.size(nm[[i]]) *
+                           if (compress[[i]] == "gzip") 0.9 else 1
             }
-            nm <- names(ss)
             ind <- which.min(ss)
             file.copy(nm[ind], p, overwrite = TRUE)
-            unlink(nm)
-        } else
+            unlink(nm[nzchar(nm)])
+        } else {
+            if (missing(compression_level))
+                compression_level <- switch(compress,
+                                            "gzip" = 6L, "zstd" = 3L, 9L)
             save(file = p, list = ls(env, all.names = TRUE), envir = env,
                  compress = compress, compression_level = compression_level,
                  version = ver)
+        }
     }
 }
 

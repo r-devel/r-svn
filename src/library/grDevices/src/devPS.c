@@ -4546,8 +4546,8 @@ next_char:
 	    int clen = utf8clen(*i_buf);
 	    wchar_t wc;
 	    int res =
-		(int) utf8toucs(&wc, i_buf); // gives -1 for a conversion error
-	    if (res != -1) {
+		(int) utf8toucs(&wc, i_buf); // negative for a conversion error
+	    if (res > 0) {
 		R_wchar_t ucs = wc;
 		R_CheckStack2(clen + 1);
 		char badchar[clen + 1];
@@ -5822,6 +5822,7 @@ static SEXP addPattern(SEXP pattern, PDFDesc *pd)
     return ref;
 }
 
+#if 0
 static int countPatterns(PDFDesc *pd) 
 {
     int i, count = 0;
@@ -5833,6 +5834,7 @@ static int countPatterns(PDFDesc *pd)
     }
     return count;
 }
+#endif
 
 /***********************************************************************
  * Stuff for (clipping) paths
@@ -7899,7 +7901,7 @@ static int PDFwriteResourceDictionary(int objOffset, bool endpage,
 static void PDF_endfile(PDFDesc *pd)
 {
     int i, startxref, tempnobj, nfonts, cidnfonts, firstencobj;
-    int nraster, nmask, npattern;
+    int nraster, nmask, ndefn;
 
     /* object 3 lists all the pages */
 
@@ -7915,13 +7917,13 @@ static void PDF_endfile(PDFDesc *pd)
 
     /* Object 4 is the standard resources dict for each page */
 
-    /* Count how many images and masks and patterns */
+    /* Count how many images and masks and definitions */
     nraster = pd->numRasters;
     nmask = pd->numMasks;
-    npattern = countPatterns(pd);
+    ndefn = pd->numDefns;
 
-    if(pd->nobjs + nraster + nmask + npattern + 500 >= pd->max_nobjs) {
-	int new =  pd->nobjs + nraster + nmask + npattern + 500;
+    if(pd->nobjs + nraster + nmask + ndefn + 500 >= pd->max_nobjs) {
+	int new =  pd->nobjs + nraster + nmask + ndefn + 500;
 	void *tmp = realloc(pd->pos, new * sizeof(int));
 	if(!tmp)
 	    error("unable to increase object limit: please shutdown the pdf device");
