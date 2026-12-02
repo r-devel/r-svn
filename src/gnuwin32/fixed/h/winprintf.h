@@ -54,6 +54,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <R_ext/Print.h> /* for R_PRINTF_FORMAT */
 
 /* in the UCRT, but not in the mingw-w64 headers */
 #ifndef _CRT_INTERNAL_PRINTF_STANDARD_ROUNDING
@@ -219,6 +220,18 @@ static inline int Rwin_use_mingw(int fmt)
     return (fmt & RWIN_FMT_HEX_FLOAT) ||
 	((fmt & RWIN_FMT_FLOAT) && !Rwin_ucrt_rounds());
 }
+
+/* so that the compiler checks calls as it does for the functions replaced */
+static inline int Rwin_snprintf(char *, size_t, const char *, ...)
+    R_PRINTF_FORMAT(3, 4);
+static inline int Rwin_vsnprintf(char *, size_t, const char *, va_list)
+    R_PRINTF_FORMAT(3, 0);
+static inline int Rwin_fprintf(FILE *, const char *, ...)
+    R_PRINTF_FORMAT(2, 3);
+static inline int Rwin_vfprintf(FILE *, const char *, va_list)
+    R_PRINTF_FORMAT(2, 0);
+static inline int Rwin_vasprintf(char **, const char *, va_list)
+    R_PRINTF_FORMAT(2, 0);
 
 static inline int Rwin_vsnprintf(char *buf, size_t size, const char *format,
 				 va_list ap)
