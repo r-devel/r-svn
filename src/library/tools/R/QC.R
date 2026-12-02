@@ -3650,25 +3650,20 @@ function(dfile, strict = FALSE, db = NULL)
     if(any(ind <- !.is_ASCII(db[ASCII_fields])))
         out$fields_with_non_ASCII_values <- ASCII_fields[ind]
 
+    ## <FIXME> (check for invalid UTF-8, which read.dcf substitutes)
     ## Determine encoding and re-encode if necessary and possible.
     if("Encoding" %in% names(db)) {
-        encoding <- db["Encoding"]
-        if(Sys.getlocale("LC_CTYPE") %notin% c("C", "POSIX"))
-            db <- iconv(db, encoding, sub = "byte")
+        ## encoding <- db["Encoding"]
+        ## if(Sys.getlocale("LC_CTYPE") %notin% c("C", "POSIX"))
+        ##     db <- iconv(db, encoding, sub = "byte")
     }
     else if(!all(.is_ISO_8859(db))) {
         ## No valid Encoding metadata.
         ## Determine whether we can assume Latin1.
         out$missing_encoding <- TRUE
     }
-
-    if(anyNA(nchar(db, "c", TRUE))) {
-        ## Ouch, invalid in the current locale.
-        ## (Can only happen in a MBCS locale.)
-        ## Try re-encoding from Latin1.
-        db <- iconv(db, "latin1")
-    }
-
+    ## </FIXME>
+    
     ## Check Authors@R and expansion if needed.
     if(!is.na(aar <- db["Authors@R"]) &&
        (is.na(db["Author"]) || is.na(db["Maintainer"]))) {
@@ -4168,6 +4163,8 @@ function(dfile)
         out$fields_with_non_ASCII_tags <- names(db)[ind]
 
     if("Encoding" %notin% names(db)) {
+        ## In principle, a DESCRIPTION could now use UTF-8 without declaration,
+        ## but such packages tend to use UTF-8 in other places that need one ...
         ind <- !.is_ASCII(db)
         if(any(ind)) {
             out$missing_encoding <- TRUE
@@ -5175,7 +5172,7 @@ function(pkgDir, thorough = FALSE)
         if(!OK) msg <- "Warning: package needs dependence on R (>= 2.10)"
     }
     if (sum(rdas$size) < 1e5 || # we don't report unless we get a 1e5 reduction
-        any(rdas$compress %in% c("bzip2", "xz"))) # assume already optimized
+        any(rdas$compress %in% c("bzip2", "xz", "zstd"))) # assume already optimized
         thorough <- FALSE
     sizes <- improve <- NULL
     if (thorough) {
@@ -5187,7 +5184,9 @@ function(pkgDir, thorough = FALSE)
             cpdir <- tempfile('cp')
             dir.create(cpdir)
             file.copy(files, cpdir)
-            resaveRdaFiles(cpdir)
+            compress <- if (.package_depends_on_R_at_least(pkgDir, "4.7.0"))
+                        "auto" else c("gzip", "bzip2", "xz")
+            resaveRdaFiles(cpdir, compress)
             rdas2 <- checkRdaFiles(cpdir)
             row.names(rdas2) <- basename(row.names(rdas2))
             diff2 <- (rdas2$ASCII != rdas$ASCII) | (rdas2$compress != rdas$compress)

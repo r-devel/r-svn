@@ -1,5 +1,5 @@
 
-R Under development (unstable) (2026-11-10 r90868) -- "Unsuffered Consequences"
+R Under development (unstable) (2026-12-01 r91013) -- "Unsuffered Consequences"
 Copyright (C) 2026 The R Foundation for Statistical Computing
 Platform: x86_64-pc-linux-gnu
 
@@ -10567,7 +10567,7 @@ NA        0    3    0
 > ### ** Examples
 > 
 > a <- model.frame(cbind(ncases,ncontrols) ~ agegp + tobgp + alcgp, data = esoph)
-> model.extract(a, "response")
+>              model.extract(a, "response")
    ncases ncontrols
 1       0        40
 2       0        10
@@ -10657,7 +10657,12 @@ NA        0    3    0
 86      1         0
 87      2         0
 88      1         0
-> stopifnot(model.extract(a, "response") == model.response(a))
+>    stopifnot(model.extract(a, "response") == model.response(a))
+> tools::assertWarning(verbose = TRUE, ## "passing a bare name .... is deprecated."
++    stopifnot(model.extract(a, response) == model.response(a)))
+Asserted warning: 'passing a bare name as 'component' to model.extract()' is deprecated.
+Use 'model.response()' instead.
+See help("Deprecated")
 > 
 > a <- model.frame(ncases/(ncases+ncontrols) ~ agegp + tobgp + alcgp,
 +                  data = esoph, weights = ncases+ncontrols)
@@ -10701,10 +10706,16 @@ NA        0    3    0
 > 
 > a <- model.frame(cbind(ncases,ncontrols) ~ agegp,
 +                  something = tobgp, data = esoph)
-> names(a)
+> names(a) # .. .. "(something)"
 [1] "cbind(ncases, ncontrols)" "agegp"                   
 [3] "(something)"             
 > stopifnot(model.extract(a, "something") == esoph$tobgp)
+>      all (model.extract(a,  something ) == esoph$tobgp) # TRUE (w/ deprecation warning)
+Warning in model.extract(a, something) :
+  'passing a bare name as 'component' to model.extract()' is deprecated.
+Use 'the string "something"' instead.
+See help("Deprecated")
+[1] TRUE
 > 
 > 
 > 
@@ -18913,8 +18924,53 @@ search in [0,2]
  .. modified lower,upper: (      -0.000127,           4.54)
  .. modified lower,upper: (      -0.000255,            7.1)
  .. modified lower,upper: (      -0.000511,          12.22)
-> stopifnot(all.equal(u1$root, 11, tolerance = 1e-5),
-+           all.equal(u2$root, 12, tolerance = 6e-6))
+> 
+> ## negative tol ==> no convergence checking, just 'maxiter' iterations:
+> ## IGNORE_RDIFF_BEGIN
+> str(u1.12 <- uniroot(f1, c(7, 14), tol = -1, maxiter = 12))
+List of 5
+ $ root      : num 11
+ $ f.root    : num 3.41e-06
+ $ iter      : int 12
+ $ init.it   : int NA
+ $ estim.prec: num 0.000517
+> ## IGNORE_RDIFF_END
+> ## Note how you can trace() the function called:
+> trace(f1, tracer = quote(cat(sprintf("calling f1(x=%19.13f)\n", x))), print=FALSE)
+[1] "f1"
+> ## IGNORE_RDIFF_BEGIN
+> str(u1. <- uniroot(f1, c(7, 14)), digits.d = 9)
+calling f1(x=    7.0000000000000)
+calling f1(x=   14.0000000000000)
+calling f1(x=   12.5362997658080)
+calling f1(x=    9.7681498829040)
+calling f1(x=   11.2551045549739)
+calling f1(x=   10.9901487333823)
+calling f1(x=   11.0003402076287)
+calling f1(x=   11.0000004519588)
+calling f1(x=   10.9999394168026)
+List of 5
+ $ root      : num 11.0000005
+ $ f.root    : num -8.15007663e-08
+ $ iter      : int 7
+ $ init.it   : int NA
+ $ estim.prec: num 6.10351563e-05
+> ## IGNORE_RDIFF_END
+> untrace(f1)
+> ## tol = eps = 0: "risky" in hard (non-smooth) cases; full accuracy in good ones:
+> u1ful <- uniroot(f1, c(7,14), tol = 0, eps = 0)
+> u1t0  <- uniroot(f1, c(7,14), tol = 0)#eps > 0
+> cbind(d.x = c(full = u1ful$  root, tol0 = u1t0$  root) - 11,
++       f_x = c(       u1ful$f.root,        u1t0$f.root)      ) # typically all exactly 0
+     d.x f_x
+full   0   0
+tol0   0   0
+> stopifnot(exprs = {
++    all.equal(u1$root, 11,         tolerance = 1e-5)
++    all.equal(u1[1:3], u1.12[1:3], tolerance = 1e-5)
++    all.equal(u1t0$root, 11,       tolerance = 1e-11)# (typically 0, i.e., 'exact')
++    all.equal(u2$root,   12,       tolerance = 2e-6) # 5.67e-7
++ })
 > 
 > ## The *danger* of interval extension:
 > ## No way to find a zero of a positive function, but
@@ -19954,7 +20010,7 @@ Number of Fisher Scoring iterations: 6
 > cleanEx()
 > options(digits = 7L)
 > base::cat("Time elapsed: ", proc.time() - base::get("ptime", pos = 'CheckExEnv'),"\n")
-Time elapsed:  5.26 0.136 5.4 0 0 
+Time elapsed:  3.689 0.346 4.123 0 0 
 > grDevices::dev.off()
 null device 
           1 

@@ -8,18 +8,15 @@
 \section{\Rlogo Changes in R-devel}{
   \subsection{Significant User-Visible Changes}{
     \itemize{
-      \item \code{read.dcf()} and \code{write.dcf()} now treat \abbr{DCF}
-      files (such as package \file{DESCRIPTION} and repository
-      \file{PACKAGES} files) as \abbr{UTF-8}, as required by the Debian
-      control file format.  \code{read.dcf()} returns values in
-      \abbr{UTF-8} and \code{write.dcf()} always writes \abbr{UTF-8}
-      regardless of the session locale; bytes which are not valid
-      \abbr{UTF-8} are preserved by escaping them as \samp{<xx>} rather
-      than being re-encoded via a \samp{Encoding} field.  As a
-      consequence, the \code{useBytes} argument of \code{write.dcf()} is
-      ignored, and non-\abbr{UTF-8} \file{DESCRIPTION} files (e.g. those
-      declaring \samp{Encoding: latin1}) are no longer re-encoded on
-      reading.
+      \item \acronym{DCF} files such as package \file{DESCRIPTION} and
+      repository \file{PACKAGES} files are now treated as \abbr{UTF-8},
+      as required by the Debian control file format.  \code{read.dcf()}
+      and \code{write.dcf()} substitute bytes which are not valid
+      \abbr{UTF-8} by hex codes (\samp{<xx>}).  The \code{useBytes}
+      argument of \code{write.dcf()} is ignored.  An \samp{Encoding}
+      field in the \file{DESCRIPTION} file is no longer used to
+      re-encode the other fields when installing the package.
+      %(\code{packageDescription()} currently still re-encodes.)
 
       \item Fixing \code{rbinom()}, see \PR{19049} below, to reproduce
       old results needs \code{RNGkind()} to get a new \code{binom.kind}
@@ -156,6 +153,19 @@
       \item \code{format(<chr>)}, \code{encodeString()}, etc, have become
       considerably faster in some cases, thanks to \I{Kevin Ushey}'s
       \PR{19338}.
+
+      \item As documented, the formula interface of \code{free1way()}
+      interprets ordered grouping factors as unordered ones.  The
+      corresponding \code{model.frame()} and \code{model.matrix()}
+      methods now also return unordered groups and corresponding
+      treatment contrasts.  The same applies to blocks. 
+
+      \item \code{uniroot()} gets a new argument \code{eps =
+	.Machine$double.eps}, the \emph{relative} convergence tolerance which
+      was previously hard coded (in C).  Additionally, a negative tolerance
+      such as \code{uniroot(fn, ...., tol = -1)} now means to run \code{maxiter}
+      root finding iterations without any convergence check.  Also, the
+      function \code{fn()} is called once less now, getting `f(root)` from C.
     }
   }
 
@@ -202,7 +212,7 @@
 
       \item \command{R CMD check} now \samp{NOTE}s packages listed more
       than once in a dependency field other than to give a version
-      range, e.g., \samp{Imports: utils, stats, utils}.
+      range, e.g., \samp{Imports: utils, stats, utils} (\PR{19256}).
     }
   }
 
@@ -236,6 +246,15 @@
       they are effectively unused.\cr
       \cr
       For details, see \code{deprecated?methods}.
+
+      \item Passing a name (rather than a character string) as
+      \code{component} to \code{model.extract()}, as in
+      \code{model.extract(\var{mf}, weights)}, is deprecated.  The warning
+      recommends \code{model.response()}, \code{model.weights()} or
+      \code{model.offset()} for those three components;
+      \code{model.extract(\var{mf}, "weights")} now also uses
+      \code{model.weights()}.
+       (\PR{19366}, with analysis and patch by \I{Ashish Tiwari})
     }
   }
 
@@ -588,9 +607,33 @@
       for the report.
 
       \item More explanation and examples on row/column creation via
-      subassignments such as \code{<data.frame>$newcol[i] <- val},
+      \I{subassignments} such as \code{<data.frame>$newcol[i] <- val},
       along the report and discussions in \PR{18364}, notably by \I{Gabe
 	Becker} and \I{Suharto Anggono}.
+
+      \item Fix for segfault in \code{pdf()} graphics device when
+      closing device having used many definitions, e.g., clipping paths,
+      masks, fill patterns, or groups (\PR{19324}).
+      Thanks to \I{Gilles Colling} and \I{Ivan Krylov}.
+
+      \item Keyboard handlers for \code{getGraphicsEvent()} on the X11
+      on-screen devices now receive the documented key names in more
+      cases, and is more consistent with behaviour on \code{windows()}.
+      Specifically, \kbd{Delete}, \kbd{Home}, and the keypad navigation
+      keys now work as expected. The behaviour with Control key pressed
+      is also more correct, particularly when used with \kbd{Shift} or
+      with Caps Lock on. Thanks to report and patches in \PR{19081} by
+      \I{Trevor Davis}.
+
+      \item Hexadecimal constants of subnormal numbers such as
+      \code{c(0x1p-1024, 0x1p-1074)} are correctly parsed now (instead of
+      \dQuote{underflowing} to \code{0}). Thanks to \I{Kevin Ushey}'s
+      report and patch in \PR{19342}.
+
+      \item \code{strptime(x, format)} again sets a missing month also at
+      the beginning of year, when possible, e.g., from \code{"\%Y \%U \%w"}.
+      In such cases, it no longer warns when inferring non-\code{NA}
+      date-times.
     }
   }
 }
@@ -618,7 +661,7 @@
   \subsection{Bug Fixes}{
     \itemize{
       \item \code{unzip(., unzip = "internal")} no longer leaks the zip
-      handle on error, thanks to \I{Kevin Ushey}, see \PR{19233}
+      handle on error, thanks to \I{Kevin Ushey}, see \PR{19233}.
 
       \item The internal method of \code{untar()} now checks the whole path
       of every member, so that a final component of \code{".."} or \code{"~"}
@@ -647,6 +690,13 @@
       and \code{/./}) also when they were percent-encoded.  On Windows,
       converts \code{\\} to the \code{/} path separator.  Paths that
       include \code{\%00} are rejected.
+
+      \item \code{[dpq]wilcox(*, m, n)} no longer re-use hashed values when
+      (vector) \code{m} or \code{n} is decreasing, fixing \PR{19375}
+      reported with patch by \I{Tasuku Kobayashi}.
+
+      \item \command{R CMD Rd2pdf} (thus PDF manuals) did not show
+      hyphens in \samp{\\doi} link text. (\PR{19377}, by Marco Maier)
     }
   }
 }
@@ -931,7 +981,7 @@
 
       \item \code{read.dcf()} now recognizes lines starting with
       \samp{#} as comment lines.  By \I{Dirk Eddelbuettel}, \I{Laurent
-      Gatto} and \I{Hugo Gruson}.
+      Gatto} and \I{Hugo Gruson} (\PR{18903}).
 
       \item \code{tcltk::tclVersion()} now only optionally includes the
       \sQuote{patch level}, as Tcl full versions can be of the form
