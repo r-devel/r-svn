@@ -33,7 +33,7 @@ struct structRPIPE {
     HANDLE read, write;
     OVERLAPPED ov; /* for reads by R, see rpipeRead */
     int exitcode, active, timedout;
-    DWORD timeoutMillis, startMillis;
+    DWORD timeoutMillis, startMillis, eventMillis;
 };
 
 typedef struct structRPIPE rpipe;

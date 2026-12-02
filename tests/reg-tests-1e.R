@@ -4662,7 +4662,7 @@ saveRDS(x, tf <- tempfile(), compress = FALSE)
 con <- pipe(paste(if(onWindows) "type" else "cat", shQuote(normalizePath(tf))), "rb")
 stopifnot(identical(readRDS(con), x))
 close(con); unlink(tf)
-## on Windows, lost the bytes of a split item resp. failed in R 4.4.0 to 4.6.x
+## on Windows, lost the bytes of a split item resp. failed in R <= 4.6.x (Rterm: R >= 4.4.0)
 
 
 

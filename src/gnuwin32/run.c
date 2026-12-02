@@ -844,7 +844,7 @@ rpipe * rpipeOpen(const char *cmd, cetype_t enc, int visible,
     }
     
     pcreate(cmd, enc, newconsole, visible, hIN, hOUT, hERR, &(r->pi), 0);
-    r->startMillis = timeGetTime();
+    r->startMillis = r->eventMillis = timeGetTime();
 
     if (close1) CloseHandle(hIN);
     if (close2) CloseHandle(hOUT);
@@ -874,18 +874,42 @@ extern Rboolean UserBreak;
    them.  Returns 0 at the end of the output, on error and after a user
    break.
 
+   With 'events', events are processed while waiting, as they always
+   were for text-mode reads.  Their callbacks can run R code, which may
+   close this pipe or unserialize from another connection, so binary
+   reads do without, as before: they notice a user break, but only one
+   that does not need the event loop (Ctrl+C in Rterm).
+
    This also notices that the child has exited or has run for longer
    than its timeout: 'active' is cleared here, not by another thread. */
-static DWORD rpipeRead(rpipe *r, void *buf, DWORD len)
+static DWORD rpipeRead(rpipe *r, void *buf, DWORD len, int events)
 {
     HANDLE h[2] = { r->ov.hEvent, r->pi.pi.hProcess };
     DWORD a, n;
 
     for (;;) {
-	DWORD wait = 100;
+	DWORD now = timeGetTime(), wait = 100;
+
+	/* Look for events and a user break every 100ms, also while
+	   output keeps arriving.  No read is pending here, as
+	   R_ProcessEvents() may not return. */
+	if (now - r->eventMillis < wait)
+	    wait -= now - r->eventMillis;
+	else {
+	    if (events)
+		while (peekevent()) doevent();
+	    if (UserBreak) {
+		/* FIXME: close handles */
+		rpipeTerminate(r);
+		return 0;
+	    }
+	    if (events)
+		R_ProcessEvents();
+	    r->eventMillis = now = timeGetTime();
+	}
 
 	if (r->active && r->timeoutMillis) {
-	    DWORD elapsed = timeGetTime() - r->startMillis;
+	    DWORD elapsed = now - r->startMillis;
 	    if (elapsed < r->timeoutMillis) {
 		if (r->timeoutMillis - elapsed < wait)
 		    wait = r->timeoutMillis - elapsed;
@@ -899,9 +923,8 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len)
 	    }
 	}
 
-	/* The wait ends when output arrives or the child exits, and
-	   after 100ms to look for events and a user break.  A read is
-	   not left pending then, as R_ProcessEvents() may not return. */
+	/* the wait ends when output arrives, when the child exits and
+	   when it is time to look for events again */
 	if (!ReadFile(r->read, buf, len, NULL, &r->ov)) {
 	    if (GetLastError() != ERROR_IO_PENDING)
 		return 0; /* error but...treated as eof */
@@ -922,19 +945,8 @@ static DWORD rpipeRead(rpipe *r, void *buf, DWORD len)
 	    /* output may have arrived since the read, before the exit */
 	    if (!PeekNamedPipe(r->read, NULL, 0, NULL, &a, NULL) || !a)
 		return 0; /* end of pipe */
-	    continue;
 	}
-
-	/* we want to look for user break here */
-	while (peekevent()) doevent();
-	if (UserBreak) {
-	    /* FIXME: close handles */
-	    rpipeTerminate(r);
-	    break;
-	}
-	R_ProcessEvents();
     }
-    return 0;
 }
 
 int
@@ -944,7 +956,7 @@ rpipeGetc(rpipe * r)
 
     if (!r)
 	return NOLAUNCH;
-    return rpipeRead(r, &c, 1) ? c : NOLAUNCH;
+    return rpipeRead(r, &c, 1, 1) ? c : NOLAUNCH;
 }
 
 
@@ -980,22 +992,34 @@ int rpipeClose(rpipe *r, int *timedout)
     int   i;
 
     if (!r) return NOLAUNCH;
+    /* The command of a pipe R reads from is not terminated once it has
+       exited by itself, nor are the processes it has left running. */
+    if (r->active &&
+	r->ov.hEvent &&
+	WaitForSingleObject(r->pi.pi.hProcess, 0) == WAIT_OBJECT_0)
+	r->active = 0;
+
     /* Close both pipe ends before forcibly terminating the child process to
        let it read all data (if it is reading) and exit gracefully.
 
        FIXME: should we be forcing the termination at all? */
-    CloseHandle(r->read);
-    CloseHandle(r->write);
+    if (r->read)
+	CloseHandle(r->read);
+    if (r->write)
+	CloseHandle(r->write);
     if (r->ov.hEvent)
 	CloseHandle(r->ov.hEvent);
 
     rpipeTerminate(r);
     releaseJob(&(r->pi));
 
-    DWORD ret;
-    GetExitCodeProcess(r->pi.pi.hProcess, &ret);
+    /* there is no process if the command could not be started */
+    DWORD ret = NOLAUNCH;
+    if (r->pi.pi.hProcess) {
+	GetExitCodeProcess(r->pi.pi.hProcess, &ret);
+	CloseHandle(r->pi.pi.hProcess);
+    }
     r->exitcode = ret;
-    CloseHandle(r->pi.pi.hProcess);
     i = r->exitcode;
     if (timedout)
 	*timedout = r->timedout;
@@ -1104,7 +1128,8 @@ static size_t Wpipe_read(void *ptr, size_t size, size_t nitems,
 	size_t len = nbytes - nread;
 	DWORD n = rpipeRead(rp,
 			    (char *) ptr + nread,
-			    len < RPIPE_BUFSIZE ? (DWORD) len : RPIPE_BUFSIZE);
+			    len < RPIPE_BUFSIZE ? (DWORD) len : RPIPE_BUFSIZE,
+			    0);
 	if (!n)
 	    break;
 	nread += n;
