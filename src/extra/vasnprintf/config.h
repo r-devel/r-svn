@@ -176,6 +176,15 @@ static inline int R_ucrt_snprintf(char *buf, size_t size, const char *format,
    keeps the zeros ("%.3a" gave "0x0.000p-1022"). */
 #define R_VASNPRINTF_HEX_NORMALIZED 1
 
+/* A tie of "%a" under a precision is rounded up, as trio rounded it:
+   "%.1a" of 0x1.28p+0 is "0x1.3p+0", where gnulib would give "0x1.2p+0". */
+#define R_VASNPRINTF_HEX_TIES_UP 1
+
+/* The space flag puts a space before the number for o, u, x and X as well,
+   as with trio and as ?sprintf describes the flag: C defines it for signed
+   conversions only, and the UCRT would ignore it. */
+#define R_VASNPRINTF_SPACE_UNSIGNED 1
+
 /* The 0 flag pads numbers only, as with trio: C leaves it undefined for
    strings and characters, which the UCRT would pad with zeros.  The ' flag
    groups the digits of a decimal number and is dropped elsewhere: the

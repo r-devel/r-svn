@@ -4610,7 +4610,12 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                                     tail -= digit;
                                     if (q == 0)
                                       {
+/* R change: a tie is rounded up, not to even.  */
+#ifdef R_VASNPRINTF_HEX_TIES_UP
+                                        if (tail >= 0.5L)
+#else
                                         if (digit & 1 ? tail >= 0.5L : tail > 0.5L)
+#endif
                                           tail = 1 - tail;
                                         else
                                           tail = - tail;
@@ -4755,7 +4760,12 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                                     tail -= digit;
                                     if (q == 0)
                                       {
+/* R change: a tie is rounded up, not to even.  */
+#ifdef R_VASNPRINTF_HEX_TIES_UP
+                                        if (tail >= 0.5)
+#else
                                         if (digit & 1 ? tail >= 0.5 : tail > 0.5)
+#endif
                                           tail = 1 - tail;
                                         else
                                           tail = - tail;
@@ -6549,6 +6559,21 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                   }
 #endif
 
+/* R change: the space flag puts a space before an unsigned number too,
+   inside the field width.  */
+#ifdef R_VASNPRINTF_SPACE_UNSIGNED
+                if ((flags & FLAG_SPACE)
+                    && (dp->conversion == 'o' || dp->conversion == 'u'
+                        || dp->conversion == 'x' || dp->conversion == 'X'))
+                  {
+                    ENSURE_ALLOCATION (xsum (length, 1));
+                    result[length++] = ' ';
+                    if (width > 0)
+                      width--;
+                    pad_ourselves = 1;
+                  }
+#endif
+
 #if !USE_SNPRINTF
                 /* Allocate a temporary buffer of sufficient size for calling
                    sprintf.  */
@@ -7755,9 +7780,13 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                                   pad_ptr = (*rp == '-' || *rp == '+'
                                              || *rp == ' '
                                              ? rp + 1 : rp);
-                                  /* No zero-padding of "inf" and "nan".  */
-                                  if ((*pad_ptr >= 'A' && *pad_ptr <= 'Z')
-                                      || (*pad_ptr >= 'a' && *pad_ptr <= 'z'))
+                                  /* No zero-padding of "inf" and "nan".
+                                     R change: a hexadecimal number may start
+                                     with a letter as well.  */
+                                  if (((*pad_ptr >= 'A' && *pad_ptr <= 'Z')
+                                       || (*pad_ptr >= 'a' && *pad_ptr <= 'z'))
+                                      && dp->conversion != 'x'
+                                      && dp->conversion != 'X')
                                     pad_ptr = NULL;
                                   else
                                     /* Do the zero-padding after the "0x" or

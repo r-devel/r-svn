@@ -67,10 +67,18 @@ stopifnot(exprs = {
               "1.00000000000000003e-300")
     identical(sprintf("%5.1f|%-5.0f|%+.2e", 2.25, 3, 12345.678),
               "  2.2|3    |+1.23e+04")
-    identical(sprintf(c("% x", "% o", "% X", "%05d", "%+d"), 255L),
-              c("ff", "377", "FF", "00255", "+255"))
+    identical(sprintf(c("%05d", "%+d", "% d", "%#x"), 255L),
+              c("00255", "+255", " 255", "0xff"))
+    ## the space flag with o, x and X, inside the width, as with trio
+    identical(sprintf(c("% x", "% o", "% X", "% 5x|", "% 05x", "%- 5x|"), 255L),
+              c(" ff", " 377", " FF", "   ff|", " 00ff", " ff  |"))
+    identical(sprintf("% 012x", -1L), " 000ffffffff")
     identical(sprintf(c("%a", "%A", "%.3a", "%10a|"), c(0.1, 255.5, 1/3, 1)),
               c("0x1.999999999999ap-4", "0X1.FFP+7", "0x1.555p-2", "    0x1p+0|"))
+    ## a tie under a precision is rounded up, as with trio
+    identical(sprintf(c("%.1a", "%.1a", "%.2a", "%.0a"),
+                      c(1.03125, -1.15625, 0x1.128p+0, 1.5)),
+              c("0x1.1p+0", "-0x1.3p+0", "0x1.13p+0", "0x2p+0"))
     ## subnormal numbers have the leading digit 1 too, as with trio
     identical(sprintf(c("%a", "%a", "%.3a", "%A"),
                       c(2^-1074, 3 * 2^-1030, 3 * 2^-1074, 2^-1023 - 2^-1074)),

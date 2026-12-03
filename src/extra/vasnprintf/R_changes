@@ -28,8 +28,7 @@ Written for R:
 
 To update, copy the files again from gnulib's lib/ and re-apply the diff
 at the end of this file.  All the changes are marked 'R change', and each
-but the last two is a hook which does nothing unless config.h defines its
-macro:
+but three is a hook which does nothing unless config.h defines its macro:
 
 R_VASNPRINTF_SPRINTF, R_VASNPRINTF_SNPRINTF
   vasnprintf.c formats integers (and the exponents of numbers) with the
@@ -63,6 +62,20 @@ R_VASNPRINTF_HEX_NORMALIZED
   number and keeps the zeros before them ("%.3a" gave "0x0.000p-1022").
   The same for a long double.
 
+R_VASNPRINTF_HEX_TIES_UP
+  Where a precision cuts the digits of "%a" at an exact tie, the last
+  digit is rounded up, as trio rounded it ("%.1a" of 0x1.28p+0 is
+  "0x1.3p+0"); gnulib would round to even ("0x1.2p+0").
+
+R_VASNPRINTF_SPACE_UNSIGNED
+  The space flag puts a space before the number for o, u, x and X too,
+  inside the field width ("% x" of 255 is " ff", "% 05x" is " 00ff"), as
+  trio did and as ?sprintf describes the flag.  C defines the flag for
+  signed conversions only; gnulib would pass it to the system, and the
+  UCRT ignores it.  vasnprintf.c then pads the number itself, which needed
+  one more change: its test for "inf" and "nan" (no zeros before these)
+  took a hexadecimal number starting with a letter for one of them.
+
 R_VASNPRINTF_MS_SIZES
   "%I64d", "%I32d" and "%Id" are accepted, and "%ws" and "%wc" for a wide
   string and character, as trio and the UCRT accept them; of these gnulib
@@ -84,10 +97,11 @@ gnulib, and can go when it is fixed there.
 
 --- gnulib/lib/vasnprintf.c
 +++ vasnprintf.c
-@@ -258,6 +258,14 @@
+@@ -257,6 +257,14 @@
+ #endif
  /* Here we need to call the native sprintf, not rpl_sprintf.  */
  #undef sprintf
- 
++
 +/* R change: the native functions have other names where R defines
 +   sprintf() itself.  */
 +#ifdef R_VASNPRINTF_SPRINTF
@@ -95,10 +109,9 @@ gnulib, and can go when it is fixed there.
 +# undef SNPRINTF
 +# define SNPRINTF R_VASNPRINTF_SNPRINTF
 +#endif
-+
+ 
  /* macOS 12's "warning: 'sprintf' is deprecated" is pointless,
     as sprintf is used safely here.  */
- #if defined __APPLE__ && defined __MACH__ && _GL_GNUC_PREREQ (4, 2)
 @@ -347,6 +355,10 @@
  static size_t
  wctomb_fallback (char *s, wchar_t wc)
@@ -121,7 +134,33 @@ gnulib, and can go when it is fixed there.
    const char *point;
    /* Determine it in a thread-safe way.  We know nl_langinfo is
       thread-safe on glibc systems and Mac OS X systems, but is not required
-@@ -5913,7 +5929,7 @@
+@@ -4594,7 +4610,12 @@
+                                     tail -= digit;
+                                     if (q == 0)
+                                       {
++/* R change: a tie is rounded up, not to even.  */
++#ifdef R_VASNPRINTF_HEX_TIES_UP
++                                        if (tail >= 0.5L)
++#else
+                                         if (digit & 1 ? tail >= 0.5L : tail > 0.5L)
++#endif
+                                           tail = 1 - tail;
+                                         else
+                                           tail = - tail;
+@@ -4739,7 +4760,12 @@
+                                     tail -= digit;
+                                     if (q == 0)
+                                       {
++/* R change: a tie is rounded up, not to even.  */
++#ifdef R_VASNPRINTF_HEX_TIES_UP
++                                        if (tail >= 0.5)
++#else
+                                         if (digit & 1 ? tail >= 0.5 : tail > 0.5)
++#endif
+                                           tail = 1 - tail;
+                                         else
+                                           tail = - tail;
+@@ -5913,7 +5939,7 @@
                                    static const wchar_t decimal_format[] =
                                      /* Produce the same number of exponent digits
                                         as the native printf implementation.  */
@@ -130,7 +169,7 @@ gnulib, and can go when it is fixed there.
                                      { '%', '+', '.', '3', 'd', '\0' };
  #    else
                                      { '%', '+', '.', '2', 'd', '\0' };
-@@ -5927,7 +5943,7 @@
+@@ -5927,7 +5953,7 @@
                                    static const char decimal_format[] =
                                      /* Produce the same number of exponent digits
                                         as the native printf implementation.  */
@@ -139,7 +178,7 @@ gnulib, and can go when it is fixed there.
                                      "%+.3d";
  #    else
                                      "%+.2d";
-@@ -6175,7 +6191,7 @@
+@@ -6175,7 +6201,7 @@
                                            static const wchar_t decimal_format[] =
                                              /* Produce the same number of exponent digits
                                                 as the native printf implementation.  */
@@ -148,7 +187,7 @@ gnulib, and can go when it is fixed there.
                                              { '%', '+', '.', '3', 'd', '\0' };
  #    else
                                              { '%', '+', '.', '2', 'd', '\0' };
-@@ -6189,7 +6205,7 @@
+@@ -6189,7 +6215,7 @@
                                            static const char decimal_format[] =
                                              /* Produce the same number of exponent digits
                                                 as the native printf implementation.  */
@@ -157,7 +196,7 @@ gnulib, and can go when it is fixed there.
                                              "%+.3d";
  #    else
                                              "%+.2d";
-@@ -6246,7 +6262,7 @@
+@@ -6246,7 +6272,7 @@
                                  *p++ = '+';
                                  /* Produce the same number of exponent digits as
                                     the native printf implementation.  */
@@ -166,7 +205,7 @@ gnulib, and can go when it is fixed there.
                                  *p++ = '0';
  #   endif
                                  *p++ = '0';
-@@ -6331,6 +6347,19 @@
+@@ -6331,6 +6357,19 @@
                  memcpy (result + length, tmp, count * sizeof (DCHAR_T));
                  if (tmp != tmpbuf)
                    free (tmp);
@@ -186,19 +225,51 @@ gnulib, and can go when it is fixed there.
                  length += count;
                }
  #endif
-@@ -7721,7 +7750,11 @@
+@@ -6520,6 +6559,21 @@
+                   }
+ #endif
+ 
++/* R change: the space flag puts a space before an unsigned number too,
++   inside the field width.  */
++#ifdef R_VASNPRINTF_SPACE_UNSIGNED
++                if ((flags & FLAG_SPACE)
++                    && (dp->conversion == 'o' || dp->conversion == 'u'
++                        || dp->conversion == 'x' || dp->conversion == 'X'))
++                  {
++                    ENSURE_ALLOCATION (xsum (length, 1));
++                    result[length++] = ' ';
++                    if (width > 0)
++                      width--;
++                    pad_ourselves = 1;
++                  }
++#endif
++
+ #if !USE_SNPRINTF
+                 /* Allocate a temporary buffer of sufficient size for calling
+                    sprintf.  */
+@@ -7721,10 +7775,18 @@
                                else
  # endif
                                  {
 -                                  pad_ptr = (*rp == '-' ? rp + 1 : rp);
+-                                  /* No zero-padding of "inf" and "nan".  */
+-                                  if ((*pad_ptr >= 'A' && *pad_ptr <= 'Z')
+-                                      || (*pad_ptr >= 'a' && *pad_ptr <= 'z'))
 +                                  /* R change: the zeros go after a sign from
 +                                     the + or space flag too ("%'+08d").  */
 +                                  pad_ptr = (*rp == '-' || *rp == '+'
 +                                             || *rp == ' '
 +                                             ? rp + 1 : rp);
-                                   /* No zero-padding of "inf" and "nan".  */
-                                   if ((*pad_ptr >= 'A' && *pad_ptr <= 'Z')
-                                       || (*pad_ptr >= 'a' && *pad_ptr <= 'z'))
++                                  /* No zero-padding of "inf" and "nan".
++                                     R change: a hexadecimal number may start
++                                     with a letter as well.  */
++                                  if (((*pad_ptr >= 'A' && *pad_ptr <= 'Z')
++                                       || (*pad_ptr >= 'a' && *pad_ptr <= 'z'))
++                                      && dp->conversion != 'x'
++                                      && dp->conversion != 'X')
+                                     pad_ptr = NULL;
+                                   else
+                                     /* Do the zero-padding after the "0x" or
 --- gnulib/lib/printf-args.c
 +++ printf-args.c
 @@ -198,8 +198,9 @@
