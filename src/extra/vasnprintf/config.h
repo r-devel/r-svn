@@ -171,11 +171,13 @@ static inline int R_ucrt_snprintf(char *buf, size_t size, const char *format,
 #define R_VASNPRINTF_C99_EXPONENT 1
 
 /* The 0 flag pads numbers only, as with trio: C leaves it undefined for
-   strings and characters, which the UCRT would pad with zeros. */
+   strings and characters, which the UCRT would pad with zeros.  The ' flag
+   groups the digits of a decimal number and is dropped elsewhere: the
+   UCRT, which does not know it, would print it. */
 #define R_VASNPRINTF_FLAGS(flags, conversion)				\
-    (((conversion) == 's' || (conversion) == 'c')			\
-     ? ((flags) & ~FLAG_ZERO)						\
-     : (flags))
+    ((flags)								\
+     & ~(((conversion) == 's' || (conversion) == 'c') ? FLAG_ZERO : 0)	\
+     & ~(strchr("diufFgG", (conversion)) ? 0 : FLAG_GROUP))
 
 /* A wide character which the current locale cannot represent is shown as
    <U+xxxx>, as R does elsewhere: PR#17958 */

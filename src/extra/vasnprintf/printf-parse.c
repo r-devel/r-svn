@@ -427,6 +427,12 @@ PRINTF_PARSE (const CHAR_T *format, DIRECTIVES *d, arguments *a)
                     cp += (cp[1] == '6' && cp[2] == '4') ? 3 : 1;
                   }
               }
+            else if (*cp == 'w' && (cp[1] == 's' || cp[1] == 'c'))
+              {
+                /* ws and wc, a wide string and a wide character */
+                signed_type = TYPE_LONGINT;
+                cp++;
+              }
 #endif
             else if (*cp == 't')
               {
