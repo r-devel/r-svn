@@ -50,9 +50,14 @@ R_VASNPRINTF_POINTER
   trio did; gnulib would pass it to the system (the UCRT prints upper case
   digits without "0x").
 
+R_VASNPRINTF_C99_EXPONENT
+  The exponent of a double has at least two digits ("1e-05"), as the
+  UCRT prints it; on Windows gnulib would print three ("1e-005"), as the
+  older runtime did.
+
 R_VASNPRINTF_MS_SIZES
   "%I64d", "%I32d" and "%Id" are accepted, as trio and the UCRT accept
-  them; gnulib would reject the format.
+  them; of these gnulib takes "%I64d" only, and only on Windows.
 
 R_VASNPRINTF_FLAGS
   The 0 flag is dropped from "%s" and "%c", so that these are padded with
@@ -101,13 +106,55 @@ trio did), not "(NULL)".
    const char *point;
    /* Determine it in a thread-safe way.  We know nl_langinfo is
       thread-safe on glibc systems and Mac OS X systems, but is not required
-@@ -6331,6 +6347,19 @@
-                 memcpy (result + length, tmp, count * sizeof (DCHAR_T));
-                 if (tmp != tmpbuf)
-                   free (tmp);
-+                length += count;
-+              }
-+#endif
+@@ -5913,7 +5929,7 @@
+                                   static const wchar_t decimal_format[] =
+                                     /* Produce the same number of exponent digits
+                                        as the native printf implementation.  */
+-#    if defined _WIN32 && ! defined __CYGWIN__
++#    if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
+                                     { '%', '+', '.', '3', 'd', '\0' };
+ #    else
+                                     { '%', '+', '.', '2', 'd', '\0' };
+@@ -5927,7 +5943,7 @@
+                                   static const char decimal_format[] =
+                                     /* Produce the same number of exponent digits
+                                        as the native printf implementation.  */
+-#    if defined _WIN32 && ! defined __CYGWIN__
++#    if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
+                                     "%+.3d";
+ #    else
+                                     "%+.2d";
+@@ -6175,7 +6191,7 @@
+                                           static const wchar_t decimal_format[] =
+                                             /* Produce the same number of exponent digits
+                                                as the native printf implementation.  */
+-#    if defined _WIN32 && ! defined __CYGWIN__
++#    if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
+                                             { '%', '+', '.', '3', 'd', '\0' };
+ #    else
+                                             { '%', '+', '.', '2', 'd', '\0' };
+@@ -6189,7 +6205,7 @@
+                                           static const char decimal_format[] =
+                                             /* Produce the same number of exponent digits
+                                                as the native printf implementation.  */
+-#    if defined _WIN32 && ! defined __CYGWIN__
++#    if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
+                                             "%+.3d";
+ #    else
+                                             "%+.2d";
+@@ -6246,7 +6262,7 @@
+                                 *p++ = '+';
+                                 /* Produce the same number of exponent digits as
+                                    the native printf implementation.  */
+-#   if defined _WIN32 && ! defined __CYGWIN__
++#   if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
+                                 *p++ = '0';
+ #   endif
+                                 *p++ = '0';
+@@ -6334,6 +6350,19 @@
+                 length += count;
+               }
+ #endif
 +/* R change: the output of "%p" is not left to the system.  */
 +#if defined R_VASNPRINTF_POINTER && !WIDE_CHAR_VERSION
 +            else if (dp->conversion == 'p')
@@ -118,9 +165,12 @@ trio did), not "(NULL)".
 +
 +                ENSURE_ALLOCATION (xsum (length, count));
 +                memcpy (result + length, tmp, count);
-                 length += count;
-               }
- #endif
++                length += count;
++              }
++#endif
+             else
+               {
+                 arg_type type = a.arg[dp->arg_index].type;
 --- gnulib/lib/printf-args.c
 +++ printf-args.c
 @@ -198,8 +198,9 @@

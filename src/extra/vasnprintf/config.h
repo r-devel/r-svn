@@ -166,6 +166,10 @@ static inline int R_ucrt_snprintf(char *buf, size_t size, const char *format,
    is (see ?locales). */
 #define R_VASNPRINTF_DECIMAL_POINT '.'
 
+/* Exponents have at least two digits, as C99 says and as the UCRT prints
+   them; gnulib takes the three of the older runtime on Windows. */
+#define R_VASNPRINTF_C99_EXPONENT 1
+
 /* The 0 flag pads numbers only, as with trio: C leaves it undefined for
    strings and characters, which the UCRT would pad with zeros. */
 #define R_VASNPRINTF_FLAGS(flags, conversion)				\

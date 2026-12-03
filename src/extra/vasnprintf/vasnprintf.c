@@ -5929,7 +5929,7 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                                   static const wchar_t decimal_format[] =
                                     /* Produce the same number of exponent digits
                                        as the native printf implementation.  */
-#    if defined _WIN32 && ! defined __CYGWIN__
+#    if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
                                     { '%', '+', '.', '3', 'd', '\0' };
 #    else
                                     { '%', '+', '.', '2', 'd', '\0' };
@@ -5943,7 +5943,7 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                                   static const char decimal_format[] =
                                     /* Produce the same number of exponent digits
                                        as the native printf implementation.  */
-#    if defined _WIN32 && ! defined __CYGWIN__
+#    if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
                                     "%+.3d";
 #    else
                                     "%+.2d";
@@ -6191,7 +6191,7 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                                           static const wchar_t decimal_format[] =
                                             /* Produce the same number of exponent digits
                                                as the native printf implementation.  */
-#    if defined _WIN32 && ! defined __CYGWIN__
+#    if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
                                             { '%', '+', '.', '3', 'd', '\0' };
 #    else
                                             { '%', '+', '.', '2', 'd', '\0' };
@@ -6205,7 +6205,7 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                                           static const char decimal_format[] =
                                             /* Produce the same number of exponent digits
                                                as the native printf implementation.  */
-#    if defined _WIN32 && ! defined __CYGWIN__
+#    if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
                                             "%+.3d";
 #    else
                                             "%+.2d";
@@ -6262,7 +6262,7 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                                 *p++ = '+';
                                 /* Produce the same number of exponent digits as
                                    the native printf implementation.  */
-#   if defined _WIN32 && ! defined __CYGWIN__
+#   if defined _WIN32 && ! defined __CYGWIN__ && ! defined R_VASNPRINTF_C99_EXPONENT /* R change */
                                 *p++ = '0';
 #   endif
                                 *p++ = '0';
