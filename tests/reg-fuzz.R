@@ -586,7 +586,8 @@ local({
 ## and x[[]] <- NULL deleted all elements, in R <= 4.6.2
 
 
-## non-central qt() for p below pnorm(-ncp), where the computed pt() jumps at 0
+## non-central qt() for p below pnorm(-ncp), where the computed pt() jumps
+## at 0 -- PR#19397
 local({
     q <- suppressWarnings(c(qt(1e-20, df = 1000, ncp = 9),
                             qt(1e-20, df = 1e-20, ncp = 9),
