@@ -75,8 +75,10 @@ stopifnot(exprs = {
     identical(format(new("externalptr")), "<pointer: (nil)>")
     identical(capture.output(print(new("externalptr"))), "<pointer: (nil)>")
     identical(deparse(new("externalptr")), "<pointer: (nil)>")
-    ## "%p" in a C-level format
+    ## "%p" in C-level formats, after other arguments too
     grepl("^@0x[0-9a-f]{16} ", capture.output(.Internal(inspect(1L))))
+    grepl("^@0x[0-9a-f]{16} .* <\\(nil\\)>$",
+          capture.output(.Internal(inspect(new("externalptr")))))
 })
 ## wrong digits beyond about 20 significant ones, and some ties, in R <= 4.6.x
 

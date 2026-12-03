@@ -1514,8 +1514,13 @@ static void deparse2buff(SEXP s, LocalParseData *d)
 	vector2buff(s, d);
 	break;
     case EXTPTRSXP:
+    {
+	char tpb[32]; /* need 12+2+2*sizeof(void*) */
 	d->sourceable = false;
-	print2buff(EncodeExtptr(s), d);
+	snprintf(tpb, 32, "<pointer: %p>", R_ExternalPtrAddr(s));
+	tpb[31] = '\0';
+	print2buff(tpb, d);
+    }
 	break;
     case BCODESXP:
 	d->sourceable = false;

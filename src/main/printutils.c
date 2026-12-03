@@ -157,25 +157,6 @@ const char *EncodeRaw(Rbyte x, const char * prefix)
     return buff;
 }
 
-/* "%p" as glibc prints it, which R has always shown on Windows too (via
-   trio): winprintf.h keeps that form, but cannot print "(nil)" */
-attribute_hidden
-const char *EncodeAddress(const void *p)
-{
-    static char buf[32];
-
-#ifdef Win32
-    if (p)
-	snprintf(buf, sizeof(buf), "0x%0*llx", (int) (2 * sizeof(void *)),
-		 (unsigned long long) (uintptr_t) p);
-    else
-	snprintf(buf, sizeof(buf), "(nil)");
-#else
-    snprintf(buf, sizeof(buf), "%p", p);
-#endif
-    return buf;
-}
-
 attribute_hidden
 const char *EncodeEnvironment(SEXP x)
 {
@@ -193,7 +174,7 @@ const char *EncodeEnvironment(SEXP x)
     else if (R_IsNamespaceEnv(x))
 	snprintf(ch, 1000, "<environment: namespace:%s>",
 		translateChar(STRING_ELT(R_NamespaceEnvSpec(x), 0)));
-    else snprintf(ch, 1000, "<environment: %s>", EncodeAddress(x));
+    else snprintf(ch, 1000, "<environment: %p>", (void *)x);
 
     vmaxset(vmax);
     return ch;
@@ -203,7 +184,7 @@ attribute_hidden
 const char *EncodeExtptr(SEXP x)
 {
     static char buf[1000];
-    snprintf(buf, 1000, "<pointer: %s>", EncodeAddress(R_ExternalPtrAddr(x)));
+    snprintf(buf, 1000, "<pointer: %p>", R_ExternalPtrAddr(x));
     return buf;
 }
 
@@ -442,14 +423,206 @@ static size_t utf8_decode(const char *s, size_t n, unsigned int *ucs)
     return len;
 }
 
-/* The format as Rwin_scan_format copies it, to be freed.  Called from
-   winprintf.h. */
-char *Rwin_fix_format(const char *format)
-{
-    char *fixed = malloc(RWIN_FMT_FIXED_SIZE(format));
+/* The arguments of a format, for Rwin_fix_format: those of a positional
+   format can come in any order, so their types are collected first */
+#define RWIN_MAX_ARGS 64 /* as trio had */
 
-    if (fixed)
-	Rwin_scan_format(format, fixed);
+enum {
+    RWIN_ARG_UNKNOWN = -1,
+    RWIN_ARG_NONE,
+    RWIN_ARG_INT,
+    RWIN_ARG_LONG_LONG,
+    RWIN_ARG_DOUBLE,
+    RWIN_ARG_LONG_DOUBLE,
+    RWIN_ARG_POINTER,
+    RWIN_ARG_NULL /* a null pointer */
+};
+
+typedef struct {
+    const char *flags;   /* after the '%' and the "n$" of a positional one */
+    const char *mods;    /* the length modifiers */
+    const char *conv;    /* the conversion character */
+    int arg;             /* the number of the argument converted, or 0 */
+    int type;
+    int star[2], nstar;  /* the arguments of a '*' width and precision */
+} Rwin_spec;
+
+/* The n of "n$" at *f, which is then skipped, or 0 */
+static int Rwin_positional(const char **f)
+{
+    const char *p = *f;
+    int n = 0;
+
+    for (; *p >= '0' && *p <= '9'; p++)
+	if (n <= RWIN_MAX_ARGS)
+	    n = 10 * n + (*p - '0');
+    if (p == *f || *p != '$')
+	return 0;
+    *f = p + 1;
+    return n;
+}
+
+/* Parses the conversion specification at the '%' f.  '*next' is the number
+   of the next argument of a format which is not positional.  Returns false
+   if the format ends within it. */
+static int Rwin_parse_spec(const char *f, int *next, Rwin_spec *sp)
+{
+    int big = 0, ldbl = 0;
+
+    f++;
+    sp->arg = Rwin_positional(&f);
+    sp->flags = f;
+    sp->nstar = 0;
+    for (; *f && strchr("0123456789#-+ '.*", *f); f++)
+	if (*f == '*') {
+	    const char *g = f + 1;
+	    int n = Rwin_positional(&g);
+
+	    if (sp->nstar < 2)
+		sp->star[sp->nstar++] = n ? n : (*next)++;
+	    f = g - 1;
+	}
+
+    sp->mods = f;
+    for (; *f && strchr("hlLjztwIZ0123456789", *f); f++)
+	switch (*f) {
+	case 'l':
+	    if (f[1] == 'l')
+		big = 1;
+	    break;
+	case 'j': case 'z': case 't': case 'Z':
+	    big = 1;
+	    break;
+	case 'L':
+	    big = ldbl = 1;
+	    break;
+	case 'I':
+	    big = !(f[1] == '3' && f[2] == '2');
+	    break;
+	}
+
+    sp->conv = f;
+    switch (*f) {
+    case '\0':
+	return 0;
+    case '%':
+	sp->type = RWIN_ARG_NONE;
+	return 1;
+    case 'd': case 'i': case 'o': case 'u': case 'x': case 'X':
+	/* a long has the size of an int on Windows */
+	sp->type = big ? RWIN_ARG_LONG_LONG : RWIN_ARG_INT;
+	break;
+    case 'c': case 'C':
+	sp->type = RWIN_ARG_INT;
+	break;
+    case 'a': case 'A': case 'e': case 'E': case 'f': case 'F':
+    case 'g': case 'G':
+	sp->type = ldbl ? RWIN_ARG_LONG_DOUBLE : RWIN_ARG_DOUBLE;
+	break;
+    case 's': case 'S': case 'n': case 'p':
+	sp->type = RWIN_ARG_POINTER;
+	break;
+    default:
+	sp->type = RWIN_ARG_UNKNOWN;
+    }
+    if (!sp->arg)
+	sp->arg = (*next)++;
+    return 1;
+}
+
+static void Rwin_set_arg_type(int *types, int arg, int type)
+{
+    if (arg < 1 || arg > RWIN_MAX_ARGS)
+	return;
+    if (types[arg] != RWIN_ARG_NONE && types[arg] != type)
+	type = RWIN_ARG_UNKNOWN;
+    types[arg] = type;
+}
+
+static char *Rwin_append(char *out, const char *from, size_t n)
+{
+    memcpy(out, from, n);
+    return out + n;
+}
+
+/* A copy of the format for the formatters, to be freed: with 'z' for the
+   'Z' length modifiers, and with "%p" as trio printed it, "(nil)" for a
+   null pointer and else as "0x%016zx" (R for Windows is 64-bit only, so a
+   pointer is passed as a size_t is).  trio ignored the flags and the width
+   of a "%p", so they are dropped: a "%p" with a '*', which takes another
+   argument, is left as it is.  A null pointer is printed as zeros when it
+   comes after an unknown conversion or after RWIN_MAX_ARGS arguments.
+   Called from winprintf.h, with a copy of its va_list. */
+char *Rwin_fix_format(const char *format, va_list ap)
+{
+    int types[RWIN_MAX_ARGS + 1] = { RWIN_ARG_NONE }, next = 1;
+    Rwin_spec sp;
+    const char *f;
+    /* at most "%p" to "%.0zx(nil)" */
+    char *fixed = malloc(5 * strlen(format) + 1), *out = fixed;
+
+    if (!fixed)
+	return NULL;
+
+    for (f = format; (f = strchr(f, '%')); f = sp.conv + 1) {
+	if (!Rwin_parse_spec(f, &next, &sp))
+	    break;
+	for (int i = 0; i < sp.nstar; i++)
+	    Rwin_set_arg_type(types, sp.star[i], RWIN_ARG_INT);
+	if (sp.type != RWIN_ARG_NONE)
+	    Rwin_set_arg_type(types, sp.arg, sp.type);
+    }
+
+    for (int i = 1; i <= RWIN_MAX_ARGS && types[i] > RWIN_ARG_NONE; i++)
+	switch (types[i]) {
+	case RWIN_ARG_INT:
+	    (void) va_arg(ap, int);
+	    break;
+	case RWIN_ARG_LONG_LONG:
+	    (void) va_arg(ap, long long);
+	    break;
+	case RWIN_ARG_DOUBLE:
+	    (void) va_arg(ap, double);
+	    break;
+	case RWIN_ARG_LONG_DOUBLE:
+	    (void) va_arg(ap, long double);
+	    break;
+	case RWIN_ARG_POINTER:
+	    if (!va_arg(ap, void *))
+		types[i] = RWIN_ARG_NULL;
+	    break;
+	}
+
+    const char *copied = format;
+
+    next = 1;
+    for (f = format; (f = strchr(f, '%')); f = sp.conv + 1) {
+	int whole = Rwin_parse_spec(f, &next, &sp);
+
+	if (*sp.conv == 'p' && !sp.nstar) {
+	    int null = sp.arg <= RWIN_MAX_ARGS &&
+		types[sp.arg] == RWIN_ARG_NULL;
+
+	    /* zero with a precision of zero is no characters */
+	    const char *s = null ? ".0zx(nil)" : "016zx";
+
+	    out = Rwin_append(out, copied, f - copied);
+	    if (!null)
+		out = Rwin_append(out, "0x", 2);
+	    /* the '%' and the "n$" */
+	    out = Rwin_append(out, f, sp.flags - f);
+	    out = Rwin_append(out, s, strlen(s));
+	    copied = sp.conv + 1;
+	} else {
+	    out = Rwin_append(out, copied, sp.mods - copied);
+	    for (const char *m = sp.mods; m < sp.conv; m++)
+		*out++ = (*m == 'Z') ? 'z' : *m;
+	    copied = sp.conv;
+	}
+	if (!whole)
+	    break;
+    }
+    strcpy(out, copied);
     return fixed;
 }
 
