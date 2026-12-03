@@ -1345,7 +1345,7 @@ Those include the files formatting for @code{Rprintf}, @code{REprintf},
 @code{print}, but not all of @R{}'s C sources (see below).  (These
 functions used to come from the bundled @I{trio} library, needed when
 the C runtime was @abbr{MSVCRT}.)  It uses two formatters, choosing for
-each call by scanning the format:
+each call from the format and the arguments it takes:
 
 @itemize
 @item
@@ -1361,10 +1361,12 @@ so round exact ties away from zero).
 @I{MinGW-w64}'s own formatter (@code{__mingw_vsnprintf}), statically
 linked, for what the @abbr{UCRT} gets wrong: @code{long double}
 arguments (which it reads as @code{double}), @code{%a} (which it always
-prints with 13 hexadecimal digits), formats it rejects (@code{%n}, the
-@code{'} flag, unknown conversions), and floating-point conversions when
-the @abbr{UCRT} does not honour the rounding option (before Windows 10
-version 2004, checked at run time).
+prints with 13 hexadecimal digits), numbers which are not finite (it
+prints @code{NA_REAL} as @samp{nan(snan)} and @code{R_NaN} as
+@samp{-nan(ind)}), formats it rejects (@code{%n}, the @code{'} flag in a
+locale which groups digits, unknown conversions), and floating-point
+conversions when the @abbr{UCRT} does not honour the rounding option
+(before Windows 10 version 2004, checked at run time).
 @end itemize
 
 When a format has conversions of several kinds, the first of these
@@ -1372,26 +1374,54 @@ decides: a @code{long double} conversion (@I{MinGW-w64}), positional
 arguments, which @I{MinGW-w64}'s formatter does not accept
 (@abbr{UCRT}), a format the @abbr{UCRT} rejects (@I{MinGW-w64}), wide
 arguments, @code{%ls} or @code{%lc}, which are escaped as below
-(@abbr{UCRT}), and then @code{%a} or floating point on an old
-@abbr{UCRT} (@I{MinGW-w64}).  So @code{"%ls %a"} goes to the
-@abbr{UCRT}, and @code{"%Lf %ls"} to @I{MinGW-w64}.
+(@abbr{UCRT}), and then @code{%a}, a number which is not finite or
+floating point on an old @abbr{UCRT} (@I{MinGW-w64}).  So
+@code{"%ls %a"} goes to the @abbr{UCRT}, and @code{"%Lf %ls"} to
+@I{MinGW-w64}.
 
-Neither formatter takes @code{Z} as a length modifier, an old GNU
-spelling of @code{z} (as in @code{%Zu} for a @code{size_t}) which
-@I{trio} accepted and the format checking of @command{gcc} still does:
-both read @code{%Z} as the conversion for a counted string.  So a format
-with a @code{Z} is copied with @code{z} first.
+Some of what @I{trio} printed neither formatter does, and @R{}'s own
+output and that of packages has long shown it.  So where needed a format
+is copied with changes before the call (by @code{Rwin_fix_format} in
+@file{src/main/printutils.c}, which also parses the format for the
+choice above):
 
-Both print @code{%p} as hexadecimal digits without a @samp{0x} prefix,
-the @abbr{UCRT} in upper case, where @I{trio} printed
-@samp{0x000001f2a3b4c5d6}, or @samp{(nil)} for a null pointer, whatever
-the flags and the width.  @R{} has always shown that form, for
-environments and external pointers among others, so the copy of a format
-has @code{0x%016zx} for a @code{%p}, or @samp{(nil)} when its argument
-is null.  To find that out, the arguments before it are read according
-to their conversions, up to 64 of them (the limit @I{trio} had) or to a
-conversion which is not known: after that a null pointer is shown as
-zeros.  A @code{%p} with a @code{*} width is left as it is.
+@itemize
+@item
+@code{Z} as a length modifier, an old GNU spelling of @code{z} (as in
+@code{%Zu} for a @code{size_t}) which the format checking of
+@command{gcc} still accepts, becomes @code{z}: both formatters read
+@code{%Z} as the conversion for a counted string.
+
+@item
+@code{%p} becomes @code{0x%016zx}, as @I{trio} printed
+@samp{0x000001f2a3b4c5d6} whatever the flags and the width: both
+formatters print the digits without the prefix, the @abbr{UCRT} in upper
+case.  @R{} shows that form for environments and external pointers,
+among others.
+
+@item
+A @code{%p}, @code{%s} or @code{%ls} whose argument is a null pointer
+becomes the text @samp{(nil)}, shortened by a precision for the last
+two: both formatters print @samp{(null)} for a null string.
+
+@item
+The @code{0} flag is dropped from @code{%s} and @code{%c} conversions,
+which the @abbr{UCRT} would pad with zeros: @code{sprintf("%05s", "a")}
+pads with spaces, as on other platforms.
+
+@item
+The @code{'} flag is dropped when the current locale has no thousands
+separator, so does not group digits (as in the C locale): the flag has
+no effect there, and the format can still go to the @abbr{UCRT}.
+@end itemize
+
+To find the null pointers and the numbers which are not finite, the
+arguments of a call are read according to their conversions, up to 64 of
+them (the limit @I{trio} had) or to a conversion which is not known:
+arguments after that are printed as the formatter chosen prints them.
+So is a @code{%p}, or a null string, with a @code{*} width, and a number
+which is not finite in a format with positional or wide arguments, which
+has to go to the @abbr{UCRT}.
 
 A format the @abbr{UCRT} rejects calls the invalid parameter handler,
 which can terminate @R{} when @env{_R_WIN_CHECK_INVALID_PARAMETERS_} is

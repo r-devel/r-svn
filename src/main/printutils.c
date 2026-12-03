@@ -423,8 +423,11 @@ static size_t utf8_decode(const char *s, size_t n, unsigned int *ucs)
     return len;
 }
 
-/* The arguments of a format, for Rwin_fix_format: those of a positional
-   format can come in any order, so their types are collected first */
+/* Formats are parsed here for winprintf.h, which see: what a format asks
+   for decides the formatter, and its arguments are read, by the types
+   their conversions give, to see which are null pointers or not finite.
+   Those of a positional format can come in any order, so the types are
+   collected first. */
 #define RWIN_MAX_ARGS 64 /* as trio had */
 
 enum {
@@ -443,9 +446,23 @@ typedef struct {
     const char *mods;    /* the length modifiers */
     const char *conv;    /* the conversion character */
     int arg;             /* the number of the argument converted, or 0 */
-    int type;
+    int type;            /* of that argument */
     int star[2], nstar;  /* the arguments of a '*' width and precision */
+    int fmt;             /* what it asks for: RWIN_FMT_ */
+    int quote, zero;     /* whether it has a ' flag, a 0 flag */
+    int upperz;          /* whether it has a 'Z' length modifier */
 } Rwin_spec;
+
+/* The characters of a conversion specification before the conversion:
+   flags, width and precision (1), length modifiers (2) */
+static const unsigned char Rwin_spec_chars[256] = {
+    ['0'] = 3, ['1'] = 3, ['2'] = 3, ['3'] = 3, ['4'] = 3, ['5'] = 3,
+    ['6'] = 3, ['7'] = 3, ['8'] = 3, ['9'] = 3,
+    ['#'] = 1, ['-'] = 1, ['+'] = 1, [' '] = 1, ['\''] = 1, ['.'] = 1,
+    ['*'] = 1,
+    ['h'] = 2, ['l'] = 2, ['L'] = 2, ['j'] = 2, ['z'] = 2, ['t'] = 2,
+    ['w'] = 2, ['I'] = 2, ['Z'] = 2
+};
 
 /* The n of "n$" at *f, which is then skipped, or 0 */
 static int Rwin_positional(const char **f)
@@ -467,34 +484,53 @@ static int Rwin_positional(const char **f)
    if the format ends within it. */
 static int Rwin_parse_spec(const char *f, int *next, Rwin_spec *sp)
 {
-    int big = 0, ldbl = 0;
+    int big = 0, ldbl = 0, wide = 0, width = 0;
 
     f++;
     sp->arg = Rwin_positional(&f);
+    sp->fmt = sp->arg ? RWIN_FMT_POSITIONAL : 0;
     sp->flags = f;
-    sp->nstar = 0;
-    for (; *f && strchr("0123456789#-+ '.*", *f); f++)
+    sp->nstar = sp->quote = sp->zero = sp->upperz = 0;
+    for (; Rwin_spec_chars[(unsigned char) *f] & 1; f++)
 	if (*f == '*') {
 	    const char *g = f + 1;
 	    int n = Rwin_positional(&g);
 
+	    if (n)
+		sp->fmt |= RWIN_FMT_POSITIONAL;
 	    if (sp->nstar < 2)
 		sp->star[sp->nstar++] = n ? n : (*next)++;
 	    f = g - 1;
+	    width = 1;
+	} else if (*f == '\'') {
+	    sp->quote = 1;
+	} else if (*f == '0' && !width) {
+	    sp->zero = 1;
+	} else if ((*f >= '1' && *f <= '9') || *f == '.') {
+	    width = 1;
 	}
 
     sp->mods = f;
-    for (; *f && strchr("hlLjztwIZ0123456789", *f); f++)
+    for (; Rwin_spec_chars[(unsigned char) *f] & 2; f++)
 	switch (*f) {
 	case 'l':
 	    if (f[1] == 'l')
 		big = 1;
+	    wide = 1;
 	    break;
-	case 'j': case 'z': case 't': case 'Z':
+	case 'w':
+	    wide = 1;
+	    break;
+	case 'Z':
+	    sp->upperz = 1;
+	    big = 1;
+	    break;
+	case 'j': case 'z': case 't':
 	    big = 1;
 	    break;
 	case 'L':
 	    big = ldbl = 1;
+	    sp->fmt |= RWIN_FMT_LONG_DOUBLE;
 	    break;
 	case 'I':
 	    big = !(f[1] == '3' && f[2] == '2');
@@ -504,6 +540,7 @@ static int Rwin_parse_spec(const char *f, int *next, Rwin_spec *sp)
     sp->conv = f;
     switch (*f) {
     case '\0':
+	sp->fmt |= RWIN_FMT_REJECTED;
 	return 0;
     case '%':
 	sp->type = RWIN_ARG_NONE;
@@ -514,23 +551,39 @@ static int Rwin_parse_spec(const char *f, int *next, Rwin_spec *sp)
 	break;
     case 'c': case 'C':
 	sp->type = RWIN_ARG_INT;
+	if (wide || *f == 'C')
+	    sp->fmt |= RWIN_FMT_WIDE;
 	break;
     case 'a': case 'A': case 'e': case 'E': case 'f': case 'F':
     case 'g': case 'G':
 	sp->type = ldbl ? RWIN_ARG_LONG_DOUBLE : RWIN_ARG_DOUBLE;
+	if (*f == 'a' || *f == 'A')
+	    sp->fmt |= RWIN_FMT_HEX_FLOAT;
+	else
+	    sp->fmt |= RWIN_FMT_FLOAT;
 	break;
-    case 's': case 'S': case 'n': case 'p':
+    case 's': case 'S':
 	sp->type = RWIN_ARG_POINTER;
+	if (wide || *f == 'S')
+	    sp->fmt |= RWIN_FMT_WIDE;
+	break;
+    case 'p':
+	sp->type = RWIN_ARG_POINTER;
+	break;
+    case 'n':
+	sp->type = RWIN_ARG_POINTER;
+	sp->fmt |= RWIN_FMT_REJECTED;
 	break;
     default:
 	sp->type = RWIN_ARG_UNKNOWN;
+	sp->fmt |= RWIN_FMT_REJECTED;
     }
     if (!sp->arg)
 	sp->arg = (*next)++;
     return 1;
 }
 
-static void Rwin_set_arg_type(int *types, int arg, int type)
+static void Rwin_set_arg_type(signed char *types, int arg, int type)
 {
     if (arg < 1 || arg > RWIN_MAX_ARGS)
 	return;
@@ -545,35 +598,58 @@ static char *Rwin_append(char *out, const char *from, size_t n)
     return out + n;
 }
 
-/* A copy of the format for the formatters, to be freed: with 'z' for the
-   'Z' length modifiers, and with "%p" as trio printed it, "(nil)" for a
-   null pointer and else as "0x%016zx" (R for Windows is 64-bit only, so a
-   pointer is passed as a size_t is).  trio ignored the flags and the width
-   of a "%p", so they are dropped: a "%p" with a '*', which takes another
-   argument, is left as it is.  A null pointer is printed as zeros when it
-   comes after an unknown conversion or after RWIN_MAX_ARGS arguments.
-   Called from winprintf.h, with a copy of its va_list. */
-char *Rwin_fix_format(const char *format, va_list ap)
+/* Sets in '*fmt' what the format asks for, and returns the format for the
+   formatters: 'format', or a copy of it to be freed, or NULL if that cannot
+   be allocated.  The copy has
+   - 'z' for the 'Z' length modifiers;
+   - "%p" as trio printed it, "0x%016zx" (R for Windows is 64-bit only, so
+     a pointer is passed as a size_t is), whatever its flags and width;
+   - "(nil)" for the null argument of a "%p", and of a "%s" or "%ls" (up to
+     its precision), where the formatters print zeros or "(null)";
+   - no ' flags, unless the locale groups digits: the UCRT rejects them;
+   - no 0 flags for strings and characters, which the formatters would pad
+     with zeros.
+   A "%p" or a null string with a '*' is left as it is: the formatter has
+   to read its other argument.  So is a null pointer after a conversion
+   which is not known or after RWIN_MAX_ARGS arguments, formats which trio
+   did not print.  Called from winprintf.h with a copy of its va_list. */
+const char *Rwin_fix_format(const char *format, va_list ap, int *fmt)
 {
-    int types[RWIN_MAX_ARGS + 1] = { RWIN_ARG_NONE }, next = 1;
+    signed char types[RWIN_MAX_ARGS + 1] = { RWIN_ARG_NONE };
+    int next = 1, change = 0;
+    int nogroup = 0; /* drop the ' flags */
+    int read = 0;    /* an argument could be a null pointer or not finite */
     Rwin_spec sp;
     const char *f;
-    /* at most "%p" to "%.0zx(nil)" */
-    char *fixed = malloc(5 * strlen(format) + 1), *out = fixed;
 
-    if (!fixed)
-	return NULL;
-
+    *fmt = 0;
     for (f = format; (f = strchr(f, '%')); f = sp.conv + 1) {
-	if (!Rwin_parse_spec(f, &next, &sp))
+	int whole = Rwin_parse_spec(f, &next, &sp);
+
+	*fmt |= sp.fmt;
+	if (sp.quote) {
+	    nogroup = !*localeconv()->thousands_sep;
+	    if (nogroup)
+		change = 1;
+	    else
+		*fmt |= RWIN_FMT_REJECTED;
+	}
+	if (*sp.conv == 'p' || sp.upperz)
+	    change = 1;
+	if (!whole)
 	    break;
+	if (sp.zero && strchr("sScC", *sp.conv))
+	    change = 1;
 	for (int i = 0; i < sp.nstar; i++)
 	    Rwin_set_arg_type(types, sp.star[i], RWIN_ARG_INT);
 	if (sp.type != RWIN_ARG_NONE)
 	    Rwin_set_arg_type(types, sp.arg, sp.type);
+	if (sp.type == RWIN_ARG_POINTER || sp.type == RWIN_ARG_DOUBLE)
+	    read = 1;
     }
 
-    for (int i = 1; i <= RWIN_MAX_ARGS && types[i] > RWIN_ARG_NONE; i++)
+    for (int i = 1; read && i <= RWIN_MAX_ARGS && types[i] > RWIN_ARG_NONE;
+	 i++)
 	switch (types[i]) {
 	case RWIN_ARG_INT:
 	    (void) va_arg(ap, int);
@@ -582,41 +658,74 @@ char *Rwin_fix_format(const char *format, va_list ap)
 	    (void) va_arg(ap, long long);
 	    break;
 	case RWIN_ARG_DOUBLE:
-	    (void) va_arg(ap, double);
+	    if (!R_FINITE(va_arg(ap, double)))
+		*fmt |= RWIN_FMT_NONFINITE;
 	    break;
 	case RWIN_ARG_LONG_DOUBLE:
 	    (void) va_arg(ap, long double);
 	    break;
 	case RWIN_ARG_POINTER:
-	    if (!va_arg(ap, void *))
+	    if (!va_arg(ap, void *)) {
 		types[i] = RWIN_ARG_NULL;
+		change = 1;
+	    }
 	    break;
 	}
 
+    if (!change)
+	return format;
+
+    /* at most "%p" to "%.0zx(nil)" */
+    char *fixed = malloc(5 * strlen(format) + 1), *out = fixed;
     const char *copied = format;
+
+    if (!fixed)
+	return NULL;
 
     next = 1;
     for (f = format; (f = strchr(f, '%')); f = sp.conv + 1) {
 	int whole = Rwin_parse_spec(f, &next, &sp);
+	int null = whole && sp.type == RWIN_ARG_POINTER &&
+	    sp.arg <= RWIN_MAX_ARGS && types[sp.arg] == RWIN_ARG_NULL;
 
-	if (*sp.conv == 'p' && !sp.nstar) {
-	    int null = sp.arg <= RWIN_MAX_ARGS &&
-		types[sp.arg] == RWIN_ARG_NULL;
-
-	    /* zero with a precision of zero is no characters */
-	    const char *s = null ? ".0zx(nil)" : "016zx";
-
-	    out = Rwin_append(out, copied, f - copied);
-	    if (!null)
-		out = Rwin_append(out, "0x", 2);
-	    /* the '%' and the "n$" */
+	out = Rwin_append(out, copied, f - copied);
+	if (whole && !sp.nstar && *sp.conv == 'p' && !null) {
+	    out = Rwin_append(out, "0x", 2);
+	    /* the '%' and the "n$" of a positional one */
 	    out = Rwin_append(out, f, sp.flags - f);
-	    out = Rwin_append(out, s, strlen(s));
+	    out = Rwin_append(out, "016zx", 5);
+	    copied = sp.conv + 1;
+	} else if (null && !sp.nstar && strchr("psS", *sp.conv)) {
+	    const char *dot = memchr(sp.flags, '.', sp.mods - sp.flags);
+	    size_t n = 5;
+
+	    /* trio ignored the width, but not the precision of a string */
+	    if (dot && *sp.conv != 'p') {
+		long prec = strtol(dot + 1, NULL, 10);
+
+		if (prec >= 0 && prec < 5)
+		    n = (size_t) prec;
+	    }
+	    out = Rwin_append(out, f, sp.flags - f);
+	    /* reads the argument: zero with a precision of zero is no
+	       characters */
+	    out = Rwin_append(out, ".0zx", 4);
+	    out = Rwin_append(out, "(nil)", n);
 	    copied = sp.conv + 1;
 	} else {
-	    out = Rwin_append(out, copied, sp.mods - copied);
-	    for (const char *m = sp.mods; m < sp.conv; m++)
-		*out++ = (*m == 'Z') ? 'z' : *m;
+	    int nozero = whole && sp.zero && strchr("sScC", *sp.conv);
+	    int width = 0;
+
+	    out = Rwin_append(out, f, sp.flags - f);
+	    for (const char *s = sp.flags; s < sp.mods; s++) {
+		if (strchr("123456789.*", *s))
+		    width = 1;
+		if ((*s == '\'' && nogroup) || (*s == '0' && !width && nozero))
+		    continue;
+		*out++ = *s;
+	    }
+	    for (const char *s = sp.mods; s < sp.conv; s++)
+		*out++ = (*s == 'Z') ? 'z' : *s;
 	    copied = sp.conv;
 	}
 	if (!whole)

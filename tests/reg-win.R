@@ -75,6 +75,11 @@ stopifnot(exprs = {
     identical(format(new("externalptr")), "<pointer: (nil)>")
     identical(capture.output(print(new("externalptr"))), "<pointer: (nil)>")
     identical(deparse(new("externalptr")), "<pointer: (nil)>")
+    ## the ' flag when the locale does not group digits, and its width
+    identical(formatC(1e10, format = "fg", flag = "'", width = 14),
+              "   10000000000")
+    ## strings are padded with spaces, also for the 0 flag
+    identical(sprintf("%05s", "a"), "    a")
     ## "%p" in C-level formats, after other arguments too
     grepl("^@0x[0-9a-f]{16} ", capture.output(.Internal(inspect(1L))))
     grepl("^@0x[0-9a-f]{16} .* <\\(nil\\)>$",
