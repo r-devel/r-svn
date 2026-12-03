@@ -1,0 +1,182 @@
+This directory provides the formatted output functions of R for Windows
+(the printf family as used inside R.dll).  It replaces the copy of the
+trio library which R had from 2006 to 2026.
+
+The formatter is gnulib's vasnprintf() (module 'vasnprintf-posix'),
+https://www.gnu.org/software/gnulib/, taken from the git repository at
+commit eedf47b2d43288f528db62ccd1cd2ce55eda92d4 (master, 2026-12-02).
+
+From gnulib's lib/ directory, with the three changed files marked '*':
+
+  vasnprintf.c *    vasnprintf.h
+  printf-args.c *   printf-args.h
+  printf-parse.c *  printf-parse.h
+  printf-frexp.c    printf-frexp.h
+  printf-frexpl.c   printf-frexpl.h
+  attribute.h  float+.h  fpucw.h  isnand-nolibm.h  isnanl-nolibm.h
+  minmax.h  xsize.h
+
+Written for R:
+
+  config.h      what gnulib's configure script would generate, by hand for
+                mingw-w64 with the UCRT: it chooses that vasnprintf.c
+                formats floating-point numbers, wide characters and
+                strings itself, and has the code behind the hooks below
+  alloca.h      mingw-w64 has none
+  compat.c      the functions R.dll uses, on vasnprintf()
+  Makefile.win
+
+To update, copy the files again from gnulib's lib/ and re-apply the diff
+at the end of this file.  All the changes are marked 'R change', and each
+but the last is a hook which does nothing unless config.h defines its
+macro:
+
+R_VASNPRINTF_SPRINTF, R_VASNPRINTF_SNPRINTF
+  vasnprintf.c formats integers (and the exponents of numbers) with the
+  system's sprintf() and snprintf().  R.dll defines sprintf() itself, in
+  compat.c, so config.h names functions which call the UCRT directly.
+
+R_VASNPRINTF_DECIMAL_POINT
+  The decimal point is always ".": R for Windows never took it from
+  LC_NUMERIC.
+
+R_VASNPRINTF_WCTOMB_FALLBACK
+  A wide character of a "%ls" or "%lc" argument which the current locale
+  cannot represent is shown as <U+xxxx> (PR#17958), where gnulib would
+  write \uxxxx.
+
+R_VASNPRINTF_POINTER
+  "%p" prints "0x" and the 16 hex digits of the address, or "(nil)", as
+  trio did; gnulib would pass it to the system (the UCRT prints upper case
+  digits without "0x").
+
+R_VASNPRINTF_MS_SIZES
+  "%I64d", "%I32d" and "%Id" are accepted, as trio and the UCRT accept
+  them; gnulib would reject the format.
+
+R_VASNPRINTF_FLAGS
+  The 0 flag is dropped from "%s" and "%c", so that these are padded with
+  spaces as trio padded them; gnulib would pass the flag on to the system
+  (the UCRT pads with zeros).
+
+and, without a macro, a null "%s" or "%ls" argument prints "(nil)" (as
+trio did), not "(NULL)".
+
+--- gnulib/lib/vasnprintf.c
++++ vasnprintf.c
+@@ -257,6 +257,14 @@
+ #endif
+ /* Here we need to call the native sprintf, not rpl_sprintf.  */
+ #undef sprintf
++
++/* R change: the native functions have other names where R defines
++   sprintf() itself.  */
++#ifdef R_VASNPRINTF_SPRINTF
++# define sprintf R_VASNPRINTF_SPRINTF
++# undef SNPRINTF
++# define SNPRINTF R_VASNPRINTF_SNPRINTF
++#endif
+ 
+ /* macOS 12's "warning: 'sprintf' is deprecated" is pointless,
+    as sprintf is used safely here.  */
+@@ -347,6 +355,10 @@
+ static size_t
+ wctomb_fallback (char *s, wchar_t wc)
+ {
++  /* R change: R's own escape syntax.  */
++#  ifdef R_VASNPRINTF_WCTOMB_FALLBACK
++  return R_VASNPRINTF_WCTOMB_FALLBACK (s, wc);
++#  endif
+   static char const hex[16] = "0123456789ABCDEF";
+ 
+   s[0] = '\\';
+@@ -417,6 +429,10 @@
+ static char
+ decimal_point_char (void)
+ {
++  /* R change: not from the locale.  */
++#  ifdef R_VASNPRINTF_DECIMAL_POINT
++  return R_VASNPRINTF_DECIMAL_POINT;
++#  endif
+   const char *point;
+   /* Determine it in a thread-safe way.  We know nl_langinfo is
+      thread-safe on glibc systems and Mac OS X systems, but is not required
+@@ -6331,6 +6347,19 @@
+                 memcpy (result + length, tmp, count * sizeof (DCHAR_T));
+                 if (tmp != tmpbuf)
+                   free (tmp);
++                length += count;
++              }
++#endif
++/* R change: the output of "%p" is not left to the system.  */
++#if defined R_VASNPRINTF_POINTER && !WIDE_CHAR_VERSION
++            else if (dp->conversion == 'p')
++              {
++                char tmp[R_VASNPRINTF_POINTER_MAX];
++                size_t count =
++                  R_VASNPRINTF_POINTER (tmp, a.arg[dp->arg_index].a.a_pointer);
++
++                ENSURE_ALLOCATION (xsum (length, count));
++                memcpy (result + length, tmp, count);
+                 length += count;
+               }
+ #endif
+--- gnulib/lib/printf-args.c
++++ printf-args.c
+@@ -198,8 +198,9 @@
+         /* A null pointer is an invalid argument for "%s", but in practice
+            it occurs quite frequently in printf statements that produce
+            debug output.  Use a fallback in this case.  */
++        /* R change: "(nil)", not "(NULL)", here and below.  */
+         if (ap->a.a_string == NULL)
+-          ap->a.a_string = "(NULL)";
++          ap->a.a_string = "(nil)";
+         break;
+       case TYPE_WIDE_STRING:
+         ap->a.a_wide_string = va_arg (args, const wchar_t *);
+@@ -209,7 +210,7 @@
+         if (ap->a.a_wide_string == NULL)
+           {
+             static const wchar_t wide_null_string[] =
+-              { L'(', L'N', L'U', L'L', L'L', L')', 0 };
++              { L'(', L'n', L'i', L'l', L')', 0 };
+             ap->a.a_wide_string = wide_null_string;
+           }
+         break;
+--- gnulib/lib/printf-parse.c
++++ printf-parse.c
+@@ -411,7 +411,23 @@
+                     pointer_type = TYPE_COUNT_LONGINT_POINTER;
+                   }
+                 cp++;
++              }
++/* R change: the size prefixes of Microsoft's C library.  */
++#ifdef R_VASNPRINTF_MS_SIZES
++            else if (*cp == 'I')
++              {
++                if (cp[1] == '3' && cp[2] == '2')
++                  cp += 3;
++                else
++                  {
++                    /* I64, or I for size_t and ptrdiff_t */
++                    signed_type = TYPE_LONGLONGINT;
++                    unsigned_type = TYPE_ULONGLONGINT;
++                    pointer_type = TYPE_COUNT_LONGLONGINT_POINTER;
++                    cp += (cp[1] == '6' && cp[2] == '4') ? 3 : 1;
++                  }
+               }
++#endif
+             else if (*cp == 't')
+               {
+                 if (sizeof (ptrdiff_t) > sizeof (long))
+@@ -646,6 +662,10 @@
+                   }
+                 REGISTER_ARG (dp->arg_index, type);
+               }
++/* R change: the flags which do not apply to the conversion.  */
++#ifdef R_VASNPRINTF_FLAGS
++            dp->flags = R_VASNPRINTF_FLAGS (dp->flags, c);
++#endif
+             dp->conversion = c;
+             dp->dir_end = cp;
+           }
