@@ -28,7 +28,7 @@ Written for R:
 
 To update, copy the files again from gnulib's lib/ and re-apply the diff
 at the end of this file.  All the changes are marked 'R change', and each
-but the last is a hook which does nothing unless config.h defines its
+but the last two is a hook which does nothing unless config.h defines its
 macro:
 
 R_VASNPRINTF_SPRINTF, R_VASNPRINTF_SNPRINTF
@@ -69,15 +69,17 @@ R_VASNPRINTF_FLAGS
   directive ("'x") in place of the number.
 
 and, without a macro, a null "%s" or "%ls" argument prints "(nil)" (as
-trio did), not "(NULL)".
+trio did), not "(NULL)"; and where vasnprintf.c pads an integer itself
+(here, when the ' flag is given), the zeros of the 0 flag go after a sign
+from the + or space flag: "%'+08d" gave "00000+42".  The last is a bug in
+gnulib, and can go when it is fixed there.
 
 --- gnulib/lib/vasnprintf.c
 +++ vasnprintf.c
-@@ -257,6 +257,14 @@
- #endif
+@@ -258,6 +258,14 @@
  /* Here we need to call the native sprintf, not rpl_sprintf.  */
  #undef sprintf
-+
+ 
 +/* R change: the native functions have other names where R defines
 +   sprintf() itself.  */
 +#ifdef R_VASNPRINTF_SPRINTF
@@ -85,9 +87,10 @@ trio did), not "(NULL)".
 +# undef SNPRINTF
 +# define SNPRINTF R_VASNPRINTF_SNPRINTF
 +#endif
- 
++
  /* macOS 12's "warning: 'sprintf' is deprecated" is pointless,
     as sprintf is used safely here.  */
+ #if defined __APPLE__ && defined __MACH__ && _GL_GNUC_PREREQ (4, 2)
 @@ -347,6 +355,10 @@
  static size_t
  wctomb_fallback (char *s, wchar_t wc)
@@ -155,10 +158,13 @@ trio did), not "(NULL)".
                                  *p++ = '0';
  #   endif
                                  *p++ = '0';
-@@ -6334,6 +6350,19 @@
-                 length += count;
-               }
- #endif
+@@ -6331,6 +6347,19 @@
+                 memcpy (result + length, tmp, count * sizeof (DCHAR_T));
+                 if (tmp != tmpbuf)
+                   free (tmp);
++                length += count;
++              }
++#endif
 +/* R change: the output of "%p" is not left to the system.  */
 +#if defined R_VASNPRINTF_POINTER && !WIDE_CHAR_VERSION
 +            else if (dp->conversion == 'p')
@@ -169,12 +175,22 @@ trio did), not "(NULL)".
 +
 +                ENSURE_ALLOCATION (xsum (length, count));
 +                memcpy (result + length, tmp, count);
-+                length += count;
-+              }
-+#endif
-             else
-               {
-                 arg_type type = a.arg[dp->arg_index].type;
+                 length += count;
+               }
+ #endif
+@@ -7721,7 +7750,11 @@
+                               else
+ # endif
+                                 {
+-                                  pad_ptr = (*rp == '-' ? rp + 1 : rp);
++                                  /* R change: the zeros go after a sign from
++                                     the + or space flag too ("%'+08d").  */
++                                  pad_ptr = (*rp == '-' || *rp == '+'
++                                             || *rp == ' '
++                                             ? rp + 1 : rp);
+                                   /* No zero-padding of "inf" and "nan".  */
+                                   if ((*pad_ptr >= 'A' && *pad_ptr <= 'Z')
+                                       || (*pad_ptr >= 'a' && *pad_ptr <= 'z'))
 --- gnulib/lib/printf-args.c
 +++ printf-args.c
 @@ -198,8 +198,9 @@

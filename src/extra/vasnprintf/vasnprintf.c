@@ -7750,7 +7750,11 @@ VASNPRINTF (DCHAR_T *resultbuf, size_t *lengthp,
                               else
 # endif
                                 {
-                                  pad_ptr = (*rp == '-' ? rp + 1 : rp);
+                                  /* R change: the zeros go after a sign from
+                                     the + or space flag too ("%'+08d").  */
+                                  pad_ptr = (*rp == '-' || *rp == '+'
+                                             || *rp == ' '
+                                             ? rp + 1 : rp);
                                   /* No zero-padding of "inf" and "nan".  */
                                   if ((*pad_ptr >= 'A' && *pad_ptr <= 'Z')
                                       || (*pad_ptr >= 'a' && *pad_ptr <= 'z'))

@@ -85,6 +85,8 @@ stopifnot(exprs = {
     identical(formatC(1e10, format = "fg", flag = "'", width = 14),
               "   10000000000")
     identical(formatC(1234.5, format = "f", flag = "'"), "1234.5000")
+    identical(formatC(42L, width = 8, flag = "0+'"), "+0000042")
+    identical(formatC(42L, width = 8, flag = "0 '"), " 0000042")
 })
 ## trio gave wrong digits beyond about 20 significant ones, and "" for the
 ## last, in R <= 4.6.x
