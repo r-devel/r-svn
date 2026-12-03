@@ -6,12 +6,12 @@ The formatter is gnulib's vasnprintf() (module 'vasnprintf-posix'),
 https://www.gnu.org/software/gnulib/, taken from the git repository at
 commit eedf47b2d43288f528db62ccd1cd2ce55eda92d4 (master, 2026-12-02).
 
-From gnulib's lib/ directory, with the three changed files marked '*':
+From gnulib's lib/ directory, with the four changed files marked '*':
 
   vasnprintf.c *    vasnprintf.h
   printf-args.c *   printf-args.h
   printf-parse.c *  printf-parse.h
-  printf-frexp.c    printf-frexp.h
+  printf-frexp.c *  printf-frexp.h
   printf-frexpl.c   printf-frexpl.h
   attribute.h  float+.h  fpucw.h  isnand-nolibm.h  isnanl-nolibm.h
   minmax.h  xsize.h
@@ -54,6 +54,14 @@ R_VASNPRINTF_C99_EXPONENT
   The exponent of a double has at least two digits ("1e-05"), as the
   UCRT prints it; on Windows gnulib would print three ("1e-005"), as the
   older runtime did.
+
+R_VASNPRINTF_HEX_NORMALIZED
+  "%a" writes a subnormal number with the leading digit 1 and its own
+  exponent ("0x1p-1074"), as it writes a normal one and as trio did; gnulib
+  would keep the smallest exponent of a normal number
+  ("0x0.0000000000001p-1022"), where a precision cuts the digits of the
+  number and keeps the zeros before them ("%.3a" gave "0x0.000p-1022").
+  The same for a long double.
 
 R_VASNPRINTF_MS_SIZES
   "%I64d", "%I32d" and "%Id" are accepted, and "%ws" and "%wc" for a wide
@@ -258,3 +266,22 @@ gnulib, and can go when it is fixed there.
              dp->conversion = c;
              dp->dir_end = cp;
            }
+--- gnulib/lib/printf-frexp.c
++++ printf-frexp.c
+@@ -184,6 +184,16 @@
+   }
+ #endif
+ 
++  /* R change: a denormalized number gets a mantissa in the range
++     1.0 <= x < 2.0 as well, with a smaller exponent.  */
++#ifdef R_VASNPRINTF_HEX_NORMALIZED
++  while (x > L_(0.0) && x < L_(1.0))
++    {
++      x = x + x;
++      exponent -= 1;
++    }
++#endif
++
+   END_ROUNDING ();
+ 
+   *expptr = exponent;

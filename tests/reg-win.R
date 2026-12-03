@@ -71,6 +71,11 @@ stopifnot(exprs = {
               c("ff", "377", "FF", "00255", "+255"))
     identical(sprintf(c("%a", "%A", "%.3a", "%10a|"), c(0.1, 255.5, 1/3, 1)),
               c("0x1.999999999999ap-4", "0X1.FFP+7", "0x1.555p-2", "    0x1p+0|"))
+    ## subnormal numbers have the leading digit 1 too, as with trio
+    identical(sprintf(c("%a", "%a", "%.3a", "%A"),
+                      c(2^-1074, 3 * 2^-1030, 3 * 2^-1074, 2^-1023 - 2^-1074)),
+              c("0x1p-1074", "0x1.8p-1029", "0x1.800p-1073",
+                "0X1.FFFFFFFFFFFFCP-1024"))
     identical(unserialize(serialize(2^-1074, NULL, ascii = TRUE)), 2^-1074)
     ## strings are padded with spaces, also for the 0 flag
     identical(sprintf("%05s|%-5s|", "a", "b"), "    a|b    |")

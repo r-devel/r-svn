@@ -184,6 +184,16 @@ FUNC (DOUBLE x, int *expptr)
   }
 #endif
 
+  /* R change: a denormalized number gets a mantissa in the range
+     1.0 <= x < 2.0 as well, with a smaller exponent.  */
+#ifdef R_VASNPRINTF_HEX_NORMALIZED
+  while (x > L_(0.0) && x < L_(1.0))
+    {
+      x = x + x;
+      exponent -= 1;
+    }
+#endif
+
   END_ROUNDING ();
 
   *expptr = exponent;

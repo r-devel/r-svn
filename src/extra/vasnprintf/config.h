@@ -170,6 +170,12 @@ static inline int R_ucrt_snprintf(char *buf, size_t size, const char *format,
    them; gnulib takes the three of the older runtime on Windows. */
 #define R_VASNPRINTF_C99_EXPONENT 1
 
+/* "%a" writes a subnormal number as it writes the others, "0x1p-1074", as
+   trio did: gnulib would keep the smallest exponent of a normal number and
+   write "0x0.0000000000001p-1022", where a precision cuts the digits and
+   keeps the zeros ("%.3a" gave "0x0.000p-1022"). */
+#define R_VASNPRINTF_HEX_NORMALIZED 1
+
 /* The 0 flag pads numbers only, as with trio: C leaves it undefined for
    strings and characters, which the UCRT would pad with zeros.  The ' flag
    groups the digits of a decimal number and is dropped elsewhere: the
