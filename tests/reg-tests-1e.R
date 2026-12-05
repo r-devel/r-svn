@@ -4651,6 +4651,88 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## subsetting a compact sequence by an in-bounds compact sequence stays compact
+local({
+    altClass <- function(x) .Internal(altrep_class(x))[1L]
+    checkCompact <- function(res, expected, cls) {
+        stopifnot(identical(altClass(res), cls),
+                  identical(res, expected))
+    }
+
+    ## All four compact_intseq x compact_realseq combinations
+    for (x in list(1L:20L, 20L:1L, (-10L):10L, as.numeric(1L:20L), as.numeric(20L:1L))) {
+        xd <- x[]
+        n <- length(x)
+        cls <- if (is.integer(x)) "compact_intseq" else "compact_realseq"
+        for (i in list(n:1L, 1L:n, 3L:12L, 12L:3L,
+                       as.numeric(n:1L), as.numeric(12L:3L)))
+            checkCompact(x[i], xd[i[]], cls)
+        checkCompact(rev(x),      rev(xd),      cls)
+        checkCompact(head(x, 6L), head(xd, 6L), cls)
+        checkCompact(head(x, -6L), head(xd, -6L), cls)
+        checkCompact(tail(x, 6L), tail(xd, 6L), cls)
+        checkCompact(tail(x, -6L), tail(xd, -6L), cls)
+
+        ## Out-of-bounds, zero, negative, and mixed-sign indices fall back cleanly
+        for (i in list(15L:(n + 5L), (n + 5L):15L, (n + 1L):(n + 5L),
+                       0L:5L, 5L:0L, (-5L):(-1L), (-10L):(-5L),
+                       as.numeric(0L:5L), as.numeric((-5L):(-1L))))
+            stopifnot(identical(x[i], xd[i[]]))
+        assertErrV(x[(-2L):2L])
+        assertErrV(x[as.numeric((-2L):2L)])
+    }
+
+    ## Edge lengths, attributes, 1D arrays, and matrix subscripts
+    stopifnot(identical(rev(seq_len(0L)), integer(0)),
+              identical(rev(seq_len(1L)), 1L),
+              is.null(altClass(rev(seq_len(1L)))),
+              identical(setNames(1:5, letters[1:5])[5:1], setNames(5:1, letters[5:1])),
+              identical(array(1:5, 5L)[5:1], array(5:1, 5L)),
+              identical(matrix(1:9, 3L, 3L)[cbind(1:3, 1:3)], c(1L, 5L, 9L)))
+
+    ## IEEE 754 precision boundary (> 2^53): must not change rounding
+    big <- 1e16:(1e16 + 5)
+    b53 <- (2^53 - 2):(2^53 + 4)
+    b53_hi <- (2^53):(2^53 + 2)
+    stopifnot(identical(big[2:5] - 1e16, c(0, 2, 4, 4)),
+              identical(big[5:2] - 1e16, c(4, 4, 2, 0)),
+              identical(b53[4:7] - 2^53, c(0, 2, 4, 4)),
+              identical(b53_hi[2:3] - 2^53, c(0, 2)))
+
+    ## Long vectors (> INT_MAX) and exact 2^53 endpoints on 64-bit platforms
+    if (.Machine$sizeof.pointer >= 8L) {
+        r_long <- rev(seq_len(1e10))
+        h_long <- head(seq_len(1e10), 1e5L)
+        t_long <- tail(seq_len(1e10), 5e9)
+        r_lint <- rev((-2000000000L):(2000000000L))
+        r_hi   <- rev((2^53 - 10):(2^53))
+        r_lo   <- rev((-2^53):(-2^53 + 10))
+        stopifnot(identical(altClass(r_long), "compact_realseq"),
+                  identical(length(r_long), 1e10),
+                  identical(r_long[1], 1e10),
+                  identical(r_long[1e10], 1),
+                  identical(altClass(h_long), "compact_realseq"),
+                  identical(length(h_long), 100000L),
+                  identical(h_long[1], 1),
+                  identical(h_long[1e5L], 1e5),
+                  identical(altClass(t_long), "compact_realseq"),
+                  identical(length(t_long), 5e9),
+                  identical(t_long[1], 5e9 + 1),
+                  identical(t_long[5e9], 1e10),
+                  identical(altClass(r_lint), "compact_intseq"),
+                  identical(length(r_lint), 4000000001),
+                  identical(r_lint[1], 2000000000L),
+                  identical(r_lint[4000000001], -2000000000L),
+                  identical(altClass(r_hi), "compact_realseq"),
+                  identical(r_hi - 2^53, as.double(0:(-10))),
+                  identical(altClass(r_lo), "compact_realseq"),
+                  identical(r_lo + 2^53, as.double(10:0)))
+        assertErrV((1:10)[1e16:(1e16 + 5)])
+    }
+})
+## expanded compact sequences (and OOMed on long sequences) in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
