@@ -275,6 +275,9 @@ function(pattern, x, max.distance = 0.1, costs = NULL,
          ignore.case = FALSE, value = FALSE, fixed = TRUE,
          useBytes = FALSE)
 {
+   if (max.distance == 0 | !is.null(costs) & sum(as.numeric(costs)) == 0  | sum(as.numeric(max.distance)) == 0) {
+      return(grep(pattern, x, ignore.case, fixed, useBytes))
+    }
     pattern <- as.character(pattern)
     if(!is.character(x)) x <- as.character(x)
 
@@ -290,6 +293,9 @@ agrepl <-
 function(pattern, x, max.distance = 0.1, costs = NULL,
          ignore.case = FALSE, fixed = TRUE, useBytes = FALSE)
 {
+    if (max.distance == 0 | !is.null(costs) & sum(as.numeric(costs)) == 0 | sum(as.numeric(max.distance)) == 0) {
+      return(grepl(pattern, x, ignore.case, fixed, useBytes))
+    }
     pattern <- as.character(pattern)
     if(!is.character(x)) x <- as.character(x)
 
