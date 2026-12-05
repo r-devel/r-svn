@@ -132,7 +132,7 @@ SEXP dirchmod(SEXP dr, SEXP gwsxp)
 # define APPENDBUFSIZE 512
 #endif
 
-SEXP codeFilesAppend(SEXP f1, SEXP f2, SEXP enc)
+SEXP codeFilesAppend(SEXP f1, SEXP f2, SEXP enc, SEXP line_files)
 {
     int n;
     if (!isString(f1) || LENGTH(f1) != 1)
@@ -141,6 +141,8 @@ SEXP codeFilesAppend(SEXP f1, SEXP f2, SEXP enc)
 	error(_("invalid '%s' argument"), "file2");
     if (!isString(enc) || LENGTH(enc) != 1)
 	error(_("invalid '%s' argument"), "enc");
+    if (!isString(line_files) || LENGTH(line_files) != LENGTH(f2))
+	error(_("invalid '%s' argument"), "lineFiles");
     int is_utf8 = STRING_ELT(enc, 0) != NA_STRING &&
 	strncmp(CHAR(STRING_ELT(enc, 0)), "UTF-8", strlen("UTF-8")) == 0;
     n = LENGTH(f2);
@@ -156,6 +158,7 @@ SEXP codeFilesAppend(SEXP f1, SEXP f2, SEXP enc)
     for (int i = 0; i < n; i++) {
 	status = 0;
 	if (STRING_ELT(f2, i) == NA_STRING ||
+	    STRING_ELT(line_files, i) == NA_STRING ||
 	    !(fp2 = RC_fopen(STRING_ELT(f2, i), "rb", TRUE))) continue;
 	if (is_utf8) {
 	    unsigned char bom[3];
@@ -163,7 +166,7 @@ SEXP codeFilesAppend(SEXP f1, SEXP f2, SEXP enc)
 		rewind(fp2);
 	}
 	snprintf(buf, APPENDBUFSIZE, "#line 1 \"%s\"\n",
-		 CHAR(STRING_ELT(f2, i)));
+		 CHAR(STRING_ELT(line_files, i)));
 	if(fwrite(buf, 1, strlen(buf), fp1) != strlen(buf)) goto append_error;
 	while ((nchar = fread(buf, 1, APPENDBUFSIZE, fp2)) == APPENDBUFSIZE)
 	    if (fwrite(buf, 1, APPENDBUFSIZE, fp1) != APPENDBUFSIZE)

@@ -1592,7 +1592,12 @@ if(FALSE) {
 	    dir.create(file.path(instdir, "R"), recursive = TRUE,
 		       showWarnings = FALSE)
 	    ## This cannot be done in a C locale
-	    res <- try(.install_package_code_files(".", instdir))
+	    sde <- Sys.getenv("SOURCE_DATE_EPOCH")
+	    line_dir <- if (pkg_staged_install && nzchar(sde) &&
+	                    is.finite(suppressWarnings(as.numeric(sde))))
+	        final_instdir
+	    res <- try(.install_package_code_files(".", instdir,
+	                                           lineDir = line_dir))
 	    if (inherits(res, "try-error"))
 		pkgerrmsg("unable to collate and parse R files", pkg_name)
 
