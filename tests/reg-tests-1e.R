@@ -4651,6 +4651,29 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## readBin() and readRDS() on a pipe() whose output arrives in pieces -- PR#19392
+con <- pipe(if(onWindows) "<nul set /p =abc& ping -n 2 127.0.0.1 >nul& <nul set /p =defgh"
+            else "printf abc; sleep 1; printf defgh", "rb")
+x <- readBin(con, "integer", 2L)
+close(con)
+stopifnot(identical(x, readBin(charToRaw("abcdefgh"), "integer", 2L)))
+con <- pipe(if(onWindows) "<nul set /p =abcde" else "printf abcde", "rb")
+x <- readBin(con, "integer", 2L); y <- readBin(con, "integer", 2L)
+close(con)
+stopifnot(identical(x, readBin(charToRaw("abcd"), "integer", 1L)), identical(y, integer()))
+x <- seq_len(1e5) + 0.5
+saveRDS(x, tf <- tempfile(), compress = FALSE)
+cmd <- paste(if(onWindows) "type" else "cat", shQuote(normalizePath(tf)))
+con <- pipe(cmd, "rb")
+stopifnot(identical(readRDS(con), x))
+close(con)
+writeBin(z <- complex(real = x[1:5000], imaginary = -x[5000:1]), tf)
+con <- pipe(cmd, "rb"); r <- readBin(con, "complex", 5000L); close(con)
+stopifnot(identical(r, z)) # read by one request of 80000 bytes
+unlink(tf)
+## on Windows, lost the bytes of a split item resp. failed in R <= 4.6.x (Rterm: R >= 4.4.0)
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

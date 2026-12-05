@@ -26,6 +26,7 @@
 #include <config.h>
 #endif
 
+#define R_USE_SIGNALS 1
 #include <Defn.h>
 #include <Internal.h>
 #include <Fileio.h>
@@ -245,6 +246,12 @@ double R_getClockIncrement(void)
 
 #include "run.h"
 
+/* for an error or interrupt while do_system() reads from the command */
+static void closeCommandPipe(void *data)
+{
+    rpipeClose((rpipe *) data, NULL);
+}
+
 #define INTERN_BUFSIZE 8096
 SEXP do_system(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
@@ -341,6 +348,17 @@ SEXP do_system(SEXP call, SEXP op, SEXP args, SEXP rho)
 	    if (flag == 3) error("%s", runerror());
 	    ll = NOLAUNCH;
 	} else {
+	    RCNTXT cntxt;
+	    begincontext(&cntxt,
+			 CTXT_CCODE,
+			 R_NilValue,
+			 R_BaseEnv,
+			 R_BaseEnv,
+			 R_NilValue,
+			 R_NilValue);
+	    cntxt.cend = &closeCommandPipe;
+	    cntxt.cenddata = fp;
+
 	    if (flag == 3) { /* intern */
 		PROTECT_WITH_INDEX(tlist, &ti);
 		for (i = 0; rpipeGets(fp, buf, INTERN_BUFSIZE); i++) {
@@ -353,6 +371,8 @@ SEXP do_system(SEXP call, SEXP op, SEXP args, SEXP rho)
 		for (i = 0; rpipeGets(fp, buf, INTERN_BUFSIZE); i++)
 		    R_WriteConsole(buf, strlen(buf));
 	    }
+
+	    endcontext(&cntxt);
 	    ll = rpipeClose(fp, &timedout);
 	}
     }
