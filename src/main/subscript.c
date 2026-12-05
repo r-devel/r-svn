@@ -36,6 +36,7 @@
 #endif
 
 #include <Defn.h>
+#include <float.h> /* for DBL_EPSILON */
 
 #include <R_ext/Itermacros.h>
 
@@ -761,6 +762,22 @@ integerSubscript(SEXP s, R_xlen_t ns, R_xlen_t nx, R_xlen_t *stretch,
     bool isna = false, neg = false,
 	canstretch = *stretch > 0;
     *stretch = 0;
+    if (ALTREP(s) && R_is_compact_intseq(s)) {
+	if (ns == 0)
+	    return s;
+	int s0 = INTEGER_ELT(s, 0), s1 = INTEGER_ELT(s, ns - 1);
+	int min = s0 < s1 ? s0 : s1;
+	if (min >= 1) {
+	    int max = s0 < s1 ? s1 : s0;
+	    if (max > nx) {
+		if (canstretch) *stretch = max;
+		else {
+		    ECALL_OutOfBounds(x, dim, max, call);
+		}
+	    }
+	    return s;
+	}
+    }
     int max = 0;
     const int *ps = INTEGER_RO(s);
     for (R_xlen_t i = 0; i < ns; i++) {
@@ -796,6 +813,33 @@ realSubscript(SEXP s, R_xlen_t ns, R_xlen_t nx, R_xlen_t *stretch,
 {
     bool canstretch = *stretch > 0;
     *stretch = 0;
+    if (ALTREP(s) && R_is_compact_realseq(s)) {
+	if (ns == 0)
+	    return allocVector(INTSXP, 0);
+	double s0 = REAL_ELT(s, 0), s1 = REAL_ELT(s, ns - 1);
+	double dn = (double)(ns - 1);
+	double min = s0 < s1 ? s0 : s1;
+	double max = s0 < s1 ? s1 : s0;
+	if (min >= 1.0 && max <= 2.0 / DBL_EPSILON &&
+	    trunc(s0) == s0 && fabs(s1 - s0) == dn) {
+	    if (max >= (double) nx + 1.0) {
+#ifdef LONG_VECTOR_SUPPORT
+		if (max > R_XLEN_T_MAX) {
+		    ECALL(call, _("subscript too large"));
+		}
+#else
+		if (max > INT_MAX) {
+		    ECALL(call, _("subscript too large for 32-bit R"));
+		}
+#endif
+		if (canstretch) *stretch = (R_xlen_t) max;
+		else {
+		    ECALL_OutOfBounds(x, -1, (R_xlen_t) max, call);
+		}
+	    }
+	    return s;
+	}
+    }
     double min = 0, max = 0;
     const double *ps = REAL_RO(s);
     bool isna = false;

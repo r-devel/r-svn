@@ -598,7 +598,13 @@ static R_INLINE SEXP VECTOR_ELT_FIX_NAMED(SEXP y, R_xlen_t i) {
 }
 
 #define VECTOR_ASSIGN_LOOP(CODE) do {			\
-	if (TYPEOF(indx) == INTSXP) {			\
+	if (compact_indx) {				\
+	    MOD_ITERATE1(n, ny, i, iny, {		\
+		    ii = c_start + c_inc * i;		\
+		    do { CODE } while (0);		\
+		});					\
+	}						\
+	else if (TYPEOF(indx) == INTSXP) {		\
 	    const int *pindx = INTEGER_RO(indx);	\
 	    MOD_ITERATE1(n, ny, i, iny, {		\
 		    ii = pindx[i];			\
@@ -672,7 +678,8 @@ static SEXP VectorAssign(SEXP call, SEXP rho, SEXP x, SEXP s, SEXP y)
     R_xlen_t stretch = 1;
     SEXP indx = PROTECT(makeSubscript(x, s, &stretch, R_NilValue));
     R_xlen_t i, ii, n = xlength(indx);
-    if(xlength(y) > 1)
+    if(xlength(y) > 1 &&
+       !(TYPEOF(indx) == INTSXP ? INTEGER_NO_NA(indx) : REAL_NO_NA(indx)))
 	for(i = 0; i < n; i++)
 	    if(gi(indx, i) == NA_INTEGER)
 		error(_("NAs are not allowed in subscripted assignments"));
@@ -716,6 +723,17 @@ static SEXP VectorAssign(SEXP call, SEXP rho, SEXP x, SEXP s, SEXP y)
     /* Note that we are now committed. */
     /* Since we are mutating existing objects, */
     /* any changes we make now are (likely to be) permanent.  Beware! */
+
+    R_xlen_t c_start = 0;
+    int c_inc = 0;
+    Rboolean compact_indx = FALSE;
+    if (ALTREP(indx)) {
+	R_xlen_t c_n, c_first;
+	if (R_unpack_compact_subscript(indx, nx, &c_n, &c_first, &c_inc)) {
+	    compact_indx = TRUE;
+	    c_start = c_first - 1;
+	}
+    }
 
     switch(which) {
 	/* because we have called SubassignTypeFix the commented
