@@ -56,20 +56,14 @@ see R_HOME/Tcl/license.terms for the license.
     California, Sun Microsystems, Inc., and other parties. [...]
 
 
-src/extra/trio/* (except compat.c)
+src/extra/vasnprintf/* (except compat.c, config.h and alloca.h)
 
-From trio-1.13 (http://daniel.haxx.se/projects/trio/)
+From gnulib (https://www.gnu.org/software/gnulib/), with the changes
+listed in src/extra/vasnprintf/R_changes.
 
- Copyright (C) 1998-2001 by Bjorn Reese and Daniel Stenberg.
-
- Permission to use, copy, modify, and distribute this software for any
- purpose with or without fee is hereby granted, provided that the above
- copyright notice and this permission notice appear in all copies.
-
- THIS SOFTWARE IS PROVIDED ``AS IS'' AND WITHOUT ANY EXPRESS OR IMPLIED
- WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES OF
- MERCHANTIBILITY AND FITNESS FOR A PARTICULAR PURPOSE. THE AUTHORS AND
- CONTRIBUTORS ACCEPT NO RESPONSIBILITY IN ANY CONCEIVABLE MANNER.
+   Copyright (C) 1999-2026 Free Software Foundation, Inc.
+   Distributed under the GNU Lesser General Public License
+   version 2.1 or later.
 
 
 src/gnuwin32/dos_wglob.[ch]
