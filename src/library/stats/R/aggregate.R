@@ -38,7 +38,8 @@ function(x, by, FUN, ..., simplify = TRUE, drop = TRUE)
     
     ## manually dispatch to formula method if 'by' is a formula and not a list
     if (inherits(by, "formula")) {
-        return(aggregate.formula(x = by, data = x, FUN = FUN, ...))
+        return(aggregate.formula(x = by, data = x, FUN = FUN, ...,
+                                 simplify = simplify, drop = drop))
     }
     
     if(NROW(x) == 0L) stop("no rows to aggregate")
