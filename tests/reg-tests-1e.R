@@ -4698,6 +4698,15 @@ stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
 
 
 
+## Explicit v.names determine the order of variables within each time point.
+local({
+    d <- data.frame(id = 1L, weight.1 = 70, age.1 = 40, weight.2 = 72, age.2 = 41)
+    vars <- names(d)[-1L]
+    long <- reshape(d, direction = "long", varying = vars, v.names = c("weight", "age"))
+    stopifnot(identical(long$weight, c(70, 72)), identical(long$age, c(40, 41)))
+})
+
+
 ## keep at end
 rbind(last =  proc.time() - .pt,
       total = proc.time())
