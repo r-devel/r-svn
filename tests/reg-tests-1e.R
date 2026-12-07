@@ -4698,6 +4698,20 @@ stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
 
 
 
+## Grouping multiple columns must preserve the labels passed to split methods.
+ag <- data.frame(x = c(4, 8, 2), y = c(3, 2, 1))
+by.site <- list(site = c("B", "A", "B"))
+stopifnot(identical(aggregate(ag, by.site, sum),
+                    data.frame(site = c("A", "B"), x = c(8, 6), y = c(2, 4))))
+split.numeric <- function(x, f, ...) {
+    stopifnot(identical(f, c("2", "1", "2")))
+    lapply(NextMethod(), rev)
+}
+stopifnot(identical(aggregate(ag, by.site, function(x) x[1L]),
+                    data.frame(site = c("A", "B"), x = c(8, 2), y = c(2, 1))))
+rm(split.numeric)
+
+
 ## keep at end
 rbind(last =  proc.time() - .pt,
       total = proc.time())
