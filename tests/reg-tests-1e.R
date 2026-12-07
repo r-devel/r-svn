@@ -4698,6 +4698,17 @@ stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
 
 
 
+## Formula supplied after the data should honor both data-frame options.
+local({
+    d <- data.frame(site = factor(c("A", "A", "B"), levels = c("A", "B", "C")),
+                    value = c(2, 4, 10))
+    expected <- data.frame(site = factor(c("A", "B", "C")))
+    expected$value <- list(3, 10, NULL)
+    stopifnot(identical(aggregate(d, value ~ site, mean,
+                                  simplify = FALSE, drop = FALSE), expected))
+})
+
+
 ## keep at end
 rbind(last =  proc.time() - .pt,
       total = proc.time())
