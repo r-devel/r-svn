@@ -4701,7 +4701,7 @@ stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
 tf <- tempfile(fileext = ".rda")
 x <- 1
 isDefunct <- function(expr) {
-    e <- tryCatch(expr, warning = identity, error = identity)
+    e <- tryCatch(expr, error = identity)
     inherits(e, "error") &&
         grepl("prior to 2 is defunct", conditionMessage(e), fixed = TRUE)
 }
