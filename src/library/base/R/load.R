@@ -73,65 +73,67 @@ save <- function(..., list = character(),
     if (missing(ascii) && ! is.null(opts$ascii))
         ascii <- opts$ascii
     if (missing(version)) version <- opts$version
-    if (!is.null(version) && version < 2)
-        stop("Use of save versions prior to 2 is defunct", domain = NA)
 
     names <- as.character(substitute(list(...)))[-1L]
     if(missing(list) && !length(names))
 	warning("nothing specified to be save()d")
     list <- c(list, names)
-    if (precheck) {
-        ## check for existence of objects before opening connection
-        ## (and e.g. clobering file)
-	ok <- vapply(list, exists, NA, envir=envir)
-        if(!all(ok)) {
-            n <- sum(!ok)
-            stop(sprintf(ngettext(n,
-                                  "object %s not found",
-                                  "objects %s not found"
-                                  ),
-                         paste(sQuote(list[!ok]), collapse = ", ")
-                         ), domain = NA)
+    if (!is.null(version) && version < 2)
+        stop("Use of save versions prior to 2 is defunct", domain = NA)
+    else {
+        if (precheck) {
+            ## check for existence of objects before opening connection
+            ## (and e.g. clobering file)
+	    ok <- vapply(list, exists, NA, envir=envir)
+            if(!all(ok)) {
+                n <- sum(!ok)
+                stop(sprintf(ngettext(n,
+                                      "object %s not found",
+                                      "objects %s not found"
+                                      ),
+                             paste(sQuote(list[!ok]), collapse = ", ")
+                             ), domain = NA)
+            }
         }
-    }
-    if (is.character(file)) {
-	if(!nzchar(file))
-            stop(gettextf("'%s' must be a non-empty character string", "file"), domain = NA)
-	if(!is.character(compress)) {
-	    if(!is.logical(compress))
-		stop("'compress' must be logical or character")
-	    compress <- if(compress) "gzip" else "no compression"
-	}
-	con <- switch(compress,
-		      "bzip2" = {
-			  if (!missing(compression_level))
-			      bzfile(file, "wb", compression = compression_level)
-			  else bzfile(file, "wb")
-		      }, "xz" = {
-			  if (!missing(compression_level))
-			      xzfile(file, "wb", compression = compression_level)
-			  else xzfile(file, "wb", compression = 9)
-		      }, "gzip" = {
-			  if (!missing(compression_level))
-			      gzfile(file, "wb", compression = compression_level)
-			  else gzfile(file, "wb")
-		      }, "zstd" = {
-			  if (!missing(compression_level))
-			      zstdfile(file, "wb", compression = compression_level)
-			  else zstdfile(file, "wb")
-		      },
-		      "no compression" = file(file, "wb"),
+        if (is.character(file)) {
+	    if(!nzchar(file))
+                stop(gettextf("'%s' must be a non-empty character string", "file"), domain = NA)
+	    if(!is.character(compress)) {
+		if(!is.logical(compress))
+		    stop("'compress' must be logical or character")
+		compress <- if(compress) "gzip" else "no compression"
+	    }
+	    con <- switch(compress,
+			  "bzip2" = {
+			      if (!missing(compression_level))
+				  bzfile(file, "wb", compression = compression_level)
+			      else bzfile(file, "wb")
+			  }, "xz" = {
+			      if (!missing(compression_level))
+				  xzfile(file, "wb", compression = compression_level)
+			      else xzfile(file, "wb", compression = 9)
+			  }, "gzip" = {
+			      if (!missing(compression_level))
+				  gzfile(file, "wb", compression = compression_level)
+			      else gzfile(file, "wb")
+			  }, "zstd" = {
+			      if (!missing(compression_level))
+				  zstdfile(file, "wb", compression = compression_level)
+			      else zstdfile(file, "wb")
+			  },
+			  "no compression" = file(file, "wb"),
 
-		      ## otherwise:
-		      stop(gettextf("'compress = \"%s\"' is invalid", compress)))
-	on.exit(close(con))
+			  ## otherwise:
+			  stop(gettextf("'compress = \"%s\"' is invalid", compress)))
+	    on.exit(close(con))
+	}
+	else if (inherits(file, "connection"))
+	    con <- file
+	else stop("bad file argument")
+	if(isOpen(con) && !ascii && summary(con)$text != "binary")
+	    stop("can only save to a binary connection")
+	.Internal(saveToConn(list, con, ascii, version, envir, eval.promises))
     }
-    else if (inherits(file, "connection"))
-	con <- file
-    else stop("bad file argument")
-    if(isOpen(con) && !ascii && summary(con)$text != "binary")
-	stop("can only save to a binary connection")
-    .Internal(saveToConn(list, con, ascii, version, envir, eval.promises))
 }
 
 save.image <- function (file = ".RData", version = NULL, ascii = FALSE,
