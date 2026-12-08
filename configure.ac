@@ -2643,9 +2643,6 @@ R_TCLTK
 ## BSD networking.
 R_BSD_NETWORKING
 
-## XDR headers and library routines.
-R_XDR
-
 ## zlib headers and libraries.
 R_ZLIB
 
@@ -3124,7 +3121,6 @@ AC_CONFIG_FILES(
   src/extra/intl/Makefile
   src/extra/tre/Makefile
   src/extra/tzone/Makefile
-  src/extra/xdr/Makefile
   src/include/Makefile
   src/include/Rmath.h0
   src/include/R_ext/Makefile

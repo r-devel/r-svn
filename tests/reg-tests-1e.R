@@ -4697,6 +4697,26 @@ stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
 ## gave error uniroot(.): f() values ... not of opposite sign
 
 
+## save(version = 1) and load() of the formats used before R 1.4.0 are defunct
+tf <- tempfile(fileext = ".rda")
+x <- 1
+stopifnot(inherits(tryCatch(save(x, file = tf, version = 1), error = identity),
+                   "defunctError"),
+          !file.exists(tf))
+for(magic in c("RDA1\n", "RDB1\n", "RDX1\n", "1971\n", "1977\n")) {
+    writeBin(c(charToRaw(magic), raw(8)), tf)
+    stopifnot(inherits(tryCatch(load(tf), error = identity), "defunctError"),
+              inherits(tryCatch(compiler::loadcmp(tf), error = identity), "error"))
+}
+writeBin(charToRaw("not a save file"), tf)
+e <- tryCatch(load(tf), error = identity)
+stopifnot(inherits(e, "error"), !inherits(e, "defunctError"))
+save(x, file = tf, version = 2)
+rm(x); load(tf); unlink(tf)
+stopifnot(identical(x, 1))
+## the first two gave a deprecation warning and worked in R <= 4.6.x
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

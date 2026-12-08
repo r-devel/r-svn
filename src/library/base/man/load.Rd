@@ -37,11 +37,11 @@ load(file, envir = parent.frame(), verbose = FALSE)
   connection a warning will be given, but any input not in the current
   format will result in a error.
 
-  Loading from an earlier version will give a warning about the
+  Loading from an earlier version gives an error about the
   \sQuote{magic number}: magic numbers \code{1971:1977} are from \R <
   0.99.0, and \code{RD[ABX]1} from \R 0.99.0 to \R 1.3.1.  These are all
-  obsolete, and you are strongly recommended to re-save such files in a
-  current format.
+  defunct: such files need to be re-saved in a current format using
+  \R 4.6.x or earlier.
 
   The \code{verbose} argument is mainly intended for debugging.  If it
   is \code{TRUE}, then as objects from the file are loaded, their

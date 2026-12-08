@@ -1323,9 +1323,7 @@ There is a global cache for @code{CHARSXP}s created by @code{mkChar} ---
 the cache ensures that most @code{CHARSXP}s with the same contents share
 storage (`contents' including any declared encoding).  Not all
 @code{CHARSXP}s are part of the cache -- notably @samp{NA_STRING} is
-not. @code{CHARSXP}s reloaded from the @code{save} formats of @R{} prior
-to 0.99.0 are not cached (since the code used is frozen and very few
-examples still exist).
+not.
 
 @findex mkCharLenCE
 The cache records the encoding of the string as well as the bytes: all
