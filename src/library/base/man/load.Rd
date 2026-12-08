@@ -20,8 +20,9 @@ load(file, envir = parent.frame(), verbose = FALSE)
   \item{verbose}{should item names be printed during loading?}
 }
 \details{
-  \code{load} can load \R objects saved in the current or any earlier
-  format.  It can read a compressed file (see \code{\link{save}})
+  \code{load} can load \R objects saved in the current format or in
+  format version 2 (but not in the formats used before \R 1.4.0, see
+  below).  It can read a compressed file (see \code{\link{save}})
   directly from a file or from a suitable connection (including a call
   to \code{\link{url}}).
 

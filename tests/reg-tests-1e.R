@@ -4705,16 +4705,50 @@ stopifnot(inherits(tryCatch(save(x, file = tf, version = 1), error = identity),
           !file.exists(tf))
 for(magic in c("RDA1\n", "RDB1\n", "RDX1\n", "1971\n", "1977\n")) {
     writeBin(c(charToRaw(magic), raw(8)), tf)
+    e <- tryCatch(compiler::loadcmp(tf), error = identity)
     stopifnot(inherits(tryCatch(load(tf), error = identity), "defunctError"),
-              inherits(tryCatch(compiler::loadcmp(tf), error = identity), "error"))
+              inherits(e, "error"),
+              grepl("before R 1.4.0", conditionMessage(e), fixed = TRUE))
 }
-writeBin(charToRaw("not a save file"), tf)
-e <- tryCatch(load(tf), error = identity)
-stopifnot(inherits(e, "error"), !inherits(e, "defunctError"))
+isCorrupt <- function(bytes) {
+    writeBin(bytes, tf)
+    e <- tryCatch(load(tf), error = identity)
+    inherits(e, "error") && !inherits(e, "defunctError") &&
+        grepl("bad restore file magic number", conditionMessage(e), fixed = TRUE)
+}
+stopifnot(isCorrupt(charToRaw("not a save file")),
+          isCorrupt(charToRaw("RDX2"))) # truncated after the format name
+## an existing file survives a rejected version 1 save
+writeLines("keep", tf)
+src <- tempfile(fileext = ".R")
+writeLines("f <- function(x) x + 1", src)
+for(safe in c(TRUE, FALSE))
+    stopifnot(inherits(tryCatch(save.image(tf, version = 1, safe = safe),
+                                error = identity), "defunctError"))
+stopifnot(inherits(tryCatch(compiler::cmpfile(src, tf, version = 1),
+                            error = identity), "error"),
+          identical(readLines(tf), "keep"))
 save(x, file = tf, version = 2)
-rm(x); load(tf); unlink(tf)
+rm(x); load(tf); unlink(c(tf, src))
 stopifnot(identical(x, 1))
-## the first two gave a deprecation warning and worked in R <= 4.6.x
+## the version 1 saves and loads gave a deprecation warning and worked in R <= 4.6.x
+
+
+## the "XDR" format: big-endian values, complex ones as (Re, Im) pairs
+n <- 8097L # one more than the chunk size of the vector writers
+for(x in list(c(NA, -n:n * 65537L),
+              c(NA, NaN, -Inf, -0, n:1 / 7),
+              complex(real = c(-0, 1:n), imaginary = c(5e-324, -(1:n) / 3)))) {
+    p <- if(is.complex(x))
+             writeBin(as.vector(rbind(Re(x), Im(x))), raw(), endian = "big")
+         else writeBin(x, raw(), endian = "big")
+    for(version in 2:3) {
+        s <- serialize(x, NULL, xdr = TRUE, version = version)
+        stopifnot(identical(tail(s, length(p)), p),
+                  identical(unserialize(s), x))
+    }
+}
+## the bytes written with an XDR library in R <= 4.6.x
 
 
 

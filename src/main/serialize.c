@@ -281,6 +281,16 @@ EncodeXDRDoubleVec(const double *x, R_xlen_t n, unsigned char *p)
 	EncodeXDRDouble(x[i], p + i * sizeof(double));
 }
 
+/* a complex value is written as its real, then its imaginary part */
+static R_INLINE void
+EncodeXDRComplexVec(const Rcomplex *x, R_xlen_t n, unsigned char *p)
+{
+    for (R_xlen_t i = 0; i < n; i++) {
+	EncodeXDRDouble(x[i].r, p + i * sizeof(Rcomplex));
+	EncodeXDRDouble(x[i].i, p + i * sizeof(Rcomplex) + sizeof(double));
+    }
+}
+
 static void OutInteger(R_outpstream_t stream, int i)
 {
     char buf[128];
@@ -468,6 +478,16 @@ static R_INLINE void DecodeXDRDoubleVec(double *x, R_xlen_t n)
 	unsigned char b[sizeof(double)];
 	memcpy(b, x + i, sizeof(double));
 	x[i] = DecodeXDRDouble(b);
+    }
+}
+
+static R_INLINE void DecodeXDRComplexVec(Rcomplex *x, R_xlen_t n)
+{
+    for (R_xlen_t i = 0; i < n; i++) {
+	unsigned char b[sizeof(Rcomplex)];
+	memcpy(b, x + i, sizeof(Rcomplex));
+	x[i].r = DecodeXDRDouble(b);
+	x[i].i = DecodeXDRDouble(b + sizeof(double));
     }
 }
 
@@ -1016,12 +1036,13 @@ OutIntegerVec(R_outpstream_t stream, SEXP s, R_xlen_t length)
     case R_pstream_xdr_format:
     {
 	static unsigned char buf[CHUNK_SIZE * sizeof(int)];
-	const int *x = INTEGER(s);
 	R_xlen_t done, this;
 	for (done = 0; done < length; done += this) {
 	    IF_IC_R_CheckUserInterrupt();
 	    this = min2(CHUNK_SIZE, length - done);
-	    EncodeXDRIntegerVec(x + done, this, buf);
+	    /* OutBytes() can run other code, so the data pointer is
+	       not kept across chunks */
+	    EncodeXDRIntegerVec(INTEGER(s) + done, this, buf);
 	    stream->OutBytes(stream, buf, (int)(sizeof(int) * this));
 	}
 	break;
@@ -1054,12 +1075,12 @@ OutRealVec(R_outpstream_t stream, SEXP s, R_xlen_t length)
     case R_pstream_xdr_format:
     {
 	static unsigned char buf[CHUNK_SIZE * sizeof(double)];
-	const double *x = REAL(s);
 	R_xlen_t done, this;
 	for (done = 0; done < length; done += this) {
 	    IF_IC_R_CheckUserInterrupt();
 	    this = min2(CHUNK_SIZE, length - done);
-	    EncodeXDRDoubleVec(x + done, this, buf);
+	    /* as for integers, the data pointer is not kept */
+	    EncodeXDRDoubleVec(REAL(s) + done, this, buf);
 	    stream->OutBytes(stream, buf, (int)(sizeof(double) * this));
 	}
 	break;
@@ -1096,8 +1117,7 @@ OutComplexVec(R_outpstream_t stream, SEXP s, R_xlen_t length)
 	for (done = 0; done < length; done += this) {
 	    IF_IC_R_CheckUserInterrupt();
 	    this = min2(CHUNK_SIZE, length - done);
-	    /* an Rcomplex is two consecutive doubles */
-	    EncodeXDRDoubleVec((const double *) (x + done), 2 * this, buf);
+	    EncodeXDRComplexVec(x + done, this, buf);
 	    stream->OutBytes(stream, buf, (int)(sizeof(Rcomplex) * this));
 	}
 	break;
@@ -1679,8 +1699,7 @@ InComplexVec(R_inpstream_t stream, SEXP obj, R_xlen_t length)
 	for (done = 0; done < length; done += this) {
 	    this = min2(CHUNK_SIZE, length - done);
 	    stream->InBytes(stream, x + done, (int)(sizeof(Rcomplex) * this));
-	    /* an Rcomplex is two consecutive doubles */
-	    DecodeXDRDoubleVec((double *) (x + done), 2 * this);
+	    DecodeXDRComplexVec(x + done, this);
 	}
 	break;
     }

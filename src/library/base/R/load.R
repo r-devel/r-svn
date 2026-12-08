@@ -40,7 +40,7 @@ load <- function (file, envir = parent.frame(), verbose = FALSE)
                                      gsub("[\n\r]*", "", magic)),
                              "  ",
                              "Use of save versions prior to 2 is defunct"))
-            if(startsWith(magic, "RD"))
+            if(nchar(magic, "bytes") == 5L && startsWith(magic, "RD"))
                 stop("restore file may be from a newer version of R -- no data loaded")
             stop("bad restore file magic number (file may be corrupted) -- no data loaded")
         }
@@ -145,6 +145,9 @@ save.image <- function (file = ".RData", version = NULL, ascii = FALSE,
     if (missing(compress) && ! is.null(opts$compress))
         compress <- opts$compress
     if (missing(version)) version <- opts$version
+    ## before the cleanup below is set up: save() would not create 'outfile'
+    if (!is.null(version) && version < 2)
+        .Defunct(msg = "Use of save versions prior to 2 is defunct")
 
     if (safe) {
         ## find a temporary file name in the same directory so we can
