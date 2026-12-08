@@ -34,15 +34,18 @@ load <- function (file, envir = parent.frame(), verbose = FALSE)
             ## Not a version 2 or higher magic number: the formats used
             ## before R 1.4.0 are defunct.
             if(grepl("^(RD[ABX]1|197[12567])\n", magic))
-                .Defunct(msg = paste0(
-                             sprintf("file %s has magic number '%s'\n",
-                                     sQuote(basename(file)),
-                                     gsub("[\n\r]*", "", magic)),
-                             "  ",
-                             "Use of save versions prior to 2 is defunct"))
+                stop(sprintf("file %s has magic number '%s'\n",
+                             sQuote(basename(file)),
+                             gsub("[\n\r]*", "", magic)),
+                     "  ",
+                     "Use of save versions prior to 2 is defunct",
+                     domain = NA)
+            ## these two are messages of the C code that read such files
             if(nchar(magic, "bytes") == 5L && startsWith(magic, "RD"))
-                stop("restore file may be from a newer version of R -- no data loaded")
-            stop("bad restore file magic number (file may be corrupted) -- no data loaded")
+                stop("restore file may be from a newer version of R -- no data loaded",
+                     domain = "R")
+            stop("bad restore file magic number (file may be corrupted) -- no data loaded",
+                 domain = "R")
         }
     } else if (inherits(file, "connection")) {
         con <- if(inherits(file, "gzfile") || inherits(file, "gzcon")) file
@@ -70,7 +73,7 @@ save <- function(..., list = character(),
         ascii <- opts$ascii
     if (missing(version)) version <- opts$version
     if (!is.null(version) && version < 2)
-        .Defunct(msg = "Use of save versions prior to 2 is defunct")
+        stop("Use of save versions prior to 2 is defunct", domain = NA)
 
     names <- as.character(substitute(list(...)))[-1L]
     if(missing(list) && !length(names))
@@ -147,7 +150,7 @@ save.image <- function (file = ".RData", version = NULL, ascii = FALSE,
     if (missing(version)) version <- opts$version
     ## before the cleanup below is set up: save() would not create 'outfile'
     if (!is.null(version) && version < 2)
-        .Defunct(msg = "Use of save versions prior to 2 is defunct")
+        stop("Use of save versions prior to 2 is defunct", domain = NA)
 
     if (safe) {
         ## find a temporary file name in the same directory so we can

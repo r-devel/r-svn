@@ -4700,20 +4700,25 @@ stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
 ## save(version = 1) and load() of the formats used before R 1.4.0 are defunct
 tf <- tempfile(fileext = ".rda")
 x <- 1
-stopifnot(inherits(tryCatch(save(x, file = tf, version = 1), error = identity),
-                   "defunctError"),
+isDefunct <- function(expr) {
+    e <- tryCatch(expr, error = identity)
+    inherits(e, "error") &&
+        grepl("prior to 2 is defunct", conditionMessage(e), fixed = TRUE)
+}
+stopifnot(isDefunct(save(x, file = tf, version = 1)),
+          isDefunct(do.call(save, list("x", file = tf, version = 1))),
           !file.exists(tf))
 for(magic in c("RDA1\n", "RDB1\n", "RDX1\n", "1971\n", "1977\n")) {
     writeBin(c(charToRaw(magic), raw(8)), tf)
     e <- tryCatch(compiler::loadcmp(tf), error = identity)
-    stopifnot(inherits(tryCatch(load(tf), error = identity), "defunctError"),
+    stopifnot(isDefunct(load(tf)),
               inherits(e, "error"),
               grepl("before R 1.4.0", conditionMessage(e), fixed = TRUE))
 }
 isCorrupt <- function(bytes) {
     writeBin(bytes, tf)
     e <- tryCatch(load(tf), error = identity)
-    inherits(e, "error") && !inherits(e, "defunctError") &&
+    inherits(e, "error") &&
         grepl("bad restore file magic number", conditionMessage(e), fixed = TRUE)
 }
 stopifnot(isCorrupt(charToRaw("not a save file")),
@@ -4723,8 +4728,7 @@ writeLines("keep", tf)
 src <- tempfile(fileext = ".R")
 writeLines("f <- function(x) x + 1", src)
 for(safe in c(TRUE, FALSE))
-    stopifnot(inherits(tryCatch(save.image(tf, version = 1, safe = safe),
-                                error = identity), "defunctError"))
+    stopifnot(isDefunct(save.image(tf, version = 1, safe = safe)))
 stopifnot(inherits(tryCatch(compiler::cmpfile(src, tf, version = 1),
                             error = identity), "error"),
           identical(readLines(tf), "keep"))
