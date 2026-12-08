@@ -33,13 +33,14 @@ load <- function (file, envir = parent.frame(), verbose = FALSE)
                 stop("input has been corrupted, with LF replaced by CR")
             ## Not a version 2 or higher magic number: the formats used
             ## before R 1.4.0 are defunct.
+            msg <- sprintf("file %s has magic number '%s'",
+                           sQuote(basename(file)),
+                           gsub("[\n\r]*", "", magic))
             if(grepl("^(RD[ABX]1|197[12567])\n", magic))
-                stop(sprintf("file %s has magic number '%s'\n",
-                             sQuote(basename(file)),
-                             gsub("[\n\r]*", "", magic)),
-                     "  ",
+                stop(msg, "\n  ",
                      "Use of save versions prior to 2 is defunct",
                      domain = NA)
+            warning(msg, domain = NA, call. = FALSE)
             ## these two are messages of the C code that read such files
             if(nchar(magic, "bytes") == 5L && startsWith(magic, "RD"))
                 stop("restore file may be from a newer version of R -- no data loaded",

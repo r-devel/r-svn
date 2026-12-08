@@ -4717,12 +4717,14 @@ for(magic in c("RDA1\n", "RDB1\n", "RDX1\n", "1971\n", "1977\n")) {
 }
 isCorrupt <- function(bytes) {
     writeBin(bytes, tf)
-    e <- tryCatch(load(tf), error = identity)
+    e <- tryCatch(suppressWarnings(load(tf)), error = identity)
     inherits(e, "error") &&
         grepl("bad restore file magic number", conditionMessage(e), fixed = TRUE)
 }
 stopifnot(isCorrupt(charToRaw("not a save file")),
-          isCorrupt(charToRaw("RDX2"))) # truncated after the format name
+          isCorrupt(charToRaw("RDX2")), # truncated after the format name
+          grepl("has magic number 'RDX2'",
+                tryCatch(load(tf), warning = conditionMessage), fixed = TRUE))
 ## an existing file survives a rejected version 1 save
 writeLines("keep", tf)
 src <- tempfile(fileext = ".R")
