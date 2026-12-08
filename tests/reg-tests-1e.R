@@ -4711,7 +4711,10 @@ stopifnot(isDefunct(save(x, file = tf, version = 1)),
 for(magic in c("RDA1\n", "RDB1\n", "RDX1\n", "1971\n", "1977\n")) {
     writeBin(c(charToRaw(magic), raw(8)), tf)
     e <- tryCatch(compiler::loadcmp(tf), error = identity)
-    stopifnot(isDefunct(load(tf)),
+    stopifnot(grepl("prior to 2 is defunct",
+                    tryCatch(load(tf), warning = conditionMessage), fixed = TRUE),
+              inherits(tryCatch(suppressWarnings(load(tf)), error = identity),
+                       "error"),
               inherits(e, "error"),
               grepl("before R 1.4.0", conditionMessage(e), fixed = TRUE))
 }
