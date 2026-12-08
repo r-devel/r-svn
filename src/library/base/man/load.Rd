@@ -41,8 +41,8 @@ load(file, envir = parent.frame(), verbose = FALSE)
   Loading from an earlier version gives an error about the
   \sQuote{magic number}: magic numbers \code{1971:1977} are from \R <
   0.99.0, and \code{RD[ABX]1} from \R 0.99.0 to \R 1.3.1.  These are all
-  defunct: such files need to be re-saved in a current format using
-  \R 4.6.x or earlier.
+  defunct: such files need to be loaded and re-saved in a current format
+  using a version of \R from 1.4.0 to 4.6.x.
 
   The \code{verbose} argument is mainly intended for debugging.  If it
   is \code{TRUE}, then as objects from the file are loaded, their
