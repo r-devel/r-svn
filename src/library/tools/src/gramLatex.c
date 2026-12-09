@@ -3124,6 +3124,12 @@ static int mkVerbEnv(void)
     	    xxungetc(*(--bp));    	    
 	RELEASE_SV(parseState.xxInVerbEnv);
     	parseState.xxInVerbEnv = NULL;
+    } else {
+	/* The input ended inside the environment: leave it, so that the
+	   next token is END_OF_INPUT and not one more (empty) VERB. */
+	xxungetc(c);
+	RELEASE_SV(parseState.xxInVerbEnv);
+	parseState.xxInVerbEnv = NULL;
     }
     	    
     PRESERVE_SV(yylval = mkString2(stext, bp - stext));
