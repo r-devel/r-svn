@@ -4703,18 +4703,20 @@ permRd <- function(txt) {
     on.exit(close(con))
     tools::parse_Rd(con, fragment = TRUE, permissive = TRUE)
 }
-txt <- "\\foo{}\\bar{x} \\baz{a \\emph{b}}{c} \\link[stats]{\\foo{x}}"
+txt <- "\\foo{}\\bar{x} \\baz{a \\emph{b}}{c} \\link[stats]{\\foo{\\bar{x}}}"
 rd <- permRd(txt)
+tags <- sapply(rd, attr, "Rd_tag")
 stopifnot(exprs = {
-    sapply(rd, attr, "Rd_tag") %in% c("TEXT", "\\emph", "\\link")
+    tags %in% c("TEXT", "\\emph", "\\link")
+    sapply(rd[[which(tags == "\\link")]], attr, "Rd_tag") == "TEXT"
     identical(paste(as.character(rd), collapse = ""), paste0(txt, "\n"))
     !is.null(attr(rd, "macros"))
 })
 ## \bar stayed "UNKNOWN", {c} stayed a "LIST", and the option of \link and
 ## the "macros" attribute were dropped in R <= 4.6.x
-rd <- permRd(strrep("\\foo{bar} ", 2000))
+system.time(rd <- permRd(strrep("\\foo{bar} ", 2000))) # 3 s in R <= 4.6.x
 stopifnot(length(rd) == 10000)
-## took time quadratic in the number of macros (seconds here) in R <= 4.6.x
+## took time quadratic in the number of macros in R <= 4.6.x
 
 
 
