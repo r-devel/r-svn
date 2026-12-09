@@ -219,42 +219,35 @@ deparseRdElement <- function(element, state)
 permissify <- function(Rd)
 {
     tags <- RdTags(Rd)
-    n <- length(tags)
-    isArg <- logical(n)
-    i <- 0L
-    while (i < n) {
-        i <- i + 1L
-        if (tags[i] == "UNKNOWN") {
-            Rd[[i]] <- tagged(Rd[[i]], "TEXT", utils::getSrcref(Rd[[i]]))
-            while (i < n) {
-                if (tags[i + 1L] == "LIST") {
-                    i <- i + 1L
-                    isArg[i] <- TRUE
-                    Rd[[i]] <- permissify(Rd[[i]])
-                } else if (tags[i + 1L] == "TEXT" && grepl("^ *$", Rd[[i + 1L]])) {
-                    i <- i + 1L
-                } else {
-                    break
-                }
+    oldattributes <- attributes(Rd)
+    isArg <- logical(length(tags))
+    i <- 0
+    while (i < length(tags)) {
+        i <- i+1
+   	if (tags[i] == "UNKNOWN") {
+   	    Rd[[i]] <- tagged(Rd[[i]], "TEXT", utils::getSrcref(Rd[[i]]))
+            while (i < length(tags)) {
+		if (tags[i+1] == "LIST") {
+		    Rd[[i+1]] <- c(
+                            list(tagged("{", "TEXT", utils::getSrcref(Rd[[i+1]]))),
+                            permissify(Rd[[i+1]]),
+                            list(tagged("}", "TEXT", utils::getSrcref(Rd[[i+1]]))))
+		    isArg[i+1] <- TRUE
+		    i <- i+1
+		} else if (tags[i+1] == "TEXT" && grepl("^ *$", Rd[[i+1]]))
+		    i <- i + 1
+		else
+		    break
             }
-        } else if (is.recursive(Rd[[i]])) {
+        } else if (is.recursive(Rd[[i]]))
             Rd[[i]] <- permissify(Rd[[i]])
-        }
     }
-
-    ## Splice all the arguments in one pass: growing Rd once per argument
-    ## takes time quadratic in the number of unknown macros.
+    ## Splice in the arguments in one pass: doing so one at a time takes
+    ## time quadratic in the number of unknown macros.
     if (any(isArg)) {
-        oldattributes <- attributes(Rd)
-        pieces <- lapply(Rd, list)
-        for (i in which(isArg)) {
-            srcref <- utils::getSrcref(Rd[[i]])
-            pieces[[i]] <- c(list(tagged("{", "TEXT", srcref)),
-                             Rd[[i]],
-                             list(tagged("}", "TEXT", srcref)))
-        }
-        Rd <- unlist(pieces, recursive = FALSE)
-        mostattributes(Rd) <- oldattributes
+        Rd[!isArg] <- lapply(Rd[!isArg], list)
+        Rd <- unlist(Rd, recursive = FALSE)
     }
+    mostattributes(Rd) <- oldattributes
     Rd
 }
