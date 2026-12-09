@@ -161,7 +161,7 @@ function(x, y, alternative = c("two.sided", "less", "greater"),
                        less = 1 - p,
                        greater = p)
 
-        if(conf.int && !exact) {
+        if(conf.int) {
             alpha <- 1 - conf.level
             ab2 <- function(sig, zq) {
                 r <- rank(c(x / sig, y))
