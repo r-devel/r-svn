@@ -668,7 +668,7 @@ local({
 ## halved its search interval onto 0 forever, never returning, in R <= 4.6.2
 
 
-## parse_Rd(permissive = TRUE) with unknown macros that take arguments
+## parse_Rd(permissive = TRUE) with unknown macros that take arguments -- PR#19410
 local({
     permRd <- function(txt) {
         con <- textConnection(txt)
