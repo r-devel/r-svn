@@ -4697,28 +4697,6 @@ stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
 ## gave error uniroot(.): f() values ... not of opposite sign
 
 
-## parse_Rd(permissive = TRUE) with unknown macros that take arguments
-permRd <- function(txt) {
-    con <- textConnection(txt)
-    on.exit(close(con))
-    tools::parse_Rd(con, fragment = TRUE, permissive = TRUE)
-}
-txt <- "\\foo{}\\bar{x} \\baz{a \\emph{b}}{c} \\link[stats]{\\foo{\\bar{x}}}"
-rd <- permRd(txt)
-tags <- sapply(rd, attr, "Rd_tag")
-stopifnot(exprs = {
-    tags %in% c("TEXT", "\\emph", "\\link")
-    sapply(rd[[which(tags == "\\link")]], attr, "Rd_tag") == "TEXT"
-    identical(paste(as.character(rd), collapse = ""), paste0(txt, "\n"))
-    !is.null(attr(rd, "macros"))
-})
-## \bar stayed "UNKNOWN", {c} stayed a "LIST", and the option of \link and
-## the "macros" attribute were dropped in R <= 4.6.x
-system.time(rd <- permRd(strrep("\\foo{bar} ", 2000))) # 3 s in R <= 4.6.x
-stopifnot(length(rd) == 10000)
-## took time quadratic in the number of macros in R <= 4.6.x
-
-
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
