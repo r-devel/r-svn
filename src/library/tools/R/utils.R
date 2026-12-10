@@ -752,13 +752,13 @@ function(db)
 ### ** .file_append_ensuring_LFs
 
 .file_append_ensuring_LFs <-
-function(file1, file2, enc = NA_character_)
+function(file1, file2, enc = NA_character_, lineFiles = file2)
 {
     if (!is.character(enc))
         enc <- as.character(enc)
     ## Use a fast version of file.append() that ensures LF between
     ## files.
-    .Call(C_codeFilesAppend, file1, file2, enc)
+    .Call(C_codeFilesAppend, file1, file2, enc, lineFiles)
 }
 
 ### ** .file_path_to_LaTeX_graphicspath
