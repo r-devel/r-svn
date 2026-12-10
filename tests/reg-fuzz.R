@@ -552,6 +552,18 @@ stopifnot(identical(attr(tt, "term.labels"), ":b"))
 ## wrote one byte past the label buffer in R <= 4.6.2 (visible under ASan)
 
 
+## axisTicks(log = TRUE) asked for less than one interval
+local({
+    axp <- c(1, 1e10, 1)
+    for(nint in c(0, 0.5, -1, NA))
+        assertErrV(grDevices::axisTicks(c(0, 10), log = TRUE, axp = axp, nint = nint))
+    stopifnot(all.equal(grDevices::axisTicks(c(0, 10), log = TRUE, axp = axp, nint = 5),
+                        10^seq(0, 10, by = 2), tolerance = 1e-14))
+})
+## nint = 0 was an integer division by zero, which ends R with an arithmetic
+## exception on x86_64, in R <= 4.6.2
+
+
 ## model.matrix() of a factor with codes that its contrast matrix has no row for
 local({
     o <- factor(c(1, 2, 3, 1, 2, 3), ordered = TRUE)
