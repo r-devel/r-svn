@@ -82,6 +82,11 @@ missingArgs <- function(args) {
     val
 }
 
+isFirstArgNameOK <- function(e, name) {
+    n <- names(e)[2]
+    is.null(n) || n == "" || n == name
+}
+
 
 ##
 ## Environment utilities
@@ -240,7 +245,8 @@ findLocals1 <- function(e, shadowed = character(0), cntxt, vars) {
                               else e[1],
                    "function" = character(0),
                    "~" = character(0),
-                   "local" = if (! v %in% shadowed && length(e) == 2)
+                   "local" = if (! v %in% shadowed && length(e) == 2 &&
+                                 isFirstArgNameOK(e, "expr"))
                                  NULL
                              else e[-1],
                    "expression" =,
@@ -2086,13 +2092,15 @@ cmpForBody <- function(callidx, body, ci, cb, cntxt) {
 ## Inline handlers for one and two argument primitives
 ##
 
-cmpPrim1 <- function(e, cb, op, cntxt) {
+cmpPrim1 <- function(e, cb, op, cntxt, argname = NULL) {
     if (dots.or.missing(e[-1]))
         cmpBuiltin(e, cb, cntxt)
     else if (length(e) != 2) {
         notifyWrongArgCount(e[[1]], cntxt, loc = cb$savecurloc())
         cmpBuiltin(e, cb, cntxt)
     }
+    else if (! is.null(argname) && ! isFirstArgNameOK(e, argname))
+        cmpBuiltin(e, cb, cntxt)
     else {
         ncntxt <- make.nonTailCallContext(cntxt)
         cmp(e[[2]], cb, ncntxt);
@@ -2154,10 +2162,10 @@ setInlineHandler("^", function(e, cb, cntxt)
     cmpPrim2(e, cb, EXPT.OP, cntxt))
 
 setInlineHandler("exp", function(e, cb, cntxt)
-    cmpPrim1(e, cb, EXP.OP, cntxt))
+    cmpPrim1(e, cb, EXP.OP, cntxt, "x"))
 
 setInlineHandler("sqrt", function(e, cb, cntxt)
-    cmpPrim1(e, cb, SQRT.OP, cntxt))
+    cmpPrim1(e, cb, SQRT.OP, cntxt, "x"))
 
 setInlineHandler("log", function(e, cb, cntxt) {
     if (dots.or.missing(e) || ! is.null(names(e)) ||
@@ -2199,6 +2207,8 @@ cmpMath1 <- function(e, cb, cntxt) {
         notifyWrongArgCount(e[[1]], cntxt, loc = cb$savecurloc())
         cmpBuiltin(e, cb, cntxt)
     }
+    else if (! isFirstArgNameOK(e, "x"))
+        cmpBuiltin(e, cb, cntxt)
     else {
         name <- as.character(e[[1]])
         idx <- match(name, math1funs) - 1
@@ -2430,7 +2440,7 @@ setInlineHandler("$", function(e, cb, cntxt) {
 ##
 
 setInlineHandler("local", function(e, cb, cntxt) {
-    if (length(e) == 2) {
+    if (length(e) == 2 && isFirstArgNameOK(e, "expr")) {
         ee <- as.call(list(as.call(list(
             as.name("function"), NULL, e[[2]], NULL))))
         cmp(ee, cb, cntxt)
@@ -2463,7 +2473,7 @@ setInlineHandler("return", function(e, cb, cntxt) {
 ##
 
 cmpIs <- function(op, e, cb, cntxt) {
-    if (anyDots(e) || length(e) != 2)
+    if (anyDots(e) || length(e) != 2 || ! isFirstArgNameOK(e, "x"))
         cmpBuiltin(e, cb, cntxt)
     else {
         ## **** check that the function is a builtin somewhere??
@@ -2630,10 +2640,9 @@ findActionIndex <- function(name, nm, miss) {
 }
 
 setInlineHandler("switch", function(e, cb, cntxt) {
-    if (length(e) < 2 || anyDots(e))
+    if (length(e) < 2 || anyDots(e) || ! isFirstArgNameOK(e, "EXPR"))
         cmpSpecial(e, cb, cntxt)
     else {
-        ## **** check name on EXPR, if any, partially matches EXPR?
         expr <- e[[2]]
         cases <-e[-c(1, 2)]
 
@@ -2787,10 +2796,10 @@ setInlineHandler(":", function(e, cb, cntxt)
     cmpPrim2(e, cb, COLON.OP, cntxt))
 
 setInlineHandler("seq_along", function(e, cb, cntxt)
-    cmpPrim1(e, cb, SEQALONG.OP, cntxt))
+    cmpPrim1(e, cb, SEQALONG.OP, cntxt, "along.with"))
 
 setInlineHandler("seq_len", function(e, cb, cntxt)
-    cmpPrim1(e, cb, SEQLEN.OP, cntxt))
+    cmpPrim1(e, cb, SEQLEN.OP, cntxt, "length.out"))
 
 
 ##
