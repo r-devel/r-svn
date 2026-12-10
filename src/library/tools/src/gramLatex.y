@@ -720,9 +720,7 @@ static SEXP ParseLatex(ParseStatus *status, SEXP srcfile)
     RELEASE_SV(parseState.Value);
     UNPROTECT(1); /* parseState.mset */
     
-    if (*status == PARSE_ERROR)
-	error("%s", ParseErrorMsg);
-
+    /* parseLatex() signals a parse error, once it has called PopState() */
     return parseState.Value;
 }
 
@@ -1103,6 +1101,7 @@ static int mkVerb2(const char *s, int c)
 	char buffer[PARSE_ERROR_SIZE];
 	snprintf(buffer, sizeof(buffer), "unexpected '}'\n'%s' has no argument", macro);
 	yyerror(buffer);
+	if(st1) free(st1);
 	return ERROR;
     } else if (c != '{') { /* it's a one-character argument */
 	TEXT_PUSH(c);
@@ -1119,6 +1118,7 @@ static int mkVerb2(const char *s, int c)
 	char buffer[PARSE_ERROR_SIZE];
 	snprintf(buffer, sizeof(buffer), "unexpected END_OF_INPUT\n'%s' is still open", macro);
 	yyerror(buffer);
+	if(st1) free(st1);
 	return ERROR;
     } else
 	TEXT_PUSH(c);
