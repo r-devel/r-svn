@@ -242,6 +242,11 @@ attribute_hidden SEXP do_agrep(SEXP call, SEXP op, SEXP args, SEXP env)
 	    rc = tre_regaexec(&reg, s, &match, params, 0);
 	    vmaxset(vmax);
 	}
+	if(rc == REG_ESPACE) {
+	    tre_regfree(&reg);
+	    error(_("out of memory in regexp matching for element %d"),
+		  (int) i + 1);
+	}
 	if(rc == REG_OK) {
 	    LOGICAL(ind)[i] = 1;
 	    nmatches++;
@@ -668,6 +673,12 @@ attribute_hidden SEXP do_adist(SEXP call, SEXP op, SEXP args, SEXP env)
 					  &match, params, 0);
 			vmaxset(vmax);
 		    }
+		    if(rc == REG_ESPACE) {
+			if(opt_counts)
+			    free(pmatch);
+			tre_regfree(&reg);
+			error(_("out of memory in regexp matching"));
+		    }
 		    if(rc == REG_OK) {
 			ANS(i, j) = (double) match.cost;
 			if(opt_counts) {
@@ -879,6 +890,12 @@ attribute_hidden SEXP do_aregexec(SEXP call, SEXP op, SEXP args, SEXP env)
 		rc = tre_regaexec(&reg, t,
 				  &match, params, 0);
 		vmaxset(vmax);
+	    }
+	    if(rc == REG_ESPACE) {
+		free(pmatch);
+		tre_regfree(&reg);
+		error(_("out of memory in regexp matching for element %d"),
+		      (int) i + 1);
 	    }
 	    if(rc == REG_OK) {
 		PROTECT(matchpos = allocVector(INTSXP, nmatch));
