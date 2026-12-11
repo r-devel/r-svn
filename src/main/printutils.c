@@ -79,7 +79,7 @@
 #endif
 
 #ifdef Win32
-#include <trioremap.h>
+#include <winprintf.h>
 #endif
 #ifndef min
 #define min(a, b) (((a)<(b))?(a):(b))
