@@ -2554,6 +2554,43 @@ setInlineHandler("return", function(e, cb, cntxt) {
 @ 
 
 
+\subsection{The [[quote]] function}
+A call to [[quote]] returns its argument without evaluating it, so the
+value of the call is known at compile time.  If the argument is a
+symbol then the value is loaded as a constant.  This avoids a
+[[SPECIAL]] call for expressions like
+\begin{verbatim}
+identical(x, quote(expr = ))
+\end{verbatim}
+where the argument of [[quote]] is the empty symbol that marks a
+missing argument.
+
+Other arguments are not loaded as constants.  The constant pool keeps
+one copy of constants that are identical, so the value of the call
+could then be a different object than the argument: an identical one
+from elsewhere in the code, or a call that the compiled code also uses
+itself and that the interpreter marks when it runs it.  A symbol has
+no copies.  A [[SPECIAL]] call returns the argument stored in the
+[[quote]] call itself.
+
+Calls with [[...]], which return the symbol [[...]], and calls that
+will produce runtime errors or might produce a partial matching
+warning, that is calls with fewer or more than one argument or with an
+argument name other than [[expr]], are compiled as generic [[SPECIAL]]
+calls as well.
+<<inlining handler for [[quote]] function>>=
+setInlineHandler("quote", function(e, cb, cntxt) {
+    if (anyDots(e) || length(e) != 2 ||
+        ! (is.null(names(e)) || names(e)[[2]] %in% c("", "expr")) ||
+        typeof(e[[2]]) != "symbol")
+        cmpSpecial(e, cb, cntxt)
+    else
+        cmpConst(e[[2]], cb, cntxt)
+    TRUE
+})
+@
+
+
 \section{Branching and labels}
 The code generated so far is straight line code without conditional or
 unconditional branches.  To implement conditional evaluation
@@ -3600,11 +3637,80 @@ cmpSimpleInternal <- function(e, cb, cntxt) {
 safeBaseInternals <- c("atan2", "besselY", "beta", "choose",
                        "drop", "inherits", "is.vector", "lbeta", "lchoose",
                        "nchar", "polyroot", "typeof", "vector", "which.max",
-                       "which.min", "is.loaded", "identical",
+                       "which.min", "is.loaded",
                        "match", "rep.int", "rep_len")
 
 for (i in safeBaseInternals) setInlineHandler(i,  cmpSimpleInternal)
 @ %def safeBaseInternals
+
+The [[identical]] function is also a simple wrapper around a
+[[.Internal]] call, but most of its arguments are options that are
+rarely given.  Compiling
+\begin{verbatim}
+identical(x, y)
+\end{verbatim}
+as a [[.Internal]] call means allocating a list of nine arguments and
+decoding seven option values on every call, and this costs much more
+than a comparison that is often settled by looking at the addresses or
+the types of the two values.  The [[IDENTICAL]] instruction therefore
+implements the comparison with the default option values: it replaces
+the two values on top of the stack by the result.  A call that leads
+to different option values is compiled as a [[.Internal]] call.
+<<[[cmpIdentical]] function>>=
+cmpIdentical <- function(e, cb, cntxt) {
+    if (anyDots(e))
+        return(FALSE)
+    name <- as.character(e[[1]])
+    def <- findFunDef(name, cntxt)
+    if (! checkCall(def, e, NULL))
+        return(FALSE)
+    call <- inlineSimpleInternalCall(e, def)
+    if (is.null(call))
+        return(FALSE)
+    args <- as.list(call[[2]][-1])
+    if (dots.or.missing(args[1:2]) ||
+        ! identical(args[-(1:2)], identicalDefaultOptions))
+        cmpDotInternalCall(call, cb, cntxt)
+    else {
+        needInc <- typeof(args[[2]]) %in% c("symbol", "language")
+        ncntxt <- make.nonTailCallContext(cntxt)
+        cmp(args[[1]], cb, ncntxt)
+        if (needInc)
+            cb$putcode(INCLNK.OP)
+        ncntxt <- make.argContext(cntxt)
+        cmp(args[[2]], cb, ncntxt)
+        if (needInc)
+            cb$putcode(DECLNK.OP)
+        cb$putcode(IDENTICAL.OP)
+        if (cntxt$tailcall)
+            cb$putcode(RETURN.OP)
+        TRUE
+    }
+}
+@ %def cmpIdentical
+The [[.Internal]] call keeps a link to each argument value in its
+argument list.  Here the first value waits on the stack while the
+second one is computed, and that computation, or a promise it forces,
+may release the last reference to the first value and then reuse it
+for a result, as in
+\begin{verbatim}
+identical(x, x + { x <- NULL; 1 })
+\end{verbatim}
+[[INCLNK]] and [[DECLNK]] instructions therefore protect the first
+value unless the second argument is a constant.
+
+The option values are taken from the [[.Internal]] call produced by
+[[inlineSimpleInternalCall]], so it does not matter whether they come
+from the defaults in the definition of [[identical]] or are given in
+the call.  They are compared to the values the [[IDENTICAL]]
+instruction is written for, which means that a change to the
+definition of [[identical]] turns the instruction off until the two
+agree again.
+<<inline handler for [[identical]]>>=
+identicalDefaultOptions <- list(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE)
+
+setInlineHandler("identical", cmpIdentical)
+@ %def identicalDefaultOptions
 
 %% **** nextn would also be OK with a broader definition of 'safe'
 <<inline safe simple [[.Internal]] functions from [[stats]]>>=
@@ -6170,6 +6276,7 @@ DECLNK.OP <- 125
 DECLNK_N.OP <- 126
 INCLNKSTK.OP <- 127
 DECLNKSTK.OP <- 128
+IDENTICAL.OP <- 129
 @ 
 
 \subsection{Instruction argument counts and names}
@@ -6303,7 +6410,8 @@ INCLNK.OP = 0,
 DECLNK.OP = 0,
 DECLNK_N.OP = 1,
 INCLNKSTK.OP = 0,
-DECLNKSTK.OP = 0
+DECLNKSTK.OP = 0,
+IDENTICAL.OP = 0
 )
 @ 
 
@@ -6694,6 +6802,13 @@ Opcodes.names <- names(Opcodes.argc)
 
 
 ##
+## Inline handler for the quote() function
+##
+
+<<inlining handler for [[quote]] function>>
+
+
+##
 ## Inline handlers for the family of is.xyz primitives
 ##
 
@@ -6724,6 +6839,10 @@ Opcodes.names <- names(Opcodes.argc)
 <<[[cmpSimpleInternal]] function>>
 
 <<inline safe simple [[.Internal]] functions from [[base]]>>
+
+<<[[cmpIdentical]] function>>
+
+<<inline handler for [[identical]]>>
 
 <<inline safe simple [[.Internal]] functions from [[stats]]>>
 

@@ -654,7 +654,8 @@ INCLNK.OP = 0,
 DECLNK.OP = 0,
 DECLNK_N.OP = 1,
 INCLNKSTK.OP = 0,
-DECLNKSTK.OP = 0
+DECLNKSTK.OP = 0,
+IDENTICAL.OP = 0
 )
 
 Opcodes.names <- names(Opcodes.argc)
@@ -788,6 +789,7 @@ DECLNK.OP <- 125
 DECLNK_N.OP <- 126
 INCLNKSTK.OP <- 127
 DECLNKSTK.OP <- 128
+IDENTICAL.OP <- 129
 
 
 ##
@@ -2459,6 +2461,21 @@ setInlineHandler("return", function(e, cb, cntxt) {
 
 
 ##
+## Inline handler for the quote() function
+##
+
+setInlineHandler("quote", function(e, cb, cntxt) {
+    if (anyDots(e) || length(e) != 2 ||
+        ! (is.null(names(e)) || names(e)[[2]] %in% c("", "expr")) ||
+        typeof(e[[2]]) != "symbol")
+        cmpSpecial(e, cb, cntxt)
+    else
+        cmpConst(e[[2]], cb, cntxt)
+    TRUE
+})
+
+
+##
 ## Inline handlers for the family of is.xyz primitives
 ##
 
@@ -2600,10 +2617,45 @@ cmpSimpleInternal <- function(e, cb, cntxt) {
 safeBaseInternals <- c("atan2", "besselY", "beta", "choose",
                        "drop", "inherits", "is.vector", "lbeta", "lchoose",
                        "nchar", "polyroot", "typeof", "vector", "which.max",
-                       "which.min", "is.loaded", "identical",
+                       "which.min", "is.loaded",
                        "match", "rep.int", "rep_len")
 
 for (i in safeBaseInternals) setInlineHandler(i,  cmpSimpleInternal)
+
+cmpIdentical <- function(e, cb, cntxt) {
+    if (anyDots(e))
+        return(FALSE)
+    name <- as.character(e[[1]])
+    def <- findFunDef(name, cntxt)
+    if (! checkCall(def, e, NULL))
+        return(FALSE)
+    call <- inlineSimpleInternalCall(e, def)
+    if (is.null(call))
+        return(FALSE)
+    args <- as.list(call[[2]][-1])
+    if (dots.or.missing(args[1:2]) ||
+        ! identical(args[-(1:2)], identicalDefaultOptions))
+        cmpDotInternalCall(call, cb, cntxt)
+    else {
+        needInc <- typeof(args[[2]]) %in% c("symbol", "language")
+        ncntxt <- make.nonTailCallContext(cntxt)
+        cmp(args[[1]], cb, ncntxt)
+        if (needInc)
+            cb$putcode(INCLNK.OP)
+        ncntxt <- make.argContext(cntxt)
+        cmp(args[[2]], cb, ncntxt)
+        if (needInc)
+            cb$putcode(DECLNK.OP)
+        cb$putcode(IDENTICAL.OP)
+        if (cntxt$tailcall)
+            cb$putcode(RETURN.OP)
+        TRUE
+    }
+}
+
+identicalDefaultOptions <- list(TRUE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE)
+
+setInlineHandler("identical", cmpIdentical)
 
 safeStatsInternals <- c("dbinom", "dcauchy", "dgeom", "dhyper", "dlnorm",
                         "dlogis", "dnorm", "dpois", "dunif", "dweibull",

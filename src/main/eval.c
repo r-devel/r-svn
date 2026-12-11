@@ -4539,7 +4539,7 @@ int DispatchGroup(const char* group, SEXP call, SEXP op, SEXP args, SEXP rho,
 }
 
 /* start of bytecode section */
-static int R_bcVersion = 12;
+static int R_bcVersion = 13;
 static int R_bcMinVersion = 9;
 
 static SEXP R_AddSym = NULL;
@@ -4751,6 +4751,7 @@ enum {
   DECLNK_N_OP,
   INCLNKSTK_OP,
   DECLNKSTK_OP,
+  IDENTICAL_OP,
   OPCOUNT
 };
 
@@ -6251,6 +6252,27 @@ static int tryAssignDispatch(char *generic, SEXP call, SEXP lhs, SEXP rhs,
   NEXT(); \
 } while (0)
 #define isNumericOnly(x) (isNumeric(x) && ! isLogical(x))
+
+/* identical(x, y) with the default options, for two stack operands */
+static R_INLINE Rboolean bcIdentical(R_bcstack_t *sx, R_bcstack_t *sy)
+{
+    if (sx->tag == sy->tag && (sx->tag == INTSXP || sx->tag == LGLSXP))
+	return sx->u.ival == sy->u.ival;
+
+    SEXP x = GETSTACK_PTR(sx);
+    SEXP y = GETSTACK_PTR(sy);
+    if (x == y)
+	return TRUE;
+
+    /* NULL is the only value of its type, and a symbol or an
+       environment is identical only to itself. This settles a
+       comparison against R_NilValue or R_MissingArg without a call. */
+    SEXPTYPE type = TYPEOF(x);
+    if (type != TYPEOF(y) || type == SYMSXP || type == ENVSXP)
+	return FALSE;
+
+    return R_compute_identical(x, y, IDENT_USE_CLOENV);
+}
 
 #ifdef BC_PROFILING
 #define NO_CURRENT_OPCODE -1
@@ -8737,6 +8759,15 @@ static SEXP bcEval_loop(struct bcEval_locals *ploc)
 	  DECLNK_stack(ptop);
 	  R_BCNodeStackTop[-2] = R_BCNodeStackTop[-1];
 	  R_BCNodeStackTop--;
+	  NEXT();
+      }
+    OP(IDENTICAL, 0):
+      {
+	  Rboolean value = bcIdentical(R_BCNodeStackTop - 2,
+				       R_BCNodeStackTop - 1);
+	  R_BCNodeStackTop--;
+	  SETSTACK_LOGICAL(-1, value);
+	  R_Visible = TRUE;
 	  NEXT();
       }
     LASTOP;
