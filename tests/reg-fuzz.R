@@ -705,6 +705,33 @@ local({
 ## forever, never returning, in R <= 4.6.2
 
 
+## read.dcf() with many continuation lines in a field
+local({
+    n <- 50000L
+    more <- rep_len(c("b", "cc ", ".", "\tddd"), n)
+    txt <- c("A: a", paste0(" ", more), "#comment", " e", "B:", " f", " .", " g",
+             "A: h", " i", "", "A: j", " k")
+    writeLines(txt, tf <- tempfile()); on.exit(unlink(tf))
+    print(system.time(d <- read.dcf(tf))) # ~ 0.03 s *after* patch; was ~ 2.4 sec
+    print(system.time(k <- read.dcf(tf, keep.white = "A")))
+    stopifnot(identical(dim(d), c(2L, 2L)),
+              identical(d[, "B"], c("f\n\ng", NA)),
+              identical(d[, "A"], c("h\ni", "j\nk")),
+              identical(k[, "A"], c("h\n i", "j\n k")))
+    ## the first value of A, before it was given again
+    d1 <- read.dcf(tf, fields = "A", all = TRUE)$A[[1L]]
+    folded <- sub("^\\.$", "", sub("^[ \t]+", "", sub("[ \t]+$", "", more)))
+    stopifnot(identical(d1, c(paste(c("a", folded, "e"), collapse = "\n"), "h\ni")))
+    writeLines(txt[1:(n + 1L)], tf)
+    stopifnot(identical(read.dcf(tf)[[1L, "A"]],
+                        paste(c("a", folded), collapse = "\n")),
+              identical(read.dcf(tf, keep.white = "A")[[1L, "A"]],
+                        paste(c("a", sub("^ \\.$", "", paste0(" ", more))), collapse = "\n")))
+})
+## copied, checked and hashed the whole value for each continuation line,
+## so took time quadratic in their number, in R <= 4.6.2
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

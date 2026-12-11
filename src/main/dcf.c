@@ -42,8 +42,7 @@ static void transferVector(SEXP s, SEXP t);
    The escaping is done with utf8Valid()'s rules rather than by iconv():
    glibc and libiconv pass 4-byte sequences above U+10FFFF through,
    which utf8Valid() rejects, so an iconv() round trip could leave the
-   result invalid and do_readDCF() would then re-encode the whole field
-   value for every further continuation line. */
+   result invalid. */
 static SEXP mkCharUTF8sub(const char *s)
 {
     if (utf8Valid(s))
@@ -130,9 +129,17 @@ static char *Rconn_getline2(Rconnection con, char *buf, int bufsize)
 
 attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 {
-    int nwhat, nret, nc, nr, m, k, lastm, need, i, n_eblanklines = 0;
+    int nwhat, nret, nc, nr, m, k, lastm, i, n_eblanklines = 0;
     bool blank_skip, field_skip = false;
-    int whatlen, dynwhat, buflen = 8096; // was 100, but that re-alloced often
+    int whatlen, dynwhat;
+    size_t need, buflen = 8096; // was 100, but that re-alloced often
+    /* A field with continuation lines is assembled in buf and stored in
+       retval when it ends: 'pending' is its index there, or -1, and
+       'vallen' the length assembled.  Storing it after each line would
+       copy, check and hash the value so far every time, which made a
+       field's cost quadratic in its number of lines. */
+    int pending = -1;
+    size_t vallen = 0;
     char *line, *buf = NULL;
     regex_t blankline, contline, trailblank, regline, eblankline;
     regmatch_t regmatch[1];
@@ -211,6 +218,10 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 	    /* A blank line.  The first one after a record ends a new
 	     * record, subsequent ones are skipped */
 	    if(!blank_skip) {
+		if(pending >= 0) {
+		    SET_STRING_ELT(retval, pending, mkCharUTF8sub(buf));
+		    pending = -1;
+		}
 		k++;
 		if(k > nret - 1){
 		    nret *= 2;
@@ -240,8 +251,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 			  line);
 		}
 		if(lastm >= 0) {
-		    need = (int) strlen(CHAR(STRING_ELT(retval,
-							lastm + nwhat * k))) + 2;
+		    size_t linelen = 0;
 		    if(tre_regexecb(&eblankline, line, 0, NULL, 0) == 0) {
 			is_eblankline = true;
 			if(field_fold) {
@@ -259,32 +269,50 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 			} else {
 			    offset = 0;
 			}
-			need += (int) strlen(line + offset) + n_eblanklines;
+			linelen = strlen(line + offset);
 		    }
+		    /* The field's first continuation line starts from the
+		       value stored for the field line. */
+		    const char *value = (pending >= 0) ? NULL :
+			CHAR(STRING_ELT(retval, lastm + nwhat * k));
+		    if(value)
+			vallen = strlen(value);
+		    need = vallen + n_eblanklines + linelen + 2;
 		    if(buflen < need) {
-			/* on failure, dcf_cleanup() frees the old buffer */
+			/* At least double it, so that all the appending
+			   to a field is linear in its size.  On failure,
+			   dcf_cleanup() frees the old buffer */
+			if(need < 2 * buflen)
+			    need = 2 * buflen;
 			char *tmp = (char *) realloc(buf, need);
 			if(!tmp)
 			    error(_("could not allocate memory for 'read.dcf'"));
 			buf = tmp;
 			buflen = need;
 		    }
-		    strcpy(buf, CHAR(STRING_ELT(retval, lastm + nwhat * k)));
-		    if(strlen(buf) || !field_fold)
-			strcat(buf, "\n");
-		    if(!is_eblankline) {
-			if(n_eblanklines > 0) {
-			    for(i = 0; i < n_eblanklines; i++) {
-				strcat(buf, "\n");
-			    }
-			    n_eblanklines = 0;
-			}
-			strcat(buf, line + offset);
+		    if(value) {
+			memcpy(buf, value, vallen);
+			pending = lastm + nwhat * k;
 		    }
-		    SET_STRING_ELT(retval, lastm + nwhat * k, mkCharUTF8sub(buf));
+		    if(vallen || !field_fold)
+			buf[vallen++] = '\n';
+		    if(!is_eblankline) {
+			for(i = 0; i < n_eblanklines; i++)
+			    buf[vallen++] = '\n';
+			n_eblanklines = 0;
+			memcpy(buf + vallen, line + offset, linelen);
+			vallen += linelen;
+		    }
+		    buf[vallen] = '\0';
 		}
 	    } else {
 		if(tre_regexecb(&regline, line, 1, regmatch, 0) == 0) {
+		    /* A new field ends the one being assembled, and may
+		       reallocate retval and use buf for its name. */
+		    if(pending >= 0) {
+			SET_STRING_ELT(retval, pending, mkCharUTF8sub(buf));
+			pending = -1;
+		    }
 		    for(m = 0; m < nwhat; m++){
 			whatlen = (int) strlen(CHAR(STRING_ELT(what, m)));
 			if(strlen(line) > whatlen &&
@@ -341,7 +369,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 			PROTECT(fold_excludes);
 			PROTECT(retval);
 			/* Make sure enough space was used */
-			need = (int) (Rf_strchr(line, ':') - line + 1);
+			need = (size_t) (Rf_strchr(line, ':') - line + 1);
 			if(buflen < need){
 			    char *tmp = (char *) realloc(buf, need);
 			    if(!tmp)
@@ -380,6 +408,8 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 	    }
 	}
     }
+    if(pending >= 0)
+	SET_STRING_ELT(retval, pending, mkCharUTF8sub(buf));
     vmaxset(vmax);
     endcontext(&cntxt);
     dcf_cleanup(&di);
