@@ -114,6 +114,13 @@ SEXP CreateAtVector(double axp[], const double usr[], int nint, Rboolean logflag
 			"usr[0] = %g > %g = usr[1] !", umin, umax);
 	    }
 	}
+	/* axisTicks() passes 10^usr, which can overflow, and the loops for
+	   n = 2, 3 below end only when dn > umax */
+	if (!R_FINITE(umin) || !R_FINITE(umax) ||
+	    !R_FINITE(axp[0]) || !R_FINITE(axp[1]))
+	    error("log - axis(), 'at' creation: non-finite {xy}axp or usr;\n"
+		  "	 axp[0:1]=(%g,%g), usr[0:1]=(%g,%g)",
+		  axp[0],axp[1], umin,umax);
 	/* allow a fuzz (iff we don't under-/over-flow) since we will do things like 0.2*dn >= umin */
 	dn = 1 - 1e-12; if(fabs(umin*dn) >     0.  ) umin *= dn;
 	dn = 1 + 1e-12; if(fabs(umax*dn) <= DBL_MAX) umax *= dn;

@@ -668,6 +668,24 @@ local({
 ## halved its search interval onto 0 forever, never returning, in R <= 4.6.2
 
 
+## axisTicks(log = TRUE) and axTicks() with limits that overflow or are NaN
+local({
+    for(n in 1:3)
+        assertErrV(grDevices::axisTicks(c(0, 400), log = TRUE, axp = c(1, 10, n)))
+    assertErrV(grDevices::axisTicks(c(0, NaN), log = TRUE, axp = c(1, 10, 2)))
+    assertErrV(grDevices::axisTicks(c(0, 1), log = TRUE, axp = c(NaN, 10, 3)))
+    assertErrV(graphics::axTicks(1, axp = c(1, 10, 3), usr = c(0, 400), log = TRUE,
+                                 nintLog = 5))
+    stopifnot(identical(grDevices::axisTicks(c(-0.2, 1.2), log = TRUE, axp = c(1, 10, 3)),
+                        c(1, 2, 5, 10)),
+              all.equal(grDevices::axisTicks(c(306, 308.25), log = TRUE,
+                                             axp = c(1e306, 1e308, 2)),
+                        c(1e306, 5e306, 1e307, 5e307, 1e308), tolerance = 1e-14))
+})
+## counted ticks up to an infinite limit forever, never returning, unless
+## axp[3] was 1, in R <= 4.6.2
+
+
 ## non-central qchisq() with a subnormal quantile
 local({
     q <- c(qchisq(1e-157, df = 1, ncp = 0),
