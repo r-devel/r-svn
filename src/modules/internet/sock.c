@@ -220,8 +220,9 @@ int Sock_init(void)
     return 0;
 }
 
-/* open a socket for listening */
-int Sock_open(Sock_port_t port, int blocking, Sock_error_t perr)
+/* open a socket for listening, on all local addresses when host is NULL */
+int Sock_open(Sock_port_t port, const char *host, int blocking,
+	      Sock_error_t perr)
 {
     SOCKET sock, status;
     struct sockaddr_in server;
@@ -255,7 +256,19 @@ int Sock_open(Sock_port_t port, int blocking, Sock_error_t perr)
 	return Sock_error(perr, R_socket_errno(), 0);
     }
     server.sin_family = AF_INET;
-    server.sin_addr.s_addr = INADDR_ANY;
+    if (host == NULL) {
+	server.sin_addr.s_addr = INADDR_ANY;
+    } else {
+	/* bind() then fails when the port is in use at this address */
+	struct hostent *hp = R_gethostbyname(host);
+
+	if (hp == NULL) {
+	    R_close_socket(sock);
+	    return Sock_error(perr, R_socket_errno(), 0);
+	}
+	memcpy((char *)&server.sin_addr, hp->h_addr_list[0],
+	       sizeof(server.sin_addr));
+    }
     server.sin_port = htons((short)port);
 
 #ifndef Win32

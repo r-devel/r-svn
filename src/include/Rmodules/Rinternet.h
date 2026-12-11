@@ -30,7 +30,7 @@ typedef Rconnection (*R_NewUrlRoutine)(const char *description, const char * con
 typedef Rconnection (*R_NewSockRoutine)(const char *host, int port, int server,
                                         int serverfd, const char * const mode,
                                         int timeout, int options);
-typedef Rconnection (*R_NewServSockRoutine)(int port);
+typedef Rconnection (*R_NewServSockRoutine)(int port, const char *host);
 
 typedef void   (*R_SockOpenRoutine)(int *port);
 typedef void   (*R_SockListenRoutine)(int *sockp, char **buf, int *len);
