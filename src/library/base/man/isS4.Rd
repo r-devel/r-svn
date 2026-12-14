@@ -45,7 +45,7 @@ asS3(object, flag = TRUE, complete = TRUE)
 
   The flag cannot be turned on for \code{NULL}, a symbol or a
   \link{primitive} function, which cannot have attributes either:
-  \code{asS4} signals an error for these.
+  \code{asS4} returns these unchanged.
 
   \code{isS4} is \link{primitive}.
 }

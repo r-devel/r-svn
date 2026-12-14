@@ -1855,16 +1855,16 @@ SEXP asS4(SEXP s, Rboolean flag, int complete)
     if(flag == IS_S4_OBJECT(s))
 	return s;
     if(flag) {
-	/* As for attributes (installAttrib): these are never duplicated,
-	   so the flag would be set for every use in the session. */
+	/* These are never duplicated, so the flag would be set for every
+	   use in the session.  Not an error: methods:::.InitBasicClasses()
+	   and setClass() pass such objects as class prototypes. */
 	switch(TYPEOF(s)) {
 	case NILSXP:
 	case SYMSXP:
 	case BUILTINSXP:
 	case SPECIALSXP:
 	case CHARSXP:
-	    error(_("cannot set the S4 flag on an object of type '%s'"),
-		  R_typeToChar(s));
+	    return s;
 	default:
 	    break;
 	}
