@@ -29,6 +29,7 @@
 #include <Internal.h>
 #include <R_ext/Altrep.h>
 #include <R_ext/Itermacros.h>
+#include "RBufferUtils.h"
 
 /* inline version of function R_NaN_is_R_NA defined in arithmetic.c */
 /* may not be needed if LTO is enabled */
@@ -1320,11 +1321,18 @@ static SEXP match_transform(SEXP s, SEXP env)
     return duplicate(s);
 }
 
+static void asUTF8_cleanup(void *data)
+{
+    R_FreeStringBuffer((R_StringBuffer *) data);
+}
+
 /* assumes that x does not have any element in bytes encoding */
 static SEXP asUTF8(SEXP x)
 {
     R_xlen_t nx = xlength(x);
     SEXP ux = NULL;
+    R_StringBuffer cbuff = {NULL, 0, MAXELTSIZE};
+    RCNTXT cntxt;
     for(R_xlen_t i = 0; i < nx; i++) {
 	SEXP xi = STRING_ELT(x, i);
 	if ((xi != NA_STRING) && !IS_ASCII(xi) && !IS_UTF8(xi)) {
@@ -1332,12 +1340,28 @@ static SEXP asUTF8(SEXP x)
 		ux = PROTECT(allocVector(STRSXP, nx));
 		for(R_xlen_t j = 0; j < i; j++)
 		    SET_STRING_ELT(ux, j, STRING_ELT(x, j));
+		xi = STRING_ELT(x, i);
+		begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv,
+			     R_BaseEnv, R_NilValue, R_NilValue);
+		cntxt.cend = &asUTF8_cleanup;
+		cntxt.cenddata = &cbuff;
 	    }
-	    SET_STRING_ELT(ux, i, mkCharCE(translateCharUTF8(xi), CE_UTF8));
+	    size_t len;
+	    const char *s = translateCharUTF8Buf(xi, &cbuff, &len);
+	    if (len > INT_MAX)
+		error("R character strings are limited to 2^31-1 bytes");
+	    if (s == CHAR(xi)) {
+		PROTECT(xi);
+		SET_STRING_ELT(ux, i, mkCharLenCE(s, (int) len, CE_UTF8));
+		UNPROTECT(1);
+	    } else
+		SET_STRING_ELT(ux, i, mkCharLenCE(s, (int) len, CE_UTF8));
 	} else if (ux)
 	    SET_STRING_ELT(ux, i, xi);
     }
     if (ux) {
+	endcontext(&cntxt);
+	R_FreeStringBuffer(&cbuff);
 	UNPROTECT(1);
 	return ux;
     } else

@@ -118,6 +118,7 @@
 #include <R_ext/RS.h>		/* R_chk_calloc and R_Free */
 #include <R_ext/Riconv.h>
 #include <R_ext/Print.h> // REprintf, REvprintf
+#include "RBufferUtils.h"
 #undef ERROR			/* for compilation on Windows */
 
 #ifdef Win32
@@ -3527,21 +3528,37 @@ typedef struct outtextconn {
 } *Routtextconn;
 
 /* read a R character vector into a buffer  --- helper for newtext() */
+static void conn_cbuff_cleanup(void *data)
+{
+    R_FreeStringBuffer((R_StringBuffer *) data);
+}
+
 static void text_init(Rconnection con, SEXP text, int type)
 {
     R_xlen_t nlines = xlength(text);  // not very plausible that this is long
     size_t nchars = 0; /* -Wall */
     double dnc = 0.0;
     Rtextconn this = con->private;
-    const void *vmax = vmaxget();
+    R_StringBuffer cbuff = {NULL, 0, MAXELTSIZE};
+    RCNTXT cntxt;
+    begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
+		 R_NilValue, R_NilValue);
+    cntxt.cend = &conn_cbuff_cleanup;
+    cntxt.cenddata = &cbuff;
 
-    for(R_xlen_t i = 0; i < nlines; i++)
-	dnc +=
-	    /*     type =  1 |    2    |    3    <==>
-	     * encoding = "" | "bytes" | "UTF-8" */
-	    (double) strlen(type == 1 ? translateChar(STRING_ELT(text, i))
-			    : ((type == 3) ?translateCharUTF8(STRING_ELT(text, i))
-			       : CHAR(STRING_ELT(text, i))) ) + 1;
+    for(R_xlen_t i = 0; i < nlines; i++) {
+	SEXP el = STRING_ELT(text, i);
+	size_t len;
+	/*     type =  1 |    2    |    3    <==>
+	 * encoding = "" | "bytes" | "UTF-8" */
+	if (type == 1)
+	    (void) translateCharBuf(el, &cbuff, &len);
+	else if (type == 3)
+	    (void) translateCharUTF8Buf(el, &cbuff, &len);
+	else
+	    len = (size_t) LENGTH(el);
+	dnc += (double) len + 1;
+    }
     if (dnc >= (double) SIZE_MAX)
 	error(_("too many characters for text connection"));
     else nchars = (size_t) dnc;
@@ -3552,16 +3569,26 @@ static void text_init(Rconnection con, SEXP text, int type)
     }
     char *t = this->data;
     for(R_xlen_t i = 0; i < nlines; i++) {
-	const char *s = (type == 1) ? translateChar(STRING_ELT(text, i))
-	    : ((type == 3) ? translateCharUTF8(STRING_ELT(text, i))
-	       : CHAR(STRING_ELT(text, i)));
-	while(*s) *t++ = *s++;
+	SEXP el = STRING_ELT(text, i);
+	size_t len;
+	const char *s;
+	if (type == 1)
+	    s = translateCharBuf(el, &cbuff, &len);
+	else if (type == 3)
+	    s = translateCharUTF8Buf(el, &cbuff, &len);
+	else {
+	    s = CHAR(el);
+	    len = (size_t) LENGTH(el);
+	}
+	memcpy(t, s, len);
+	t += len;
 	*t++ = '\n';
     }
     *t = '\0';
     this->nchars = nchars;
     this->cur = this->save = 0;
-    vmaxset(vmax);
+    endcontext(&cntxt);
+    R_FreeStringBuffer(&cbuff);
 }
 
 static Rboolean text_open(Rconnection con)
@@ -5666,16 +5693,35 @@ attribute_hidden SEXP do_pushback(SEXP call, SEXP op, SEXP args, SEXP env)
 	if(!q) error(_("could not allocate space for pushback"));
 	con->PushBack = q;
 	q += nexists;
+	R_StringBuffer cbuff = {NULL, 0, MAXELTSIZE};
+	RCNTXT cntxt;
+	begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
+		     R_NilValue, R_NilValue);
+	cntxt.cend = &conn_cbuff_cleanup;
+	cntxt.cenddata = &cbuff;
 	for(i = 0; i < n; i++) {
-	    p = type == 1 ? translateChar(STRING_ELT(stext, n - i - 1))
-			  : ((type == 3) ? translateCharUTF8(STRING_ELT(stext, n - i - 1))
-					 : CHAR(STRING_ELT(stext, n - i - 1)));
-	    *q = (char *) malloc(strlen(p) + 1 + newLine);
+	    SEXP el = STRING_ELT(stext, n - i - 1);
+	    size_t len;
+	    if (type == 1)
+		p = translateCharBuf(el, &cbuff, &len);
+	    else if (type == 3)
+		p = translateCharUTF8Buf(el, &cbuff, &len);
+	    else {
+		p = CHAR(el);
+		len = (size_t) LENGTH(el);
+	    }
+	    *q = (char *) malloc(len + 1 + newLine);
 	    if(!(*q)) error(_("could not allocate space for pushback"));
-	    strcpy(*q, p);
-	    if(newLine) strcat(*q, "\n");
+	    memcpy(*q, p, len);
+	    if(newLine) {
+		(*q)[len] = '\n';
+		(*q)[len + 1] = '\0';
+	    } else
+		(*q)[len] = '\0';
 	    q++;
 	}
+	endcontext(&cntxt);
+	R_FreeStringBuffer(&cbuff);
 	con->posPushBack = 0;
 	con->nPushBack += n;
     }

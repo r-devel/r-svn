@@ -897,6 +897,11 @@ R_xlen_t  (XTRUELENGTH)(SEXP x);
 
 #endif /* USE_RINTERNALS */
 
+struct R_StringBuffer;
+const char * Rf_translateCharBuf(SEXP, struct R_StringBuffer *, size_t *);
+const char * Rf_translateCharFPBuf(SEXP, struct R_StringBuffer *, size_t *);
+const char * Rf_translateCharUTF8Buf(SEXP, struct R_StringBuffer *, size_t *);
+const char * Rf_trCharUTF8Buf(SEXP, struct R_StringBuffer *, size_t *);
 const char * Rf_translateCharFP(SEXP);
 const char * Rf_translateCharFP2(SEXP);
 const char * Rf_trCharUTF8(SEXP);
@@ -1993,6 +1998,10 @@ int R_XDRDecodeInteger(void *buf);
 # define strmat2intmat		Rf_strmat2intmat
 # define substituteList		Rf_substituteList
 # define TimeToSeed		Rf_TimeToSeed
+# define translateCharBuf	Rf_translateCharBuf
+# define translateCharFPBuf	Rf_translateCharFPBuf
+# define translateCharUTF8Buf	Rf_translateCharUTF8Buf
+# define trCharUTF8Buf		Rf_trCharUTF8Buf
 # define translateCharFP	Rf_translateCharFP
 # define translateCharFP2	Rf_translateCharFP2
 # define trCharUTF8      	Rf_trCharUTF8

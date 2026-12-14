@@ -82,6 +82,7 @@ abbreviate chartr make.names strtrim tolower toupper give error.
  */
 #endif
 
+#define R_USE_SIGNALS 1 /* for the cleanup context in do_startsWith */
 #include <Defn.h>
 #include <Internal.h>
 #include <errno.h>
@@ -491,6 +492,18 @@ do_substr(SEXP call, SEXP op, SEXP args, SEXP env)
 
 // .Internal( startsWith(x, prefix) )  and
 // .Internal( endsWith  (x, suffix) )
+typedef struct {
+    R_StringBuffer b1;
+    R_StringBuffer b2;
+} startsWith_bufs_t;
+
+static void startsWith_cleanup(void *data)
+{
+    startsWith_bufs_t *b = (startsWith_bufs_t *) data;
+    R_FreeStringBuffer(&b->b1);
+    R_FreeStringBuffer(&b->b2);
+}
+
 attribute_hidden SEXP
 do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 {
@@ -517,78 +530,101 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 	    Rboolean need_translate = TRUE;
 	    if (IS_ASCII(el) && (utf8locale || !mbcslocale))
 		need_translate = FALSE;
-	    cp y0 = need_translate ? translateCharUTF8(el) : CHAR(el);
-	    int ylen = (int) strlen(y0);
-	    for (R_xlen_t i = 0; i < n1; i++) {
-		SEXP el = STRING_ELT(x, i);
-		if (el == NA_STRING) {
-		    LOGICAL(ans)[i] = NA_LOGICAL;
-		} else {
-		    cp x0 = need_translate ? translateCharUTF8(el) : CHAR(el);
-		    if(PRIMVAL(op) == 0) { // startsWith
-			LOGICAL(ans)[i] = strncmp(x0, y0, ylen) == 0;
-		    } else { // endsWith
-			int off = (int)strlen(x0) - ylen;
-			if (off < 0)
-			    LOGICAL(ans)[i] = 0;
-			else {
-			    LOGICAL(ans)[i] = memcmp(x0 + off, y0, ylen) == 0;
+	    if (!need_translate) {
+		cp y0 = CHAR(el);
+		size_t ylen = (size_t) LENGTH(el);
+		for (R_xlen_t i = 0; i < n1; i++) {
+		    SEXP el = STRING_ELT(x, i);
+		    if (el == NA_STRING) {
+			LOGICAL(ans)[i] = NA_LOGICAL;
+		    } else {
+			cp x0 = CHAR(el);
+			size_t xlen = (size_t) LENGTH(el);
+			if(PRIMVAL(op) == 0) { // startsWith
+			    LOGICAL(ans)[i] = (xlen >= ylen) &&
+				(memcmp(x0, y0, ylen) == 0);
+			} else { // endsWith
+			    LOGICAL(ans)[i] = (xlen >= ylen) &&
+				(memcmp(x0 + (xlen - ylen), y0, ylen) == 0);
 			}
 		    }
 		}
+	    } else {
+		startsWith_bufs_t bufs = {
+		    {NULL, 0, MAXELTSIZE},
+		    {NULL, 0, MAXELTSIZE}
+		};
+		RCNTXT cntxt;
+		begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv,
+			     R_BaseEnv, R_NilValue, R_NilValue);
+		cntxt.cend = &startsWith_cleanup;
+		cntxt.cenddata = &bufs;
+		size_t ylen;
+		cp y0 = translateCharUTF8Buf(el, &bufs.b2, &ylen);
+		for (R_xlen_t i = 0; i < n1; i++) {
+		    SEXP el = STRING_ELT(x, i);
+		    if (el == NA_STRING) {
+			LOGICAL(ans)[i] = NA_LOGICAL;
+		    } else {
+			size_t xlen;
+			cp x0 = translateCharUTF8Buf(el, &bufs.b1, &xlen);
+			if(PRIMVAL(op) == 0) { // startsWith
+			    LOGICAL(ans)[i] = (xlen >= ylen) &&
+				(memcmp(x0, y0, ylen) == 0);
+			} else { // endsWith
+			    LOGICAL(ans)[i] = (xlen >= ylen) &&
+				(memcmp(x0 + (xlen - ylen), y0, ylen) == 0);
+			}
+		    }
+		}
+		endcontext(&cntxt);
+		startsWith_cleanup(&bufs);
 	    }
 	}
     } else { // n2 > 1
-	// convert both inputs to UTF-8
-	cp *x0 = (cp *) R_alloc(n1, sizeof(char *));
-	cp *y0 = (cp *) R_alloc(n2, sizeof(char *));
-	// and record lengths, -1 for NA
-	int *x1 = (int *) R_alloc(n1, sizeof(int));
-	int *y1 = (int *) R_alloc(n2, sizeof(int));
-	for (R_xlen_t i = 0; i < n1; i++) {
-	    SEXP el = STRING_ELT(x, i);
-	    if (el == NA_STRING)
-		x1[i] = -1;
-	    else {
-		x0[i] = translateCharUTF8(el);
-		x1[i] = (int) strlen(x0[i]);
-	    }
-	}
-	for (R_xlen_t i = 0; i < n2; i++) {
-	    SEXP el = STRING_ELT(Xfix, i);
-	    if (el == NA_STRING)
-		y1[i] = -1;
-	    else {
-		y0[i] = translateCharUTF8(el);
-		y1[i] = (int) strlen(y0[i]);
-	    }
-	}
+	startsWith_bufs_t bufs = {
+	    {NULL, 0, MAXELTSIZE},
+	    {NULL, 0, MAXELTSIZE}
+	};
+	RCNTXT cntxt;
+	begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
+		     R_NilValue, R_NilValue);
+	cntxt.cend = &startsWith_cleanup;
+	cntxt.cenddata = &bufs;
 	R_xlen_t i, i1, i2;
 	if(PRIMVAL(op) == 0) { // 0 = startsWith, 1 = endsWith
 	    MOD_ITERATE2(n, n1, n2, i, i1, i2, {
-		    if (x1[i1] < 0 || y1[i2] < 0)
+		    SEXP el1 = STRING_ELT(x, i1);
+		    SEXP el2 = STRING_ELT(Xfix, i2);
+		    if (el1 == NA_STRING || el2 == NA_STRING)
 			LOGICAL(ans)[i] = NA_LOGICAL;
-		    else if (x1[i1] < y1[i2])
-			LOGICAL(ans)[i] = 0;
-		    else // memcmp should be faster than strncmp
-			LOGICAL(ans)[i] =
-			    memcmp(x0[i1], y0[i2], y1[i2]) == 0;
+		    else {
+			size_t lx;
+			size_t ly;
+			cp x0 = translateCharUTF8Buf(el1, &bufs.b1, &lx);
+			cp y0 = translateCharUTF8Buf(el2, &bufs.b2, &ly);
+			LOGICAL(ans)[i] = (lx >= ly) &&
+			    (memcmp(x0, y0, ly) == 0);
+		    }
 		});
 	} else { // endsWith
 	    MOD_ITERATE2(n, n1, n2, i, i1, i2, {
-		    if (x1[i1] < 0 || y1[i2] < 0)
+		    SEXP el1 = STRING_ELT(x, i1);
+		    SEXP el2 = STRING_ELT(Xfix, i2);
+		    if (el1 == NA_STRING || el2 == NA_STRING)
 			LOGICAL(ans)[i] = NA_LOGICAL;
 		    else {
-			int off = x1[i1] - y1[i2];
-			if (off < 0)
-			    LOGICAL(ans)[i] = 0;
-			else {
-			    LOGICAL(ans)[i] =
-				memcmp(x0[i1] + off, y0[i2], y1[i2]) == 0;
-			}
+			size_t lx;
+			size_t ly;
+			cp x0 = translateCharUTF8Buf(el1, &bufs.b1, &lx);
+			cp y0 = translateCharUTF8Buf(el2, &bufs.b2, &ly);
+			LOGICAL(ans)[i] = (lx >= ly) &&
+			    (memcmp(x0 + (lx - ly), y0, ly) == 0);
 		    }
 		});
 	}
+	endcontext(&cntxt);
+	startsWith_cleanup(&bufs);
     }
     UNPROTECT(1);
     return ans;

@@ -20,10 +20,11 @@
 #ifndef R_BUFFER_UTILS
 #define R_BUFFER_UTILS
 
-/* used in bind.c character.c deparse.c, printutils.c, saveload.c
-   scan.c seq.c sprintf.c sysutils.c */
+/* used in bind.c character.c connections.c deparse.c, paste.c,
+   printutils.c, saveload.c scan.c seq.c sprintf.c sysutils.c
+   unique.c util.c */
 
-typedef struct {
+typedef struct R_StringBuffer {
  char *data;
  size_t bufsize;
  size_t defaultSize;

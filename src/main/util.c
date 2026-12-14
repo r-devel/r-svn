@@ -75,6 +75,7 @@ void F77_SUB(rexitc)(char *msg, int *nchar);
 #endif
 
 #include <rlocale.h>
+#include "RBufferUtils.h"
 
 /* Many small functions are included from ../include/Rinlinedfuns.h */
 
@@ -2366,40 +2367,103 @@ double R_atof(const char *str)
     return R_strtod5(str, NULL, '.', FALSE, FALSE);
 }
 
+static void enc2_cleanup(void *data)
+{
+    R_StringBuffer *cbuff = (R_StringBuffer *) data;
+    R_FreeStringBuffer(cbuff);
+}
+
+static R_INLINE SEXP mkCharLenCEChecked(const char *s, size_t len, cetype_t enc)
+{
+    if (len > INT_MAX)
+	error("R character strings are limited to 2^31-1 bytes");
+    return mkCharLenCE(s, (int) len, enc);
+}
+
 /* enc2native and enc2utf8, but they are the same in a UTF-8 locale */
 /* primitive */
 attribute_hidden SEXP do_enc2(SEXP call, SEXP op, SEXP args, SEXP env)
 {
-    SEXP ans, el;
-    R_xlen_t i;
-    bool duped = false;
+    SEXP x, ans, el;
+    R_xlen_t i, n;
+    bool duped = false, have_cbuff = false;
+    R_StringBuffer cbuff = {NULL, 0, MAXELTSIZE};
+    RCNTXT cntxt;
 
     checkArity(op, args);
     check1arg(args, call, "x");
 
-    if (!isString(CAR(args)))
+    x = CAR(args);
+    if (!isString(x))
 	errorcall(call, "argument is not a character vector");
-    ans = CAR(args);
-    for (i = 0; i < XLENGTH(ans); i++) {
-	el = STRING_ELT(ans, i);
-	if (el == NA_STRING) continue;
-	if (PRIMVAL(op) || known_to_be_utf8) { /* enc2utf8 */
-	    if (IS_UTF8(el) || IS_ASCII(el) || IS_BYTES(el)) continue;
-	    if (!duped) { ans = PROTECT(duplicate(ans)); duped = true; }
-	    SET_STRING_ELT(ans, i,
-			   mkCharCE(translateCharUTF8(el), CE_UTF8));
-	} else if (ENC_KNOWN(el)) { /* enc2native */
-	    if (IS_ASCII(el) || IS_BYTES(el)) continue;
-	    if (known_to_be_latin1 && IS_LATIN1(el)) continue;
-	    if (!duped) { PROTECT(ans = duplicate(ans)); duped = true; }
-	    if (known_to_be_latin1)
-		SET_STRING_ELT(ans, i, mkCharCE(translateChar(el), CE_LATIN1));
-	    else
-		SET_STRING_ELT(ans, i, mkChar(translateChar(el)));
+    ans = x;
+    n = XLENGTH(x);
+    bool to_utf8 = PRIMVAL(op) || known_to_be_utf8;
+    bool need_dup = MAYBE_REFERENCED(x) || ALTREP(x);
+    cetype_t target_enc = to_utf8 ? CE_UTF8 :
+	(known_to_be_latin1 ? CE_LATIN1 : CE_NATIVE);
+
+    for (i = 0; i < n; i++) {
+	el = STRING_ELT(x, i);
+	bool needs_conv = false;
+	if (el != NA_STRING && !IS_ASCII(el) && !IS_BYTES(el)) {
+	    if (to_utf8)
+		needs_conv = !IS_UTF8(el);
+	    else if (ENC_KNOWN(el))
+		needs_conv = !(known_to_be_latin1 && IS_LATIN1(el));
 	}
+	if (!needs_conv) {
+	    if (duped) SET_STRING_ELT(ans, i, el);
+	    continue;
+	}
+	if (!duped && need_dup) {
+	    PROTECT(ans = allocVector(STRSXP, n));
+	    duped = true;
+	    SHALLOW_DUPLICATE_ATTRIB(ans, x);
+	    for (R_xlen_t j = 0; j < i; j++)
+		SET_STRING_ELT(ans, j, STRING_ELT(x, j));
+	    el = STRING_ELT(x, i);
+	}
+	if (!have_cbuff) {
+	    begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv,
+			 R_BaseEnv, R_NilValue, R_NilValue);
+	    cntxt.cend = &enc2_cleanup;
+	    cntxt.cenddata = &cbuff;
+	    have_cbuff = true;
+	}
+	size_t len;
+	const char *s = to_utf8 ?
+	    translateCharUTF8Buf(el, &cbuff, &len) :
+	    translateCharBuf(el, &cbuff, &len);
+	if (s == CHAR(el)) {
+	    PROTECT(el);
+	    SET_STRING_ELT(ans, i, mkCharLenCEChecked(s, len, target_enc));
+	    UNPROTECT(1);
+	} else
+	    SET_STRING_ELT(ans, i, mkCharLenCEChecked(s, len, target_enc));
     }
-    if(duped) UNPROTECT(1);
+    if (have_cbuff) {
+	endcontext(&cntxt);
+	R_FreeStringBuffer(&cbuff);
+    }
+    if (duped)
+	UNPROTECT(1);
     return ans;
+}
+
+/* Reusable buffers for Scollate() so collation does not R_alloc().
+   Released via R_FreeStringBufferL() if grown beyond 16 * MAXELTSIZE. */
+static R_StringBuffer collate_buf1 = {NULL, 0, MAXELTSIZE};
+static R_StringBuffer collate_buf2 = {NULL, 0, MAXELTSIZE};
+
+static R_INLINE void trim_collate_bufs(void)
+{
+    int errsv = errno;
+    if (collate_buf1.bufsize > 16 * MAXELTSIZE)
+	R_FreeStringBufferL(&collate_buf1);
+    if (collate_buf2.bufsize > 16 * MAXELTSIZE)
+	R_FreeStringBufferL(&collate_buf2);
+    errno = errsv;
 }
 
 #ifdef USE_ICU
@@ -2655,7 +2719,6 @@ attribute_hidden SEXP do_ICUget(SEXP call, SEXP op, SEXP args, SEXP rho)
     return mkString(ans);
 }
 
-/* Caller has to manage the R_alloc stack */
 /* NB: strings can have equal collation weight without being identical */
 attribute_hidden
 int Scollate(SEXP a, SEXP b)
@@ -2706,19 +2769,29 @@ int Scollate(SEXP a, SEXP b)
 	}
 	errno = errsv;
     }
+    int result;
     // translation may use escapes, but that is OK here
-    if (collator == NULL)
-	return collationLocaleSet == 2 ?
-	    strcmp(translateChar(a), translateChar(b)) :
-	    strcoll(translateChar(a), translateChar(b));
+    if (collator == NULL) {
+	const char *as = translateCharBuf(a, &collate_buf1, NULL);
+	const char *bs = translateCharBuf(b, &collate_buf2, NULL);
+	result = collationLocaleSet == 2 ? strcmp(as, bs) : strcoll(as, bs);
+	trim_collate_bufs();
+	return result;
+    }
 
     UCharIterator aIter, bIter;
-    const char *as = translateCharUTF8(a), *bs = translateCharUTF8(b);
-    int len1 = (int) strlen(as), len2 = (int) strlen(bs);
-    uiter_setUTF8(&aIter, as, len1);
-    uiter_setUTF8(&bIter, bs, len2);
+    size_t len1, len2;
+    const char *as = translateCharUTF8Buf(a, &collate_buf1, &len1);
+    const char *bs = translateCharUTF8Buf(b, &collate_buf2, &len2);
+    if (len1 > INT_MAX || len2 > INT_MAX) {
+	trim_collate_bufs();
+	error("R character strings are limited to 2^31-1 bytes");
+    }
+    uiter_setUTF8(&aIter, as, (int) len1);
+    uiter_setUTF8(&bIter, bs, (int) len2);
     UErrorCode status = U_ZERO_ERROR;
-    int result = ucol_strcollIter(collator, &aIter, &bIter, &status);
+    result = ucol_strcollIter(collator, &aIter, &bIter, &status);
+    trim_collate_bufs();
     if (U_FAILURE(status)) error("could not collate using ICU");
     return result;
 }
@@ -2752,17 +2825,29 @@ static int Rstrcoll(const char *s1, const char *s2)
 
 int Scollate(SEXP a, SEXP b)
 {
-    if(getCharCE(a) == CE_UTF8 || getCharCE(b) == CE_UTF8)
-	return Rstrcoll(translateCharUTF8(a), translateCharUTF8(b));
-    else
-	return strcoll(translateChar(a), translateChar(b));
+    int res;
+    if(getCharCE(a) == CE_UTF8 || getCharCE(b) == CE_UTF8) {
+	const char *as = translateCharUTF8Buf(a, &collate_buf1, NULL);
+	const char *bs = translateCharUTF8Buf(b, &collate_buf2, NULL);
+	res = Rstrcoll(as, bs);
+    } else {
+	const char *as = translateCharBuf(a, &collate_buf1, NULL);
+	const char *bs = translateCharBuf(b, &collate_buf2, NULL);
+	res = strcoll(as, bs);
+    }
+    trim_collate_bufs();
+    return res;
 }
 
 # else
 attribute_hidden
 int Scollate(SEXP a, SEXP b)
 {
-    return strcoll(translateChar(a), translateChar(b));
+    const char *as = translateCharBuf(a, &collate_buf1, NULL);
+    const char *bs = translateCharBuf(b, &collate_buf2, NULL);
+    int res = strcoll(as, bs);
+    trim_collate_bufs();
+    return res;
 }
 
 # endif

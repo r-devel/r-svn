@@ -472,3 +472,73 @@ stopifnot(exprs = {
     identical(sr, strrep("😀", nchar(su)))
 })
 
+## Encoding-translating primitives/internals should translate via reusable
+## R_StringBuffer without R_alloc() Vcell retention or churn
+local({
+    ae <- intToUtf8(0xe4L)
+    u <- c(paste0("a", strrep(ae, 5000L)),
+           paste0("b", strrep(ae, 5000L)))
+    s <- iconv(u, "UTF-8", "latin1")
+    stopifnot(all(Encoding(s) == "latin1"))
+    x <- rep(s, 5000L) # 10,000 x 10 KB UTF-8 (~100 MB if R_alloc-ed per elt)
+    chk_low_vcells <- function(expr, limit_bytes = 5e6) {
+        g0 <- gc(reset = TRUE)
+        val <- force(expr)
+        g1 <- gc()
+        peak_bytes <- (g1["Vcells", "max used"] - g0["Vcells", "used"]) * 8
+        stopifnot(peak_bytes < limit_bytes)
+        val
+    }
+    stopifnot(
+        identical(chk_low_vcells(enc2utf8(x))[1:2], u),
+        all(Encoding(x) == "latin1"),
+        identical(chk_low_vcells(match(x, c(s, intToUtf8(0x100L)))),
+                  rep(1:2, 5000L)),
+        identical(chk_low_vcells(paste0(x, ae))[1L], paste0(u[1L], ae)),
+        identical(chk_low_vcells(paste(x, "z", sep = iconv(ae, "UTF-8", "latin1")))[1L],
+                  paste(u[1L], "z", sep = ae)),
+        identical(chk_low_vcells(file.path(x, "z"))[1L], file.path(u[1L], "z")),
+        identical(chk_low_vcells(startsWith(x, paste0("a", ae))),
+                  rep(c(TRUE, FALSE), 5000L)),
+        all(chk_low_vcells(startsWith(x, paste0(c("a", "b"), ae)))),
+        identical(chk_low_vcells(endsWith(x, c(ae, "z"))),
+                  rep(c(TRUE, FALSE), 5000L)),
+        length(chk_low_vcells(order(x[1:1000L]))) == 1000L,
+        isTRUE(s[1L] < s[2L]),
+        isTRUE(s[1L] < s[2L]),
+        identical(chk_low_vcells({ con <- textConnection(x); r <- readLines(con, 2L); close(con); r }), u),
+        identical(chk_low_vcells({ con <- textConnection("z"); pushBack(x, con); r <- readLines(con, 2L); close(con); r }), u)
+    )
+
+    ## enc2utf8() mixed encodings, attributes, immutability, and in-place temp
+    b <- u[1L]; Encoding(b) <- "bytes"
+    unk <- ae; Encoding(unk) <- "unknown"
+    l1 <- iconv(paste0("caf", intToUtf8(0xe9L)), "UTF-8", "latin1")
+    mix <- c(NA, "ascii", u[1L], b, l1, "ascii2", NA, b, unk, s[2L])
+    names(mix) <- paste0("n", seq_along(mix))
+    orig_enc <- Encoding(mix)
+    res <- enc2utf8(mix)
+    stopifnot(
+        identical(Encoding(mix), orig_enc),
+        identical(names(res), names(mix)),
+        is.na(res[1L]), is.na(res[7L]),
+        identical(unname(res[c(2L, 6L)]), c("ascii", "ascii2")),
+        identical(unname(res[4L]), b), Encoding(res[4L]) == "bytes",
+        identical(unname(res[8L]), b), Encoding(res[8L]) == "bytes",
+        unname(res[5L]) == paste0("caf", intToUtf8(0xe9L)),
+        Encoding(res[5L]) == "UTF-8",
+        identical(unname(res[10L]), u[2L]),
+        Encoding(res[10L]) == "UTF-8",
+        if (UTF8) identical(unname(res[9L]), ae) && Encoding(res[9L]) == "UTF-8"
+        else TRUE
+    )
+    res_tmp <- enc2utf8(c("a", l1, b, NA, s[1L]))
+    stopifnot(
+        res_tmp[1L] == "a",
+        res_tmp[2L] == paste0("caf", intToUtf8(0xe9L)),
+        Encoding(res_tmp[2L]) == "UTF-8",
+        identical(res_tmp[3L], b), Encoding(res_tmp[3L]) == "bytes",
+        is.na(res_tmp[4L]),
+        identical(res_tmp[5L], u[1L])
+    )
+})
