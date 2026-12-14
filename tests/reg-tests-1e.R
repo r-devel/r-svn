@@ -4730,7 +4730,7 @@ dev.off(d)
 ## and could segfault, in R <= 4.6.2
 
 
-## unserialize() kept the attributes of an environment but not its S4 bit
+## unserialize() dropped the S4 bit of environments -- PR#19416
 x <- asS4(new.env())
 attr(x, "a") <- 1
 lockEnvironment(x)
