@@ -4729,6 +4729,21 @@ dev.off(d)
 ## negative 'which' read before the start of an internal array,
 ## and could segfault, in R <= 4.6.2
 
+
+## unserialize() kept the attributes of an environment but not its S4 bit
+x <- asS4(new.env())
+attr(x, "a") <- 1
+lockEnvironment(x)
+for(v in 2:3)
+    for(a in c(FALSE, TRUE)) {
+        y <- unserialize(serialize(list(x, x, new.env()), NULL,
+                                   ascii = a, version = v))
+        stopifnot(isS4(y[[1]]), identical(y[[1]], y[[2]]),
+                  identical(attr(y[[1]], "a"), 1),
+                  environmentIsLocked(y[[1]]), !isS4(y[[3]]))
+    }
+## isS4() was FALSE after the round trip in R <= 4.6.2
+
     
 ## keep at end
 rbind(last =  proc.time() - .pt,

@@ -1128,7 +1128,12 @@ static void WriteItem (SEXP s, SEXP ref_table, R_outpstream_t stream)
 	    UNPROTECT(1);
 	}
 	else {
-	    OutInteger(stream, ENVSXP);
+	    /* Of the gp bits only the S4 bit is written: the lock is
+	       written separately and the other bits are runtime state.
+	       Readers that predate this decode only the type, so they
+	       ignore it, and without the S4 bit the output is unchanged. */
+	    OutInteger(stream, PackFlags(ENVSXP, LEVELS(s) & S4_OBJECT_MASK,
+					 FALSE, FALSE, FALSE));
 	    OutInteger(stream, R_EnvironmentIsLocked(s) ? 1 : 0);
 	    WriteItem(ENCLOS(s), ref_table, stream);
 	    WriteItem(FRAME(s), ref_table, stream);
@@ -2010,6 +2015,8 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 		/* We don't write out the object bit for environments,
 		   so reconstruct it here if needed. */
 		SET_OBJECT(s, 1);
+	    if (levs & S4_OBJECT_MASK)
+		SET_S4_OBJECT(s);
 	    R_RestoreHashCount(s);
 	    if (locked) R_LockEnvironment(s, FALSE);
 	    /* Convert a NULL enclosure to baseenv() */
