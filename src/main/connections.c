@@ -3535,13 +3535,15 @@ static void text_init(Rconnection con, SEXP text, int type)
     Rtextconn this = con->private;
     const void *vmax = vmaxget();
 
-    for(R_xlen_t i = 0; i < nlines; i++)
+    for(R_xlen_t i = 0; i < nlines; i++) {
 	dnc +=
 	    /*     type =  1 |    2    |    3    <==>
 	     * encoding = "" | "bytes" | "UTF-8" */
 	    (double) strlen(type == 1 ? translateChar(STRING_ELT(text, i))
 			    : ((type == 3) ?translateCharUTF8(STRING_ELT(text, i))
 			       : CHAR(STRING_ELT(text, i))) ) + 1;
+	vmaxset(vmax);
+    }
     if (dnc >= (double) SIZE_MAX)
 	error(_("too many characters for text connection"));
     else nchars = (size_t) dnc;
@@ -3557,6 +3559,7 @@ static void text_init(Rconnection con, SEXP text, int type)
 	       : CHAR(STRING_ELT(text, i)));
 	while(*s) *t++ = *s++;
 	*t++ = '\n';
+	vmaxset(vmax);
     }
     *t = '\0';
     this->nchars = nchars;
@@ -5666,6 +5669,7 @@ attribute_hidden SEXP do_pushback(SEXP call, SEXP op, SEXP args, SEXP env)
 	if(!q) error(_("could not allocate space for pushback"));
 	con->PushBack = q;
 	q += nexists;
+	const void *vmax = vmaxget();
 	for(i = 0; i < n; i++) {
 	    p = type == 1 ? translateChar(STRING_ELT(stext, n - i - 1))
 			  : ((type == 3) ? translateCharUTF8(STRING_ELT(stext, n - i - 1))
@@ -5675,6 +5679,7 @@ attribute_hidden SEXP do_pushback(SEXP call, SEXP op, SEXP args, SEXP env)
 	    strcpy(*q, p);
 	    if(newLine) strcat(*q, "\n");
 	    q++;
+	    vmaxset(vmax);
 	}
 	con->posPushBack = 0;
 	con->nPushBack += n;

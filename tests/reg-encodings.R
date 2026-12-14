@@ -472,3 +472,36 @@ stopifnot(exprs = {
     identical(sr, strrep("😀", nchar(su)))
 })
 
+## Loops calling translateChar*() must release R_alloc() memory via vmaxset()
+## so peak Vcells stay bounded regardless of input length
+local({
+    ae <- intToUtf8(0xe4L)
+    u <- c(paste0("a", strrep(ae, 20000L)),
+           paste0("b", strrep(ae, 20000L)))
+    s <- iconv(u, "UTF-8", "latin1")
+    stopifnot(all(Encoding(s) == "latin1"))
+    x <- rep(s, 1200L) # 2,400 x 40 KB UTF-8 (~94 MB if pinned on R_VStack)
+    chk <- function(expr) {
+        g0 <- gc(reset = TRUE)
+        val <- force(expr)
+        g1 <- gc()
+        ## Must not pin all per-element translations beyond gc trigger + slack
+        stopifnot(g1["Vcells", "max used"] * 8 <
+                  max(g0["Vcells", "gc trigger"] * 8, 64 * 1024^2) + 16e6)
+        val
+    }
+    stopifnot(
+        identical(chk(enc2utf8(x))[1:2], u),
+        identical(chk(match(x, c(s, intToUtf8(0x100L)))), rep(1:2, 1200L)),
+        identical(chk(paste0(x, ae))[1L], paste0(u[1L], ae)),
+        identical(chk(paste(x, "z", sep = iconv(ae, "UTF-8", "latin1")))[1L],
+                  paste(u[1L], "z", sep = ae)),
+        identical(chk(file.path(x, "z"))[1L], file.path(u[1L], "z")),
+        identical(chk(startsWith(x, paste0("a", ae))), rep(c(TRUE, FALSE), 1200L)),
+        all(chk(startsWith(x, paste0(c("a", "b"), ae)))),
+        identical(chk(endsWith(x, c(ae, "z"))), rep(c(TRUE, FALSE), 1200L)),
+        length(chk(order(x[1:400L]))) == 400L,
+        identical(chk({ con <- textConnection(x); r <- readLines(con, 2L); close(con); r }), u),
+        identical(chk({ con <- textConnection("z"); pushBack(x, con); r <- readLines(con, 2L); close(con); r }), u)
+    )
+})
