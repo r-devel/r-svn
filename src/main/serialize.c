@@ -676,6 +676,41 @@ static int HashGet(SEXP item, SEXP ht)
 
 
 /*
+ * Promise Tables
+ *
+ * Promises are not reference objects, so a promise reachable along two
+ * paths, such as an argument forwarded through '...' that sits in two
+ * frames, is written twice.  Read back as two promises, an unforced
+ * one evaluates its code once per copy.  The repeat is still written
+ * in full, so that older versions of R can read the stream as before,
+ * but with PROMISE_REPEAT_BIT_MASK set in its flags, which they
+ * ignore, and with the number of the first copy in an extra attribute.
+ * Writer and reader number the promises in the order they are written,
+ * in a second table kept in the unused slot of the reference table,
+ * and the reader returns the first copy in place of the repeat.  A
+ * forced promise is written plainly at each occurrence, as before: the
+ * copies hold the same value.
+ */
+
+/* Returns the number of the first copy if s was written before. */
+static int AddWritePromise(SEXP s, SEXP ref_table)
+{
+    /* Made at the first promise, so that the many small streams without
+       promises do not pay for it. */
+    if (CAR(ref_table) == R_NilValue)
+	SETCAR(ref_table, MakeHashTable());
+    SEXP table = CAR(ref_table);
+    int first = 0;
+
+    if (!PROMISE_IS_EVALUATED(s) && (first = HashGet(s, table)) == 0)
+	HashAdd(s, table);
+    else
+	SET_HASH_TABLE_COUNT(table, HASH_TABLE_COUNT(table) + 1);
+    return first;
+}
+
+
+/*
  * Administrative SXP values
  *
  * These macros define SXP "type" for specifying special object, such
@@ -730,6 +765,7 @@ static int HashGet(SEXP item, SEXP ht)
 #define IS_OBJECT_BIT_MASK (1 << 8)
 #define HAS_ATTR_BIT_MASK (1 << 9)
 #define HAS_TAG_BIT_MASK (1 << 10)
+#define PROMISE_REPEAT_BIT_MASK (1 << 11)
 #define ENCODE_LEVELS(v) ((v) << 12)
 #define DECODE_LEVELS(v) ((v) >> 12)
 #define DECODE_TYPE(v) ((v) & 255)
@@ -1152,8 +1188,11 @@ static void WriteItem (SEXP s, SEXP ref_table, R_outpstream_t stream)
 	   field the content of that field must not be serialized, so
 	   we treat it as not there. */
 	hasattr = (TYPEOF(s) != CHARSXP && ATTRIB(s) != R_NilValue);
+	int first = TYPEOF(s) == PROMSXP ? AddWritePromise(s, ref_table) : 0;
 	flags = PackFlags(TYPEOF(s), LEVELS(s), OBJECT(s),
-			  hasattr, hastag);
+			  hasattr || first != 0, hastag);
+	if (first != 0)
+	    flags |= PROMISE_REPEAT_BIT_MASK;
 	OutInteger(stream, flags);
 	switch (TYPEOF(s)) {
 	case LISTSXP:
@@ -1163,7 +1202,13 @@ static void WriteItem (SEXP s, SEXP ref_table, R_outpstream_t stream)
 	    /* Dotted pair objects */
 	    /* These write their ATTRIB fields first to allow us to avoid
 	       recursion on the CDR */
-	    if (hasattr)
+	    if (first != 0) {
+		SEXP a = PROTECT(CONS(ScalarInteger(first), ATTRIB(s)));
+		SET_TAG(a, install(".promiseRepeat"));
+		WriteItem(a, ref_table, stream);
+		UNPROTECT(1);
+	    }
+	    else if (hasattr)
 		WriteItem(ATTRIB(s), ref_table, stream);
 	    if (TAG(s) != R_NilValue)
 		WriteItem(TAG(s), ref_table, stream);
@@ -1854,30 +1899,73 @@ static void CheckDim(SEXP s)
 	}
 }
 
+static bool IsIterativeItem(int flags)
+{
+    SEXPTYPE type = DECODE_TYPE(flags);
+    return type == LISTSXP || type == LANGSXP || type == CLOSXP ||
+	type == DOTSXP ||
+	(type == PROMSXP && !(flags & PROMISE_REPEAT_BIT_MASK));
+}
+
+/* Made at the first promise, as on the writing side. */
+static SEXP ReadPromiseTable(SEXP ref_table)
+{
+    if (CDR(ref_table) == R_NilValue)
+	SETCDR(ref_table, MakeReadRefTable());
+    return CDR(ref_table);
+}
+
+/* Reads the copy that older versions of R use, and returns the promise
+   it repeats; see "Promise Tables". */
+static SEXP ReadPromiseRepeat(int flags, SEXP ref_table, R_inpstream_t stream)
+{
+    SEXP table = ReadPromiseTable(ref_table);
+    SEXPTYPE type;
+    int levs, objf, hasattr, hastag;
+    UnpackFlags(flags, &type, &levs, &objf, &hasattr, &hastag);
+
+    /* The copy takes a number, but nothing refers to it. */
+    AddReadRef(table, R_NilValue);
+
+    R_ReadItemDepth++;
+    SEXP attr = hasattr ? ReadAttrib(ref_table, stream) : R_NilValue;
+    if (attr == R_NilValue || TYPEOF(CAR(attr)) != INTSXP ||
+	XLENGTH(CAR(attr)) != 1)
+	error(_("invalid repeated promise"));
+    int first = INTEGER(CAR(attr))[0];
+    if (hastag)
+	ReadItem(ref_table, stream); /* PRENV */
+    ReadItem(ref_table, stream); /* PRVALUE */
+    ReadItem(ref_table, stream); /* PRCODE */
+    R_ReadItemDepth--;
+
+    return GetReadRef(table, first);
+}
+
 static SEXP ReadItem_Iterative(int flags, SEXP ref_table, R_inpstream_t stream)
 {
     /* Building dotted pair objects with recursion on the CDR will
        overflow the PROTECT stack for long lists. Instead we build
        pairlists in an iterative loop */
     
-    SEXPTYPE type = DECODE_TYPE(flags);
+    SEXPTYPE type;
     SEXP s, sfirst = NULL, slast = NULL;
     
     /* An assertion here guarantees that we go through the loop at
        least once. This make for cleaner exit code and avoids a
        potential infinite loop: ReadItem_Recursive <->
        ReadIterm_iterative */
-    R_assert(type == LISTSXP || type == LANGSXP || type == CLOSXP ||
-	     type == PROMSXP || type == DOTSXP);
+    R_assert(IsIterativeItem(flags));
     
-    while (type == LISTSXP || type == LANGSXP || type == CLOSXP ||
-	   type == PROMSXP || type == DOTSXP) {
+    while (IsIterativeItem(flags)) {
 	int levs, objf, hasattr, hastag;
 	UnpackFlags(flags, &type, &levs, &objf, &hasattr, &hastag);
 
 	PROTECT(s = allocSExp(type));
 	SETLEVELS(s, levs);
 	SET_OBJECT(s, objf);
+	if (type == PROMSXP)
+	    AddReadRef(ReadPromiseTable(ref_table), s);
 	R_ReadItemDepth++;
 	bool set_lastname = false;
 	SET_ATTRIB(s, hasattr ? ReadAttrib(ref_table, stream) : R_NilValue);
@@ -1913,7 +2001,6 @@ static SEXP ReadItem_Iterative(int flags, SEXP ref_table, R_inpstream_t stream)
 	if (set_lastname) strcpy(lastname, "<unknown>");
 
 	flags = InInteger(stream);
-	type = DECODE_TYPE(flags);
     }
 
     R_ReadItemDepth++;
@@ -2017,10 +2104,13 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 	    UNPROTECT(1);
 	    return s;
 	}
+    case PROMSXP:
+	if (flags & PROMISE_REPEAT_BIT_MASK)
+	    return ReadPromiseRepeat(flags, ref_table, stream);
+	return ReadItem_Iterative(flags, ref_table, stream);
     case LISTSXP:
     case LANGSXP:
     case CLOSXP:
-    case PROMSXP:
     case DOTSXP:
 	return ReadItem_Iterative(flags, ref_table, stream);
     default:

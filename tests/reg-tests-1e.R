@@ -4729,6 +4729,36 @@ dev.off(d)
 ## negative 'which' read before the start of an internal array,
 ## and could segfault, in R <= 4.6.2
 
+
+## unserialize() kept a promise passed on through '...' as one promise
+inner <- function(x) function() x
+fwd <- function(...) list(inner(...), function() ..1)
+mkPair <- function() { n <- 0; fwd(n <- n + 1) }
+for(v in 2:3) {
+    p <- unserialize(serialize(mkPair(), NULL, version = v))
+    stopifnot(identical(c(p[[1]](), p[[2]]()), c(1, 1)))
+}
+## also when met again while it is being written
+grab <- function(...) {
+    assign("...", get("..."), envir = parent.frame())
+    environment()
+}
+mkCycle <- function() {
+    n <- 0
+    f <- grab(n <- n + 1)
+    list(f, environment())
+}
+l <- unserialize(serialize(mkCycle(), NULL))
+stopifnot(eval(quote(..1), l[[1]]) == 1, eval(quote(..1), l[[2]]) == 1)
+## older versions of R ignore the repeat bit and read a full copy
+s <- serialize(mkPair(), NULL)
+i <- grepRaw(as.raw(c(0, 0, 0x0e, 5)), s, fixed = TRUE, all = TRUE)
+stopifnot(length(i) == 1L)
+s[i + 2L] <- as.raw(6)
+p <- unserialize(s)
+stopifnot(identical(c(p[[1]](), p[[2]]()), c(1, 2)))
+## the code was evaluated once per copy, giving c(1, 2), in R <= 4.6.2
+
     
 ## keep at end
 rbind(last =  proc.time() - .pt,
