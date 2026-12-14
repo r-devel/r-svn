@@ -1227,7 +1227,8 @@ static void WriteItem (SEXP s, SEXP ref_table, R_outpstream_t stream)
 	    UNPROTECT(1);
 	}
 	else {
-	    OutInteger(stream, ENVSXP);
+	    int flags = PackFlags(ENVSXP, LEVELS(s) & S4_OBJECT_MASK, 0, 0, 0);
+	    OutInteger(stream, flags);
 	    OutInteger(stream, R_EnvironmentIsLocked(s) ? 1 : 0);
 	    WriteItem(ENCLOS(s), ref_table, stream);
 	    WriteItem(FRAME(s), ref_table, stream);
@@ -2090,6 +2091,8 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 		/* We don't write out the object bit for environments,
 		   so reconstruct it here if needed. */
 		SET_OBJECT(s, 1);
+	    if (levs & S4_OBJECT_MASK)
+		SET_S4_OBJECT(s);
 	    R_RestoreHashCount(s);
 	    if (locked) R_LockEnvironment(s, FALSE);
 	    /* Convert a NULL enclosure to baseenv() */
@@ -3244,7 +3247,7 @@ static SEXP appendRawToFile(SEXP file, SEXP bytes)
 # include <sys/stat.h>
 #endif
 
-struct fileid {
+struct R_fileid {
     double size, mtime, ino, dev;
 };
 
@@ -3253,14 +3256,14 @@ static int used = 0;
 static char *names[NC];
 static char *ptr[NC];
 static size_t lens[NC];		/* length of the cached copy */
-static struct fileid ids[NC];	/* identity of the file when cached */
+static struct R_fileid ids[NC];	/* identity of the file when cached */
 
 /* Capture the identity of a database file, used to detect that a
    cached copy has become stale because the file was replaced, e.g. by
    re-installing the package (possibly from another process).  Returns
    false if the file cannot be stat-ed, in which case its contents
    should not be cached. */
-static bool getFileID(const char *cfile, struct fileid *id)
+static bool getFileID(const char *cfile, struct R_fileid *id)
 {
 #ifdef Win32
     struct _stati64 sb;
@@ -3345,7 +3348,7 @@ static SEXP readRawFromFile(SEXP file, SEXP key)
 	   so, drop the cached copy: the offsets in 'key' come from the
 	   current index file and need not be valid in a stale copy of
 	   the database. */
-	struct fileid id;
+	struct R_fileid id;
 	if (! getFileID(cfile, &id) ||
 	    id.size != ids[icache].size || id.mtime != ids[icache].mtime ||
 	    id.ino != ids[icache].ino || id.dev != ids[icache].dev) {
@@ -3376,7 +3379,7 @@ static SEXP readRawFromFile(SEXP file, SEXP key)
 	/* Capture the file's identity before reading it: if the file
 	   is replaced while it is being read, the next fetch will see
 	   a mismatch and drop the cached copy. */
-	struct fileid id;
+	struct R_fileid id;
 	bool cacheable = getFileID(cfile, &id);
 	if ((fp = R_fopen(cfile, "rb")) == NULL)
 	    error(_("cannot open file '%s': %s"), cfile, strerror(errno));

@@ -293,7 +293,6 @@
  R_dot_GenericCallEnv
  R_dot_GenericDefEnv
  R_dot_Group
- R_dot_Methods
  R_expand_binding_value
  R_expand_promise_value
  R_fgetc
@@ -546,7 +545,6 @@
  Rf_regerror
  Rf_regexec
  Rf_regfree
- Rf_registerRoutines
  Rf_setIVector
  Rf_setRVector
  Rf_sexptype2char
@@ -1014,9 +1012,11 @@
  do_log
  do_log1arg
  do_log_builtin
+ do_logaddexp
  do_logic
  do_logic2
  do_logic3
+ do_logsumexp
  do_ls
  do_machine
  do_makelazy
@@ -1127,6 +1127,7 @@
  do_regNS
  do_regexec
  do_regexpr
+ do_registerNativeSymbols
  do_relop
  do_relop_dflt
  do_remove
@@ -1158,6 +1159,7 @@
  do_serversocket
  do_set
  do_setFileTime
+ do_setForceSymbols
  do_setInternet2
  do_setNumericRounding
  do_setS4Object
@@ -1166,6 +1168,7 @@
  do_setTimeLimit
  do_setTitle
  do_setToCConverterActiveStatus
+ do_setUseDynamicSymbols
  do_setencoding
  do_setenv
  do_seterrmessage

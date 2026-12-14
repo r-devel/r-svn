@@ -959,6 +959,9 @@ FUNTAB R_FunTab[] =
 {"getRegisteredRoutines",do_getRegisteredRoutines,0,	11,	1,	{PP_FUNCALL, PREC_FN,	0}},
 {"getLoadedDLLs",do_getDllTable, 0,	11,	0,	{PP_FUNCALL, PREC_FN,	0}},
 {"getSymbolInfo",do_getSymbolInfo,0,	11,	3,	{PP_FUNCALL, PREC_FN,	0}},
+{"setUseDynamicSymbols",do_setUseDynamicSymbols,0,	111,	2,	{PP_FUNCALL, PREC_FN,	0}},
+{"setForceSymbols",do_setForceSymbols,0,	111,	2,	{PP_FUNCALL, PREC_FN,	0}},
+{"registerNativeSymbols",do_registerNativeSymbols,0,	111,	1,	{PP_FUNCALL, PREC_FN,	0}},
 {".isMethodsDispatchOn",do_S4on,0,	1,	-1,	{PP_FUNCALL, PREC_FN,	0}},
 {"lazyLoadDBfetch",do_lazyLoadDBfetch,0,1,	4,	{PP_FUNCALL, PREC_FN,	0}},
 {"lazyLoadDBflush",do_lazyLoadDBflush,0,11,	1,	{PP_FUNCALL, PREC_FN,	0}},
@@ -1172,7 +1175,6 @@ static void SymbolShortcuts(void)
 
     R_dot_Generic = install(".Generic");
     R_dot_Method = install(".Method");
-    R_dot_Methods = install(".Methods");
     R_dot_defined = install(".defined");
     R_dot_target = install(".target");
     R_dot_Group = install(".Group");

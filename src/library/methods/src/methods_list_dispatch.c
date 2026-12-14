@@ -43,7 +43,7 @@ extern int snprintf (char *s, size_t n, const char *format, ...);
 
 static SEXP do_dispatch(SEXP fname, SEXP ev, SEXP mlist, int firstTry,
 			int evalArgs);
-static SEXP R_loadMethod(SEXP f, SEXP fname, SEXP ev);
+static SEXP R_loadMethod(SEXP f, SEXP fdef, SEXP ev);
 static SEXP R_selectByPackage(SEXP f, SEXP classes, int nargs);
 
 /* objects, mostly symbols, that are initialized once to save a little time */
@@ -535,6 +535,12 @@ SEXP R_standardGeneric(SEXP fname, SEXP ev, SEXP fdef)
 	break;
     case SPECIALSXP: case BUILTINSXP:
         f_env = R_BaseEnv;
+	PROTECT(fdef = R_primitive_generic(fdef)); nprotect++;
+	if (TYPEOF(fdef) != CLOSXP) {
+	    error(_("failed to get the generic for the primitive \"%s\""),
+	          CHAR(asChar(fname)));
+	    return R_NilValue;
+	}
 	PROTECT(mlist = R_primitive_methods(fdef)); nprotect++;
 	break;
     default: error(_("invalid generic function object for method selection for function '%s': expected a function or a primitive, got an object of class \"%s\""),
@@ -561,7 +567,7 @@ SEXP R_standardGeneric(SEXP fname, SEXP ev, SEXP fdef)
     }
     /* loadMethod methods */
     if(isObject(f))
-	f = R_loadMethod(f, fname, ev);
+	f = R_loadMethod(f, fdef, ev);
     switch(TYPEOF(f)) {
     case CLOSXP:
 	{
@@ -802,7 +808,7 @@ SEXP R_nextMethodCall(SEXP matched_call, SEXP ev)
 }
 
 
-static SEXP R_loadMethod(SEXP def, SEXP fname, SEXP ev)
+static SEXP R_loadMethod(SEXP def, SEXP fdef, SEXP ev)
 {
     /* since this is called every time a method is dispatched with a
        definition that has a class, it should be as efficient as
@@ -810,10 +816,13 @@ static SEXP R_loadMethod(SEXP def, SEXP fname, SEXP ev)
        MethodDefinition and MethodWithNext slots.  If these (+ the
        class slot) don't account for all the attributes, regular
        dispatch is done. */
-    SEXP s, attrib;
-    int found = 1; /* we "know" the class attribute is there */
     PROTECT(def);
-    for(s = attrib = ATTRIB(def); s != R_NilValue; s = CDR(s)) {
+    SEXP fname = PROTECT(getAttrib(fdef, s_generic));
+    defineVar(R_dot_Generic, fname, ev);
+    defineVar(R_dot_Method, def, ev);
+    int nattr = 0;
+    int found = 1; /* we "know" the class attribute is there */
+    for (SEXP s = ATTRIB(def); s != R_NilValue; s = CDR(s)) {
 	SEXP t = TAG(s);
 	if(t == R_target) {
 	    defineVar(R_dot_target, CAR(s), ev); found++;
@@ -827,32 +836,19 @@ static SEXP R_loadMethod(SEXP def, SEXP fname, SEXP ev)
 	else if(t == R_SrcrefSymbol || t == s_generic)  {
 	    /* ignore */ found++;
 	}
+	nattr++;
     }
-    defineVar(R_dot_Method, def, ev);
-
-    if(found < length(attrib)) {
-        /* this shouldn't be needed but check the generic being
-           "loadMethod", which would produce a recursive loop */
-        if(strcmp(CHAR(asChar(fname)), "loadMethod") == 0) {
-	    UNPROTECT(1);
-            return def;
-	}
-	SEXP e, val;
-	PROTECT(e = allocVector(LANGSXP, 4));
-	SETCAR(e,
-	       lang3(R_tripleColon_name, R_methods_name, R_loadMethod_name));
-	val = CDR(e);
-	SETCAR(val, def); val = CDR(val);
-	SETCAR(val, fname); val = CDR(val);
-	SETCAR(val, ev);
-	val = eval(e, ev);
+    if (found < nattr &&
+        /* avoid infinite loop in 'loadMethod' dispatch */
+        strcmp(CHAR(asChar(fname)), "loadMethod") != 0) {
+	SEXP call;
+	PROTECT(call = lang3(R_tripleColon_name, R_methods_name, R_loadMethod_name));
+	PROTECT(call = lang4(call, def, fname, ev));
+	def = eval(call, ev);
 	UNPROTECT(2);
-	return val;
     }
-    else {
-	UNPROTECT(1);
-	return def;
-    }
+    UNPROTECT(2);
+    return def;
 }
 
 static SEXP R_selectByPackage(SEXP table, SEXP classes, int nargs) {
@@ -1148,7 +1144,7 @@ SEXP R_dispatchGeneric(SEXP fname, SEXP ev, SEXP fdef)
         } else {
             SEXP R_execMethod(SEXP, SEXP);
             if(isObject(f))
-                f = R_loadMethod(f, fname, ev);
+                f = R_loadMethod(f, fdef, ev);
             PROTECT(f); nprotect++; /* is this needed?? */
             val = R_execMethod(f, ev);
         }
