@@ -708,6 +708,18 @@ local({
 ## string could take its place, in R <= 4.6.2
 
 
+## asS4() of NULL, a symbol or a primitive function
+local({
+    sym <- as.name("reg.fuzz.asS4")
+    errs <- lapply(list(NULL, sym, sum, quote), function(x) tryCid(asS4(x)))
+    stopifnot(vapply(errs, inherits, NA, what = "error"),
+              !isS4(NULL), !isS4(sym), !isS4(sum), !isS4(quote),
+              is.null(asS4(NULL, FALSE)), identical(asS3(sym), sym))
+})
+## set the flag on the object itself, which the whole session shares, so that
+## e.g. deparse(NULL) changed and rbind(1, NULL) overflowed, in R <= 4.6.2
+
+
 ## non-central qchisq() with a subnormal quantile
 local({
     q <- c(qchisq(1e-157, df = 1, ncp = 0),

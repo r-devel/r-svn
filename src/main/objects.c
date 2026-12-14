@@ -1854,6 +1854,21 @@ SEXP asS4(SEXP s, Rboolean flag, int complete)
 {
     if(flag == IS_S4_OBJECT(s))
 	return s;
+    if(flag) {
+	/* As for attributes (installAttrib): these are never duplicated,
+	   so the flag would be set for every use in the session. */
+	switch(TYPEOF(s)) {
+	case NILSXP:
+	case SYMSXP:
+	case BUILTINSXP:
+	case SPECIALSXP:
+	case CHARSXP:
+	    error(_("cannot set the S4 flag on an object of type '%s'"),
+		  R_typeToChar(s));
+	default:
+	    break;
+	}
+    }
     PROTECT(s);
     if(MAYBE_SHARED(s)) {
 	s = shallow_duplicate(s);
