@@ -541,4 +541,22 @@ local({
         is.na(res_tmp[4L]),
         identical(res_tmp[5L], u[1L])
     )
+
+    ## startsWith()/endsWith() recycled Latin-1 & NA + "bytes" pairs (n2 > 1)
+    xa <- rep(c("a", "b"), 5000L)
+    stopifnot(
+        identical(chk_low_vcells(startsWith(xa, s)), rep(FALSE, 10000L)),
+        identical(chk_low_vcells(startsWith(s, xa)), rep(TRUE, 10000L)),
+        identical(chk_low_vcells(endsWith(xa, s)), rep(FALSE, 10000L)),
+        identical(chk_low_vcells(endsWith(s, xa)), rep(FALSE, 10000L)),
+        identical(startsWith(b, c(NA_character_, NA_character_)), c(NA, NA)),
+        identical(startsWith(c(NA_character_, "a", NA_character_, "a"), c(b, "a")),
+                  c(NA, TRUE, NA, TRUE)),
+        identical(endsWith(c(b, l1), c(NA_character_, l1, NA_character_, l1)),
+                  c(NA, TRUE, NA, TRUE)),
+        inherits(tryCatch(startsWith(c(NA_character_, "a", "a", "a"), c(b, "a")),
+                          error = identity), "error"),
+        inherits(tryCatch(endsWith(c(b, "a"), c(NA_character_, "a", "a", "a")),
+                          error = identity), "error")
+    )
 })
