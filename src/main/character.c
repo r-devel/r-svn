@@ -513,12 +513,7 @@ static SEXP asUTF8_skip_bytes(SEXP x)
 		xi = STRING_ELT(x, i);
 	    }
 	    const char *s = translateCharUTF8(xi);
-	    if (s == CHAR(xi)) {
-		PROTECT(xi);
-		SET_STRING_ELT(ux, i, mkCharCE(s, CE_UTF8));
-		UNPROTECT(1);
-	    } else
-		SET_STRING_ELT(ux, i, mkCharCE(s, CE_UTF8));
+	    SET_STRING_ELT(ux, i, mkCharCE(s, CE_UTF8));
 	    vmaxset(vmax);
 	} else if (ux)
 	    SET_STRING_ELT(ux, i, xi);
@@ -547,38 +542,55 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 
     typedef const char * cp;
     if (n2 == 1) { // optimize the most common case
-	SEXP el = STRING_ELT(Xfix, 0);
+	SEXP el = PROTECT(STRING_ELT(Xfix, 0));
 	if (el == NA_STRING) {
 	    for (R_xlen_t i = 0; i < n1; i++)
 		LOGICAL(ans)[i] = NA_LOGICAL;
+	} else if (IS_BYTES(el)) {
+	    for (R_xlen_t i = 0; i < n1; i++) {
+		if (STRING_ELT(x, i) == NA_STRING)
+		    LOGICAL(ans)[i] = NA_LOGICAL;
+		else
+		    (void) translateCharUTF8(el); /* errors on "bytes" */
+	    }
 	} else {
 	    // ASCII matching will do for ASCII Xfix except in non-UTF-8 MBCS
 	    Rboolean need_translate = TRUE;
 	    if (IS_ASCII(el) && (utf8locale || !mbcslocale))
 		need_translate = FALSE;
+	    const void *vmax0 = vmaxget();
 	    cp y0 = need_translate ? translateCharUTF8(el) : CHAR(el);
-	    int ylen = (int) strlen(y0);
+	    size_t ylen = (y0 == CHAR(el)) ? (size_t) LENGTH(el) : strlen(y0);
 	    const void *vmax = vmaxget();
+	    PROTECT_INDEX px;
+	    PROTECT_WITH_INDEX(R_NilValue, &px);
 	    for (R_xlen_t i = 0; i < n1; i++) {
-		SEXP el = STRING_ELT(x, i);
-		if (el == NA_STRING) {
+		SEXP elx;
+		REPROTECT(elx = STRING_ELT(x, i), px);
+		if (elx == NA_STRING) {
 		    LOGICAL(ans)[i] = NA_LOGICAL;
 		} else {
-		    cp x0 = need_translate ? translateCharUTF8(el) : CHAR(el);
+		    cp x0 = need_translate ? translateCharUTF8(elx) : CHAR(elx);
 		    if(PRIMVAL(op) == 0) { // startsWith
-			LOGICAL(ans)[i] = strncmp(x0, y0, ylen) == 0;
+			if (x0 == CHAR(elx)) {
+			    size_t xlen = (size_t) LENGTH(elx);
+			    LOGICAL(ans)[i] = (xlen >= ylen) &&
+				(memcmp(x0, y0, ylen) == 0);
+			} else
+			    LOGICAL(ans)[i] = strncmp(x0, y0, ylen) == 0;
 		    } else { // endsWith
-			int off = (int)strlen(x0) - ylen;
-			if (off < 0)
-			    LOGICAL(ans)[i] = 0;
-			else {
-			    LOGICAL(ans)[i] = memcmp(x0 + off, y0, ylen) == 0;
-			}
+			size_t xlen = (x0 == CHAR(elx)) ?
+			    (size_t) LENGTH(elx) : strlen(x0);
+			LOGICAL(ans)[i] = (xlen >= ylen) &&
+			    (memcmp(x0 + (xlen - ylen), y0, ylen) == 0);
 		    }
 		    if (need_translate) vmaxset(vmax);
 		}
 	    }
+	    UNPROTECT(1);
+	    vmaxset(vmax0);
 	}
+	UNPROTECT(1);
     } else { // n2 > 1
 	int nprot_conv = 0;
 	if (n2 <= n1 / 2) {
@@ -589,39 +601,54 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 	    nprot_conv = 1;
 	}
 	const void *vmax = vmaxget();
+	PROTECT_INDEX px1, px2;
+	PROTECT_WITH_INDEX(R_NilValue, &px1);
+	PROTECT_WITH_INDEX(R_NilValue, &px2);
 	R_xlen_t i, i1, i2;
 	if(PRIMVAL(op) == 0) { // 0 = startsWith, 1 = endsWith
 	    MOD_ITERATE2(n, n1, n2, i, i1, i2, {
-		    SEXP el1 = STRING_ELT(x, i1);
-		    SEXP el2 = STRING_ELT(Xfix, i2);
+		    SEXP el1;
+		    SEXP el2;
+		    REPROTECT(el1 = STRING_ELT(x, i1), px1);
+		    REPROTECT(el2 = STRING_ELT(Xfix, i2), px2);
 		    if (el1 == NA_STRING || el2 == NA_STRING)
 			LOGICAL(ans)[i] = NA_LOGICAL;
 		    else {
 			cp x0 = translateCharUTF8(el1);
 			cp y0 = translateCharUTF8(el2);
-			size_t lx = strlen(x0);
-			size_t ly = strlen(y0);
-			LOGICAL(ans)[i] = (lx >= ly) && (memcmp(x0, y0, ly) == 0);
+			size_t ly = (y0 == CHAR(el2)) ?
+			    (size_t) LENGTH(el2) : strlen(y0);
+			if (x0 == CHAR(el1)) {
+			    size_t lx = (size_t) LENGTH(el1);
+			    LOGICAL(ans)[i] = (lx >= ly) &&
+				(memcmp(x0, y0, ly) == 0);
+			} else
+			    LOGICAL(ans)[i] = strncmp(x0, y0, ly) == 0;
 			vmaxset(vmax);
 		    }
 		});
 	} else { // endsWith
 	    MOD_ITERATE2(n, n1, n2, i, i1, i2, {
-		    SEXP el1 = STRING_ELT(x, i1);
-		    SEXP el2 = STRING_ELT(Xfix, i2);
+		    SEXP el1;
+		    SEXP el2;
+		    REPROTECT(el1 = STRING_ELT(x, i1), px1);
+		    REPROTECT(el2 = STRING_ELT(Xfix, i2), px2);
 		    if (el1 == NA_STRING || el2 == NA_STRING)
 			LOGICAL(ans)[i] = NA_LOGICAL;
 		    else {
 			cp x0 = translateCharUTF8(el1);
 			cp y0 = translateCharUTF8(el2);
-			size_t lx = strlen(x0);
-			size_t ly = strlen(y0);
+			size_t lx = (x0 == CHAR(el1)) ?
+			    (size_t) LENGTH(el1) : strlen(x0);
+			size_t ly = (y0 == CHAR(el2)) ?
+			    (size_t) LENGTH(el2) : strlen(y0);
 			LOGICAL(ans)[i] = (lx >= ly) &&
 			    (memcmp(x0 + (lx - ly), y0, ly) == 0);
 			vmaxset(vmax);
 		    }
 		});
 	}
+	UNPROTECT(2);
 	if (nprot_conv) UNPROTECT(1);
     }
     UNPROTECT(1);

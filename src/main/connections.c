@@ -3564,7 +3564,6 @@ static void text_init(Rconnection con, SEXP text, int type)
     *t = '\0';
     this->nchars = nchars;
     this->cur = this->save = 0;
-    vmaxset(vmax);
 }
 
 static Rboolean text_open(Rconnection con)

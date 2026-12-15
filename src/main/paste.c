@@ -236,10 +236,12 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 		    const char *s = translateCharUTF8(cs);
 		    buf = R_stpcpy(buf, s);
 		} else {
+		    bool cs_known = ENC_KNOWN(cs) > 0;
+		    bool cs_ascii = IS_ASCII(cs);
 		    const char *s = use_Bytes ? CHAR(cs) : translateChar(cs);
 		    buf = R_stpcpy(buf, s);
-		    allKnown = allKnown && (IS_ASCII(cs) || (ENC_KNOWN(cs)> 0));
-		    anyKnown = anyKnown || (ENC_KNOWN(cs)> 0);
+		    allKnown = allKnown && (cs_ascii || cs_known);
+		    anyKnown = anyKnown || cs_known;
 		}
 	    }
 	    if (sepw != 0 && j != nx - 1) {
