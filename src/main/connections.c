@@ -3533,6 +3533,18 @@ static void conn_cbuff_cleanup(void *data)
     R_FreeStringBuffer((R_StringBuffer *) data);
 }
 
+static R_INLINE void ensure_conn_cntxt(RCNTXT *cntxt, bool *have_cntxt,
+				       R_StringBuffer *cbuff)
+{
+    if (!*have_cntxt) {
+	begincontext(cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+		     R_BaseEnv, R_NilValue, R_NilValue);
+	cntxt->cend = &conn_cbuff_cleanup;
+	cntxt->cenddata = cbuff;
+	*have_cntxt = true;
+    }
+}
+
 static void text_init(Rconnection con, SEXP text, int type)
 {
     R_xlen_t nlines = xlength(text);  // not very plausible that this is long
@@ -3541,21 +3553,22 @@ static void text_init(Rconnection con, SEXP text, int type)
     Rtextconn this = con->private;
     R_StringBuffer cbuff = {NULL, 0, MAXELTSIZE};
     RCNTXT cntxt;
-    begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
-		 R_NilValue, R_NilValue);
-    cntxt.cend = &conn_cbuff_cleanup;
-    cntxt.cenddata = &cbuff;
+    bool have_cntxt = false;
 
     for(R_xlen_t i = 0; i < nlines; i++) {
 	SEXP el = STRING_ELT(text, i);
 	size_t len;
 	/*     type =  1 |    2    |    3    <==>
 	 * encoding = "" | "bytes" | "UTF-8" */
-	if (type == 1)
+	if (type == 1) {
+	    if (!have_cntxt && !IS_ASCII(el))
+		ensure_conn_cntxt(&cntxt, &have_cntxt, &cbuff);
 	    (void) translateCharBuf(el, &cbuff, &len);
-	else if (type == 3)
+	} else if (type == 3) {
+	    if (!have_cntxt && !IS_ASCII(el) && !IS_UTF8(el))
+		ensure_conn_cntxt(&cntxt, &have_cntxt, &cbuff);
 	    (void) translateCharUTF8Buf(el, &cbuff, &len);
-	else
+	} else
 	    len = (size_t) LENGTH(el);
 	dnc += (double) len + 1;
     }
@@ -3572,11 +3585,15 @@ static void text_init(Rconnection con, SEXP text, int type)
 	SEXP el = STRING_ELT(text, i);
 	size_t len;
 	const char *s;
-	if (type == 1)
+	if (type == 1) {
+	    if (!have_cntxt && !IS_ASCII(el))
+		ensure_conn_cntxt(&cntxt, &have_cntxt, &cbuff);
 	    s = translateCharBuf(el, &cbuff, &len);
-	else if (type == 3)
+	} else if (type == 3) {
+	    if (!have_cntxt && !IS_ASCII(el) && !IS_UTF8(el))
+		ensure_conn_cntxt(&cntxt, &have_cntxt, &cbuff);
 	    s = translateCharUTF8Buf(el, &cbuff, &len);
-	else {
+	} else {
 	    s = CHAR(el);
 	    len = (size_t) LENGTH(el);
 	}
@@ -3587,8 +3604,10 @@ static void text_init(Rconnection con, SEXP text, int type)
     *t = '\0';
     this->nchars = nchars;
     this->cur = this->save = 0;
-    endcontext(&cntxt);
-    R_FreeStringBuffer(&cbuff);
+    if (have_cntxt) {
+	endcontext(&cntxt);
+	R_FreeStringBuffer(&cbuff);
+    }
 }
 
 static Rboolean text_open(Rconnection con)
@@ -5695,18 +5714,19 @@ attribute_hidden SEXP do_pushback(SEXP call, SEXP op, SEXP args, SEXP env)
 	q += nexists;
 	R_StringBuffer cbuff = {NULL, 0, MAXELTSIZE};
 	RCNTXT cntxt;
-	begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
-		     R_NilValue, R_NilValue);
-	cntxt.cend = &conn_cbuff_cleanup;
-	cntxt.cenddata = &cbuff;
+	bool have_cntxt = false;
 	for(i = 0; i < n; i++) {
 	    SEXP el = STRING_ELT(stext, n - i - 1);
 	    size_t len;
-	    if (type == 1)
+	    if (type == 1) {
+		if (!have_cntxt && !IS_ASCII(el))
+		    ensure_conn_cntxt(&cntxt, &have_cntxt, &cbuff);
 		p = translateCharBuf(el, &cbuff, &len);
-	    else if (type == 3)
+	    } else if (type == 3) {
+		if (!have_cntxt && !IS_ASCII(el) && !IS_UTF8(el))
+		    ensure_conn_cntxt(&cntxt, &have_cntxt, &cbuff);
 		p = translateCharUTF8Buf(el, &cbuff, &len);
-	    else {
+	    } else {
 		p = CHAR(el);
 		len = (size_t) LENGTH(el);
 	    }
@@ -5720,8 +5740,10 @@ attribute_hidden SEXP do_pushback(SEXP call, SEXP op, SEXP args, SEXP env)
 		(*q)[len] = '\0';
 	    q++;
 	}
-	endcontext(&cntxt);
-	R_FreeStringBuffer(&cbuff);
+	if (have_cntxt) {
+	    endcontext(&cntxt);
+	    R_FreeStringBuffer(&cbuff);
+	}
 	con->posPushBack = 0;
 	con->nPushBack += n;
     }

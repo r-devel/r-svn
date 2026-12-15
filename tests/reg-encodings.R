@@ -481,6 +481,7 @@ local({
     s <- iconv(u, "UTF-8", "latin1")
     stopifnot(all(Encoding(s) == "latin1"))
     x <- rep(s, 5000L) # 10,000 x 10 KB UTF-8 (~100 MB if R_alloc-ed per elt)
+    xa <- rep(c("a", "b"), 5000L)
     chk_low_vcells <- function(expr, limit_bytes = 5e6) {
         g0 <- gc(reset = TRUE)
         val <- force(expr)
@@ -492,11 +493,14 @@ local({
     stopifnot(
         identical(chk_low_vcells(enc2utf8(x))[1:2], u),
         all(Encoding(x) == "latin1"),
+        identical(chk_low_vcells(enc2native(rep(u, 5000L)))[1:2], u),
         identical(chk_low_vcells(match(x, c(s, intToUtf8(0x100L)))),
                   rep(1:2, 5000L)),
         identical(chk_low_vcells(paste0(x, ae))[1L], paste0(u[1L], ae)),
         identical(chk_low_vcells(paste(x, "z", sep = iconv(ae, "UTF-8", "latin1")))[1L],
                   paste(u[1L], "z", sep = ae)),
+        identical(chk_low_vcells(paste(xa, ae, sep = s[1L]))[1L],
+                  paste("a", ae, sep = u[1L])),
         identical(chk_low_vcells(file.path(x, "z"))[1L], file.path(u[1L], "z")),
         identical(chk_low_vcells(startsWith(x, paste0("a", ae))),
                   rep(c(TRUE, FALSE), 5000L)),
@@ -505,9 +509,16 @@ local({
                   rep(c(TRUE, FALSE), 5000L)),
         length(chk_low_vcells(order(x[1:1000L]))) == 1000L,
         isTRUE(s[1L] < s[2L]),
-        isTRUE(s[1L] < s[2L]),
-        identical(chk_low_vcells({ con <- textConnection(x); r <- readLines(con, 2L); close(con); r }), u),
-        identical(chk_low_vcells({ con <- textConnection("z"); pushBack(x, con); r <- readLines(con, 2L); close(con); r }), u)
+        isTRUE(s[1L] < s[2L]), # second call reuses static collate buffers
+        identical(chk_low_vcells(x < rev(x)), rep(c(TRUE, FALSE), 5000L)),
+        identical(chk_low_vcells(min(x)), u[1L]),
+        identical(chk_low_vcells(max(x)), u[2L]),
+        identical(chk_low_vcells(pmin(x, rev(x)))[1:2], rep(u[1L], 2L)),
+        identical(chk_low_vcells(pmax(x, rev(x)))[1:2], rep(u[2L], 2L)),
+        identical(chk_low_vcells(local({ con <- textConnection(x); on.exit(close(con)); readLines(con, 2L) })), u),
+        identical(chk_low_vcells(local({ con <- textConnection(x, encoding = "UTF-8"); on.exit(close(con)); readLines(con, 2L) })), u),
+        identical(chk_low_vcells(local({ con <- textConnection("z"); on.exit(close(con)); pushBack(x, con); readLines(con, 2L) })), u),
+        identical(chk_low_vcells(local({ con <- textConnection("z"); on.exit(close(con)); pushBack(x, con, encoding = "UTF-8"); readLines(con, 2L) })), u)
     )
 
     ## enc2utf8() mixed encodings, attributes, immutability, and in-place temp
@@ -542,13 +553,17 @@ local({
         identical(res_tmp[5L], u[1L])
     )
 
-    ## startsWith()/endsWith() recycled Latin-1 & NA + "bytes" pairs (n2 > 1)
-    xa <- rep(c("a", "b"), 5000L)
+    ## startsWith()/endsWith() recycled Latin-1 & NA + "bytes" pairs (n2 == 1 and n2 > 1)
     stopifnot(
         identical(chk_low_vcells(startsWith(xa, s)), rep(FALSE, 10000L)),
         identical(chk_low_vcells(startsWith(s, xa)), rep(TRUE, 10000L)),
         identical(chk_low_vcells(endsWith(xa, s)), rep(FALSE, 10000L)),
         identical(chk_low_vcells(endsWith(s, xa)), rep(FALSE, 10000L)),
+        identical(startsWith(NA_character_, b), NA),
+        identical(startsWith(c(NA_character_, NA_character_), b), c(NA, NA)),
+        identical(endsWith(c(NA_character_, NA_character_), b), c(NA, NA)),
+        inherits(tryCatch(startsWith(c(NA_character_, "a"), b), error = identity), "error"),
+        inherits(tryCatch(endsWith(c(NA_character_, "a"), b), error = identity), "error"),
         identical(startsWith(b, c(NA_character_, NA_character_)), c(NA, NA)),
         identical(startsWith(c(NA_character_, "a", NA_character_, "a"), c(b, "a")),
                   c(NA, TRUE, NA, TRUE)),
@@ -559,4 +574,18 @@ local({
         inherits(tryCatch(endsWith(c(b, "a"), c(NA_character_, "a", "a", "a")),
                           error = identity), "error")
     )
+
+    ## Cleanup contexts must preserve conditionCall() in uncompiled code
+    local({
+        old_jit <- compiler::enableJIT(0L)
+        on.exit(compiler::enableJIT(old_jit))
+        f_paste <- function(z) .Internal(paste(list(z), l1, NA_character_, FALSE))
+        f_sw <- function(z, p) .Internal(startsWith(z, p))
+        e_paste <- tryCatch(f_paste("a"), error = identity)
+        e_sw <- tryCatch(f_sw(c(l1, b), c(l1, l1)), error = identity)
+        stopifnot(
+            identical(conditionCall(e_paste), quote(f_paste("a"))),
+            identical(conditionCall(e_sw), quote(f_sw(c(l1, b), c(l1, l1))))
+        )
+    })
 })

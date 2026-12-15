@@ -2425,7 +2425,7 @@ attribute_hidden SEXP do_enc2(SEXP call, SEXP op, SEXP args, SEXP env)
 	    el = STRING_ELT(x, i);
 	}
 	if (!have_cbuff) {
-	    begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv,
+	    begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
 			 R_BaseEnv, R_NilValue, R_NilValue);
 	    cntxt.cend = &enc2_cleanup;
 	    cntxt.cenddata = &cbuff;
@@ -2464,6 +2464,11 @@ static R_INLINE void trim_collate_bufs(void)
     if (collate_buf2.bufsize > 16 * MAXELTSIZE)
 	R_FreeStringBufferL(&collate_buf2);
     errno = errsv;
+}
+
+static void collate_cleanup(void *data)
+{
+    trim_collate_bufs();
 }
 
 #ifdef USE_ICU
@@ -2769,12 +2774,23 @@ int Scollate(SEXP a, SEXP b)
 	}
 	errno = errsv;
     }
+    if (IS_BYTES(a) || IS_BYTES(b))
+	error(_("translating strings with \"bytes\" encoding is not allowed"));
     int result;
     // translation may use escapes, but that is OK here
     if (collator == NULL) {
 	const char *as = translateCharBuf(a, &collate_buf1, NULL);
+	RCNTXT cntxt;
+	bool guarded = collate_buf1.bufsize > 16 * MAXELTSIZE;
+	if (guarded) {
+	    begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+			 R_BaseEnv, R_NilValue, R_NilValue);
+	    cntxt.cend = &collate_cleanup;
+	    cntxt.cenddata = NULL;
+	}
 	const char *bs = translateCharBuf(b, &collate_buf2, NULL);
 	result = collationLocaleSet == 2 ? strcmp(as, bs) : strcoll(as, bs);
+	if (guarded) endcontext(&cntxt);
 	trim_collate_bufs();
 	return result;
     }
@@ -2782,8 +2798,17 @@ int Scollate(SEXP a, SEXP b)
     UCharIterator aIter, bIter;
     size_t len1, len2;
     const char *as = translateCharUTF8Buf(a, &collate_buf1, &len1);
+    RCNTXT cntxt;
+    bool guarded = collate_buf1.bufsize > 16 * MAXELTSIZE;
+    if (guarded) {
+	begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+		     R_BaseEnv, R_NilValue, R_NilValue);
+	cntxt.cend = &collate_cleanup;
+	cntxt.cenddata = NULL;
+    }
     const char *bs = translateCharUTF8Buf(b, &collate_buf2, &len2);
     if (len1 > INT_MAX || len2 > INT_MAX) {
+	if (guarded) endcontext(&cntxt);
 	trim_collate_bufs();
 	error("R character strings are limited to 2^31-1 bytes");
     }
@@ -2791,6 +2816,7 @@ int Scollate(SEXP a, SEXP b)
     uiter_setUTF8(&bIter, bs, (int) len2);
     UErrorCode status = U_ZERO_ERROR;
     result = ucol_strcollIter(collator, &aIter, &bIter, &status);
+    if (guarded) endcontext(&cntxt);
     trim_collate_bufs();
     if (U_FAILURE(status)) error("could not collate using ICU");
     return result;
@@ -2825,16 +2851,42 @@ static int Rstrcoll(const char *s1, const char *s2)
 
 int Scollate(SEXP a, SEXP b)
 {
+    if (IS_BYTES(a) || IS_BYTES(b))
+	error(_("translating strings with \"bytes\" encoding is not allowed"));
     int res;
+    RCNTXT cntxt;
+    bool guarded = false;
     if(getCharCE(a) == CE_UTF8 || getCharCE(b) == CE_UTF8) {
 	const char *as = translateCharUTF8Buf(a, &collate_buf1, NULL);
+	if (collate_buf1.bufsize > 16 * MAXELTSIZE) {
+	    begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+			 R_BaseEnv, R_NilValue, R_NilValue);
+	    cntxt.cend = &collate_cleanup;
+	    cntxt.cenddata = NULL;
+	    guarded = true;
+	}
 	const char *bs = translateCharUTF8Buf(b, &collate_buf2, NULL);
+	if (!guarded && collate_buf2.bufsize > 16 * MAXELTSIZE) {
+	    begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+			 R_BaseEnv, R_NilValue, R_NilValue);
+	    cntxt.cend = &collate_cleanup;
+	    cntxt.cenddata = NULL;
+	    guarded = true;
+	}
 	res = Rstrcoll(as, bs);
     } else {
 	const char *as = translateCharBuf(a, &collate_buf1, NULL);
+	if (collate_buf1.bufsize > 16 * MAXELTSIZE) {
+	    begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+			 R_BaseEnv, R_NilValue, R_NilValue);
+	    cntxt.cend = &collate_cleanup;
+	    cntxt.cenddata = NULL;
+	    guarded = true;
+	}
 	const char *bs = translateCharBuf(b, &collate_buf2, NULL);
 	res = strcoll(as, bs);
     }
+    if (guarded) endcontext(&cntxt);
     trim_collate_bufs();
     return res;
 }
@@ -2843,9 +2895,20 @@ int Scollate(SEXP a, SEXP b)
 attribute_hidden
 int Scollate(SEXP a, SEXP b)
 {
+    if (IS_BYTES(a) || IS_BYTES(b))
+	error(_("translating strings with \"bytes\" encoding is not allowed"));
     const char *as = translateCharBuf(a, &collate_buf1, NULL);
+    RCNTXT cntxt;
+    bool guarded = collate_buf1.bufsize > 16 * MAXELTSIZE;
+    if (guarded) {
+	begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+		     R_BaseEnv, R_NilValue, R_NilValue);
+	cntxt.cend = &collate_cleanup;
+	cntxt.cenddata = NULL;
+    }
     const char *bs = translateCharBuf(b, &collate_buf2, NULL);
     int res = strcoll(as, bs);
+    if (guarded) endcontext(&cntxt);
     trim_collate_bufs();
     return res;
 }

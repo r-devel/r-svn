@@ -1837,6 +1837,7 @@ next_char:
 	if (mustWork == 2) {
 	    warning(_("unable to translate '%s' to native encoding"),
 		    err_buff);
+	    errno = errsv;
 	    return 1;
 	} else {
 	    error(_("unable to translate '%s' to native encoding"), err_buff);
@@ -2086,6 +2087,7 @@ next_char:
 	if (mustWork == 2) {
 	    warning(_("unable to translate '%s' to UTF-8"),
 		    err_buff);
+	    errno = errsv;
 	    return 1;
 	} else {
 	    error(_("unable to translate '%s' to UTF-8"), err_buff);

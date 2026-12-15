@@ -53,20 +53,34 @@ static void paste_cleanup(void *data)
     R_FreeStringBuffer(&b->u_csep_buf);
 }
 
+static R_INLINE void ensure_paste_cntxt(RCNTXT *cntxt, bool *have_cntxt,
+					paste_bufs_t *bufs)
+{
+    if (!*have_cntxt) {
+	begincontext(cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+		     R_BaseEnv, R_NilValue, R_NilValue);
+	cntxt->cend = &paste_cleanup;
+	cntxt->cenddata = bufs;
+	*have_cntxt = true;
+    }
+}
+
 static void filepath_cleanup(void *data)
 {
     R_FreeStringBuffer((R_StringBuffer *) data);
 }
 
-#ifndef HAVE_STPCPY
-static char *R_stpcpy(char *dest, const char *src)
+static R_INLINE void ensure_filepath_cntxt(RCNTXT *cntxt, bool *have_cntxt,
+					   R_StringBuffer *tbuff)
 {
-    while ((*dest++ = *src++) != '\0');
-    return dest - 1;
+    if (!*have_cntxt) {
+	begincontext(cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+		     R_BaseEnv, R_NilValue, R_NilValue);
+	cntxt->cend = &filepath_cleanup;
+	cntxt->cenddata = tbuff;
+	*have_cntxt = true;
+    }
 }
-#else
-# define R_stpcpy stpcpy
-#endif
 
 /*
   .Internal(paste (args, sep, collapse, recycle0))
@@ -135,15 +149,14 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 	{NULL, 0, MAXELTSIZE}
     };
     RCNTXT cntxt;
-    begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
-		 R_NilValue, R_NilValue);
-    cntxt.cend = &paste_cleanup;
-    cntxt.cenddata = &bufs;
+    bool have_cntxt = false;
     if(use_sep) { /* paste(..., sep, .) */
 	sep = CADR(args);
 	if (!isString(sep) || LENGTH(sep) <= 0 || STRING_ELT(sep, 0) == NA_STRING)
 	    error(_("invalid separator"));
 	sep = STRING_ELT(sep, 0);
+	if (!IS_ASCII(sep))
+	    ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 	size_t slen;
 	csep = translateCharBuf(sep, &bufs.csep_buf, &slen);
 	if (slen > INT_MAX)
@@ -169,8 +182,10 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 	    error(_("invalid '%s' argument"), "collapse");
 
 #define zero_return do {					\
-	endcontext(&cntxt);					\
-	paste_cleanup(&bufs);					\
+	if (have_cntxt) {					\
+	    endcontext(&cntxt);					\
+	    paste_cleanup(&bufs);				\
+	}							\
 	return (do_collapse ? mkString("") : allocVector(STRSXP, 0)); \
     } while (0)
 
@@ -209,7 +224,9 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
     if(maxlen == 0) // all of the arguments where (equivalent to)  character(0)
 	zero_return;
 
-    SEXP ans = PROTECT( allocVector(STRSXP, maxlen));
+    PROTECT_INDEX ans_idx;
+    SEXP ans;
+    PROTECT_WITH_INDEX(ans = allocVector(STRSXP, maxlen), &ans_idx);
 
     bool allKnown, anyKnown, use_UTF8, use_Bytes;
 
@@ -245,15 +262,22 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 		size_t len;
 		if(use_Bytes)
 		    len = (size_t) LENGTH(cs);
-		else if(use_UTF8)
+		else if(use_UTF8) {
+		    if (!have_cntxt && !IS_ASCII(cs) && !IS_UTF8(cs))
+			ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 		    (void) translateCharUTF8Buf(cs, &bufs.tbuff, &len);
-		else
+		} else {
+		    if (!have_cntxt && !IS_ASCII(cs))
+			ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 		    (void) translateCharBuf(cs, &bufs.tbuff, &len);
+		}
 		pwidth += len;
 	    }
 	}
 	if(use_sep) {
 	    if (use_UTF8 && !u_csep) {
+		if (!have_cntxt && !IS_ASCII(sep) && !IS_UTF8(sep))
+		    ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 		size_t slen;
 		u_csep = translateCharUTF8Buf(sep, &bufs.u_csep_buf, &slen);
 		if (slen > INT_MAX)
@@ -273,6 +297,8 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 		size_t len;
 		const char *s;
 		if (use_UTF8) {
+		    if (!have_cntxt && !IS_ASCII(cs) && !IS_UTF8(cs))
+			ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 		    s = translateCharUTF8Buf(cs, &bufs.tbuff, &len);
 		} else if (use_Bytes) {
 		    s = CHAR(cs);
@@ -280,6 +306,8 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 		    allKnown = allKnown && (IS_ASCII(cs) || (ENC_KNOWN(cs)> 0));
 		    anyKnown = anyKnown || (ENC_KNOWN(cs)> 0);
 		} else {
+		    if (!have_cntxt && !IS_ASCII(cs))
+			ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 		    s = translateCharBuf(cs, &bufs.tbuff, &len);
 		    allKnown = allKnown && (IS_ASCII(cs) || (ENC_KNOWN(cs)> 0));
 		    anyKnown = anyKnown || (ENC_KNOWN(cs)> 0);
@@ -323,10 +351,15 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 	    csep = CHAR(sep);
 	    slen = (size_t) LENGTH(sep);
 	    use_UTF8 = false;
-	} else if(use_UTF8)
+	} else if(use_UTF8) {
+	    if (!have_cntxt && !IS_ASCII(sep) && !IS_UTF8(sep))
+		ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 	    csep = translateCharUTF8Buf(sep, &bufs.u_csep_buf, &slen);
-	else
+	} else {
+	    if (!have_cntxt && !IS_ASCII(sep))
+		ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 	    csep = translateCharBuf(sep, &bufs.csep_buf, &slen);
+	}
 	if (slen > INT_MAX)
 	    error(_("result would exceed 2^31-1 bytes"));
 	sepw = (int) slen;
@@ -336,6 +369,8 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 	for (R_xlen_t i = 0; i < nx; i++) {
 	    SEXP el = STRING_ELT(ans, i);
 	    if(use_UTF8) {
+		if (!have_cntxt && !IS_ASCII(el) && !IS_UTF8(el))
+		    ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 		size_t len;
 		(void) translateCharUTF8Buf(el, &bufs.tbuff, &len);
 		pwidth += len;
@@ -355,9 +390,11 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 	    const char *s;
 	    size_t len;
 	    SEXP el = STRING_ELT(ans, i);
-	    if(use_UTF8)
+	    if(use_UTF8) {
+		if (!have_cntxt && !IS_ASCII(el) && !IS_UTF8(el))
+		    ensure_paste_cntxt(&cntxt, &have_cntxt, &bufs);
 		s = translateCharUTF8Buf(el, &bufs.tbuff, &len);
-	    else { /* already translated */
+	    } else { /* already translated */
 		s = CHAR(el);
 		len = (size_t) LENGTH(el);
 	    }
@@ -367,7 +404,7 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 	    anyKnown = anyKnown || (ENC_KNOWN(el) > 0);
 	}
 	*buf = '\0';
-	UNPROTECT(1);
+	REPROTECT(R_NilValue, ans_idx);
 	int ienc = CE_NATIVE;
 	if(use_UTF8) ienc = CE_UTF8;
 	else if(use_Bytes) ienc = CE_BYTES;
@@ -375,13 +412,15 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 	    if(known_to_be_latin1) ienc = CE_LATIN1;
 	    if(known_to_be_utf8)   ienc = CE_UTF8;
 	}
-	PROTECT(ans = allocVector(STRSXP, 1));
+	REPROTECT(ans = allocVector(STRSXP, 1), ans_idx);
 	SET_STRING_ELT(ans, 0, mkCharLenCE(cbuf, (int) (buf - cbuf), ienc));
     }
     R_FreeStringBufferL(&cbuff);
+    if (have_cntxt) {
+	endcontext(&cntxt);
+	paste_cleanup(&bufs);
+    }
     UNPROTECT(1);
-    endcontext(&cntxt);
-    paste_cleanup(&bufs);
     return ans;
 }
 
@@ -445,10 +484,7 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
     SEXP ans = PROTECT(allocVector(STRSXP, maxlen));
     R_StringBuffer tbuff = {NULL, 0, MAXELTSIZE};
     RCNTXT cntxt;
-    begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
-		 R_NilValue, R_NilValue);
-    cntxt.cend = &filepath_cleanup;
-    cntxt.cenddata = &tbuff;
+    bool have_cntxt = false;
 
     for (int i = 0; i < maxlen; i++) {
 	bool use_UTF8;
@@ -468,10 +504,15 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
 	    int k = LENGTH(VECTOR_ELT(x, j));
 	    SEXP cs = STRING_ELT(VECTOR_ELT(x, j), i % k);
 	    size_t len;
-	    if(use_UTF8)
+	    if(use_UTF8) {
+		if (!have_cntxt && !IS_ASCII(cs) && !IS_UTF8(cs))
+		    ensure_filepath_cntxt(&cntxt, &have_cntxt, &tbuff);
 		(void) trCharUTF8Buf(cs, &tbuff, &len);
-	    else
+	    } else {
+		if (!have_cntxt && !IS_ASCII(cs))
+		    ensure_filepath_cntxt(&cntxt, &have_cntxt, &tbuff);
 		(void) translateCharFPBuf(cs, &tbuff, &len);
+	    }
 	    pwidth += len;
 	}
 	pwidth += (R_xlen_t)(nx - 1) * sepw;
@@ -485,10 +526,15 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
 	    SEXP cs = STRING_ELT(VECTOR_ELT(x, j), i % k);
 	    size_t len;
 	    const char *s;
-	    if (use_UTF8)
+	    if (use_UTF8) {
+		if (!have_cntxt && !IS_ASCII(cs) && !IS_UTF8(cs))
+		    ensure_filepath_cntxt(&cntxt, &have_cntxt, &tbuff);
 		s = trCharUTF8Buf(cs, &tbuff, &len);
-	    else
+	    } else {
+		if (!have_cntxt && !IS_ASCII(cs))
+		    ensure_filepath_cntxt(&cntxt, &have_cntxt, &tbuff);
 		s = translateCharFPBuf(cs, &tbuff, &len);
+	    }
 	    memcpy(buf, s, len);
 	    buf += len;
 	    if (j != nx - 1 && sepw != 0) {
@@ -509,8 +555,10 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
 #endif
 	SET_STRING_ELT(ans, i, mkCharCE(cbuf, use_UTF8 ? CE_UTF8 : 0));
     }
-    endcontext(&cntxt);
-    R_FreeStringBuffer(&tbuff);
+    if (have_cntxt) {
+	endcontext(&cntxt);
+	R_FreeStringBuffer(&tbuff);
+    }
     R_FreeStringBufferL(&cbuff);
     UNPROTECT(1);
     return ans;

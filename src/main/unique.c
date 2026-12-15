@@ -1341,8 +1341,8 @@ static SEXP asUTF8(SEXP x)
 		for(R_xlen_t j = 0; j < i; j++)
 		    SET_STRING_ELT(ux, j, STRING_ELT(x, j));
 		xi = STRING_ELT(x, i);
-		begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv,
-			     R_BaseEnv, R_NilValue, R_NilValue);
+		begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call,
+			     R_BaseEnv, R_BaseEnv, R_NilValue, R_NilValue);
 		cntxt.cend = &asUTF8_cleanup;
 		cntxt.cenddata = &cbuff;
 	    }

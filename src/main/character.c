@@ -504,11 +504,24 @@ static void startsWith_cleanup(void *data)
     R_FreeStringBuffer(&b->b2);
 }
 
+static R_INLINE void ensure_startsWith_cntxt(RCNTXT *cntxt, bool *have_cntxt,
+					     startsWith_bufs_t *bufs)
+{
+    if (!*have_cntxt) {
+	begincontext(cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,
+		     R_BaseEnv, R_NilValue, R_NilValue);
+	cntxt->cend = &startsWith_cleanup;
+	cntxt->cenddata = bufs;
+	*have_cntxt = true;
+    }
+}
+
 /* Convert non-NA, non-ASCII, non-UTF8, non-bytes elements to UTF-8 CHARSXPs
    using caller-owned cbuff (no R_alloc).  Returns x unchanged if none need
    conversion.  "bytes" elements are left as-is so pairs with NA yield NA and
    non-NA pairs still error on translation. */
-static SEXP asUTF8_skip_bytes(SEXP x, R_StringBuffer *cbuff)
+static SEXP asUTF8_skip_bytes(SEXP x, R_StringBuffer *cbuff, RCNTXT *cntxt,
+			      bool *have_cntxt, startsWith_bufs_t *bufs)
 {
     R_xlen_t nx = XLENGTH(x);
     SEXP ux = NULL;
@@ -517,6 +530,7 @@ static SEXP asUTF8_skip_bytes(SEXP x, R_StringBuffer *cbuff)
 	if (xi != NA_STRING && !IS_ASCII(xi) && !IS_UTF8(xi) &&
 	    !IS_BYTES(xi) && (IS_LATIN1(xi) || !utf8locale)) {
 	    if (!ux) {
+		ensure_startsWith_cntxt(cntxt, have_cntxt, bufs);
 		ux = PROTECT(allocVector(STRSXP, nx));
 		for (R_xlen_t j = 0; j < i; j++)
 		    SET_STRING_ELT(ux, j, STRING_ELT(x, j));
@@ -526,12 +540,7 @@ static SEXP asUTF8_skip_bytes(SEXP x, R_StringBuffer *cbuff)
 	    const char *s = translateCharUTF8Buf(xi, cbuff, &len);
 	    if (len > INT_MAX)
 		error("R character strings are limited to 2^31-1 bytes");
-	    if (s == CHAR(xi)) {
-		PROTECT(xi);
-		SET_STRING_ELT(ux, i, mkCharLenCE(s, (int) len, CE_UTF8));
-		UNPROTECT(1);
-	    } else
-		SET_STRING_ELT(ux, i, mkCharLenCE(s, (int) len, CE_UTF8));
+	    SET_STRING_ELT(ux, i, mkCharLenCE(s, (int) len, CE_UTF8));
 	} else if (ux)
 	    SET_STRING_ELT(ux, i, xi);
     }
@@ -559,10 +568,17 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 
     typedef const char * cp;
     if (n2 == 1) { // optimize the most common case
-	SEXP el = STRING_ELT(Xfix, 0);
+	SEXP el = PROTECT(STRING_ELT(Xfix, 0));
 	if (el == NA_STRING) {
 	    for (R_xlen_t i = 0; i < n1; i++)
 		LOGICAL(ans)[i] = NA_LOGICAL;
+	} else if (IS_BYTES(el)) {
+	    for (R_xlen_t i = 0; i < n1; i++) {
+		if (STRING_ELT(x, i) == NA_STRING)
+		    LOGICAL(ans)[i] = NA_LOGICAL;
+		else
+		    (void) translateCharUTF8(el); /* errors on "bytes" */
+	    }
 	} else {
 	    // ASCII matching will do for ASCII Xfix except in non-UTF-8 MBCS
 	    Rboolean need_translate = TRUE;
@@ -572,12 +588,12 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 		cp y0 = CHAR(el);
 		size_t ylen = (size_t) LENGTH(el);
 		for (R_xlen_t i = 0; i < n1; i++) {
-		    SEXP el = STRING_ELT(x, i);
-		    if (el == NA_STRING) {
+		    SEXP elx = STRING_ELT(x, i);
+		    if (elx == NA_STRING) {
 			LOGICAL(ans)[i] = NA_LOGICAL;
 		    } else {
-			cp x0 = CHAR(el);
-			size_t xlen = (size_t) LENGTH(el);
+			cp x0 = CHAR(elx);
+			size_t xlen = (size_t) LENGTH(elx);
 			if(PRIMVAL(op) == 0) { // startsWith
 			    LOGICAL(ans)[i] = (xlen >= ylen) &&
 				(memcmp(x0, y0, ylen) == 0);
@@ -593,19 +609,20 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 		    {NULL, 0, MAXELTSIZE}
 		};
 		RCNTXT cntxt;
-		begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv,
-			     R_BaseEnv, R_NilValue, R_NilValue);
-		cntxt.cend = &startsWith_cleanup;
-		cntxt.cenddata = &bufs;
+		bool have_cntxt = false;
+		if (!IS_ASCII(el) && !IS_UTF8(el))
+		    ensure_startsWith_cntxt(&cntxt, &have_cntxt, &bufs);
 		size_t ylen;
 		cp y0 = translateCharUTF8Buf(el, &bufs.b2, &ylen);
 		for (R_xlen_t i = 0; i < n1; i++) {
-		    SEXP el = STRING_ELT(x, i);
-		    if (el == NA_STRING) {
+		    SEXP elx = STRING_ELT(x, i);
+		    if (elx == NA_STRING) {
 			LOGICAL(ans)[i] = NA_LOGICAL;
 		    } else {
+			if (!have_cntxt && !IS_ASCII(elx) && !IS_UTF8(elx))
+			    ensure_startsWith_cntxt(&cntxt, &have_cntxt, &bufs);
 			size_t xlen;
-			cp x0 = translateCharUTF8Buf(el, &bufs.b1, &xlen);
+			cp x0 = translateCharUTF8Buf(elx, &bufs.b1, &xlen);
 			if(PRIMVAL(op) == 0) { // startsWith
 			    LOGICAL(ans)[i] = (xlen >= ylen) &&
 				(memcmp(x0, y0, ylen) == 0);
@@ -615,36 +632,45 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 			}
 		    }
 		}
-		endcontext(&cntxt);
-		startsWith_cleanup(&bufs);
+		if (have_cntxt) {
+		    endcontext(&cntxt);
+		    startsWith_cleanup(&bufs);
+		}
 	    }
 	}
+	UNPROTECT(1);
     } else { // n2 > 1
 	startsWith_bufs_t bufs = {
 	    {NULL, 0, MAXELTSIZE},
 	    {NULL, 0, MAXELTSIZE}
 	};
 	RCNTXT cntxt;
-	begincontext(&cntxt, CTXT_CCODE, R_NilValue, R_BaseEnv, R_BaseEnv,
-		     R_NilValue, R_NilValue);
-	cntxt.cend = &startsWith_cleanup;
-	cntxt.cenddata = &bufs;
+	bool have_cntxt = false;
 	int nprot_conv = 0;
 	if (n2 <= n1 / 2) {
-	    Xfix = PROTECT(asUTF8_skip_bytes(Xfix, &bufs.b2));
+	    Xfix = PROTECT(asUTF8_skip_bytes(Xfix, &bufs.b2, &cntxt,
+					     &have_cntxt, &bufs));
 	    nprot_conv = 1;
 	} else if (n1 <= n2 / 2) {
-	    x = PROTECT(asUTF8_skip_bytes(x, &bufs.b1));
+	    x = PROTECT(asUTF8_skip_bytes(x, &bufs.b1, &cntxt,
+					  &have_cntxt, &bufs));
 	    nprot_conv = 1;
 	}
+	PROTECT_INDEX px1;
+	PROTECT_WITH_INDEX(R_NilValue, &px1);
 	R_xlen_t i, i1, i2;
 	if(PRIMVAL(op) == 0) { // 0 = startsWith, 1 = endsWith
 	    MOD_ITERATE2(n, n1, n2, i, i1, i2, {
-		    SEXP el1 = STRING_ELT(x, i1);
+		    SEXP el1;
+		    REPROTECT(el1 = STRING_ELT(x, i1), px1);
 		    SEXP el2 = STRING_ELT(Xfix, i2);
 		    if (el1 == NA_STRING || el2 == NA_STRING)
 			LOGICAL(ans)[i] = NA_LOGICAL;
 		    else {
+			if (!have_cntxt &&
+			    ((!IS_ASCII(el1) && !IS_UTF8(el1)) ||
+			     (!IS_ASCII(el2) && !IS_UTF8(el2))))
+			    ensure_startsWith_cntxt(&cntxt, &have_cntxt, &bufs);
 			size_t lx;
 			size_t ly;
 			cp x0 = translateCharUTF8Buf(el1, &bufs.b1, &lx);
@@ -655,11 +681,16 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 		});
 	} else { // endsWith
 	    MOD_ITERATE2(n, n1, n2, i, i1, i2, {
-		    SEXP el1 = STRING_ELT(x, i1);
+		    SEXP el1;
+		    REPROTECT(el1 = STRING_ELT(x, i1), px1);
 		    SEXP el2 = STRING_ELT(Xfix, i2);
 		    if (el1 == NA_STRING || el2 == NA_STRING)
 			LOGICAL(ans)[i] = NA_LOGICAL;
 		    else {
+			if (!have_cntxt &&
+			    ((!IS_ASCII(el1) && !IS_UTF8(el1)) ||
+			     (!IS_ASCII(el2) && !IS_UTF8(el2))))
+			    ensure_startsWith_cntxt(&cntxt, &have_cntxt, &bufs);
 			size_t lx;
 			size_t ly;
 			cp x0 = translateCharUTF8Buf(el1, &bufs.b1, &lx);
@@ -669,9 +700,11 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 		    }
 		});
 	}
-	if (nprot_conv) UNPROTECT(1);
-	endcontext(&cntxt);
-	startsWith_cleanup(&bufs);
+	if (have_cntxt) {
+	    endcontext(&cntxt);
+	    startsWith_cleanup(&bufs);
+	}
+	UNPROTECT(1 + nprot_conv);
     }
     UNPROTECT(1);
     return ans;
