@@ -485,6 +485,8 @@ local({
     nrep <- max(1200L, as.integer(ceiling((trig_bytes + 40e6) / 80000)))
     x <- rep(s, nrep) # 2 * nrep x 40 KB UTF-8 (> trigger + 40 MB if pinned)
     xa <- rep(c("a", "b"), nrep)
+    n_ord <- 200L
+    exp_ord <- c(seq.int(1L, n_ord, 2L), seq.int(2L, n_ord, 2L))
     chk <- function(expr) {
         g0 <- gc(reset = TRUE)
         val <- force(expr)
@@ -494,53 +496,54 @@ local({
                   max(g0["Vcells", "gc trigger"] * 8, 64 * 1024^2) + 16e6)
         val
     }
-    stopifnot(
-        identical(chk(enc2utf8(x))[1:2], u),
-        identical(chk(enc2native(rep(u, nrep)))[1:2], u),
-        identical(chk(match(x, c(s, intToUtf8(0x100L)))), rep(1:2, nrep)),
-        identical(chk(paste0(x, ae))[1L], paste0(u[1L], ae)),
+    stopifnot(exprs = {
+        identical(chk(enc2utf8(x))[1:2], u)
+        identical(chk(enc2native(rep(u, nrep)))[1:2], u)
+        identical(chk(match(x, c(s, intToUtf8(0x100L)))), rep(1:2, nrep))
+        identical(chk(paste0(x, ae))[1L], paste0(u[1L], ae))
         identical(chk(paste(x, "z", sep = iconv(ae, "UTF-8", "latin1")))[1L],
-                  paste(u[1L], "z", sep = ae)),
-        identical(chk(paste(xa, ae, sep = s[1L]))[1L], paste("a", ae, sep = u[1L])),
-        identical(chk(file.path(x, "z"))[1L], file.path(u[1L], "z")),
-        identical(chk(startsWith(x, paste0("a", ae))), rep(c(TRUE, FALSE), nrep)),
-        all(chk(startsWith(x, paste0(c("a", "b"), ae)))),
-        identical(chk(endsWith(x, c(ae, "z"))), rep(c(TRUE, FALSE), nrep)),
-        identical(chk(startsWith(rep(c("a", "b"), 2L * nrep), x)), rep(FALSE, 4L * nrep)),
-        length(chk(order(x[1:400L]))) == 400L,
-        isTRUE(s[1L] < s[2L]),
-        identical(chk(x < rev(x)), rep(c(TRUE, FALSE), nrep)),
-        identical(chk(min(x)), u[1L]),
-        identical(chk(max(x)), u[2L]),
-        identical(chk(pmin(x, rev(x)))[1:2], rep(u[1L], 2L)),
-        identical(chk(pmax(x, rev(x)))[1:2], rep(u[2L], 2L)),
-        identical(chk(local({ con <- textConnection(x); on.exit(close(con)); readLines(con, 2L) })), u),
-        identical(chk(local({ con <- textConnection(x, encoding = "UTF-8"); on.exit(close(con)); readLines(con, 2L) })), u),
-        identical(chk(local({ con <- textConnection("z"); on.exit(close(con)); pushBack(x, con); readLines(con, 2L) })), u),
+                  paste(u[1L], "z", sep = ae))
+        identical(chk(paste(xa, ae, sep = s[1L]))[1L], paste("a", ae, sep = u[1L]))
+        identical(chk(file.path(x, "z"))[1L], file.path(u[1L], "z"))
+        identical(chk(startsWith(x, paste0("a", ae))), rep(c(TRUE, FALSE), nrep))
+        all(chk(startsWith(x, paste0(c("a", "b"), ae))))
+        identical(chk(endsWith(x, c(ae, "z"))), rep(c(TRUE, FALSE), nrep))
+        identical(chk(startsWith(rep(c("a", "b"), 2L * nrep), x)), rep(FALSE, 4L * nrep))
+        identical(chk(order(x[seq_len(n_ord)])), exp_ord)
+        ## Long-string comparison (> MAXELTSIZE): E2BIG retry must not leak into errno
+        isTRUE(s[1L] < s[2L])
+        identical(chk(x < rev(x)), rep(c(TRUE, FALSE), nrep))
+        identical(chk(min(x)), u[1L])
+        identical(chk(max(x)), u[2L])
+        identical(chk(pmin(x, rev(x)))[1:2], rep(u[1L], 2L))
+        identical(chk(pmax(x, rev(x)))[1:2], rep(u[2L], 2L))
+        identical(chk(local({ con <- textConnection(x); on.exit(close(con)); readLines(con, 2L) })), u)
+        identical(chk(local({ con <- textConnection(x, encoding = "UTF-8"); on.exit(close(con)); readLines(con, 2L) })), u)
+        identical(chk(local({ con <- textConnection("z"); on.exit(close(con)); pushBack(x, con); readLines(con, 2L) })), u)
         identical(chk(local({ con <- textConnection("z"); on.exit(close(con)); pushBack(x, con, encoding = "UTF-8"); readLines(con, 2L) })), u)
-    )
+    })
 
     ## startsWith()/endsWith() recycled Latin-1 & NA + "bytes" pairs (n2 == 1 and n2 > 1)
     b <- u[1L]; Encoding(b) <- "bytes"
     l1 <- iconv(paste0("a", ae), "UTF-8", "latin1")
-    stopifnot(
-        identical(chk(startsWith(xa, s)), rep(FALSE, 2L * nrep)),
-        identical(chk(startsWith(s, xa)), rep(TRUE, 2L * nrep)),
-        identical(chk(endsWith(xa, s)), rep(FALSE, 2L * nrep)),
-        identical(chk(endsWith(s, xa)), rep(FALSE, 2L * nrep)),
-        identical(startsWith(NA_character_, b), NA),
-        identical(startsWith(c(NA_character_, NA_character_), b), c(NA, NA)),
-        identical(endsWith(c(NA_character_, NA_character_), b), c(NA, NA)),
-        inherits(tryCatch(startsWith(c(NA_character_, "a"), b), error = identity), "error"),
-        inherits(tryCatch(endsWith(c(NA_character_, "a"), b), error = identity), "error"),
-        identical(startsWith(b, c(NA_character_, NA_character_)), c(NA, NA)),
+    stopifnot(exprs = {
+        identical(chk(startsWith(xa, s)), rep(FALSE, 2L * nrep))
+        identical(chk(startsWith(s, xa)), rep(TRUE, 2L * nrep))
+        identical(chk(endsWith(xa, s)), rep(FALSE, 2L * nrep))
+        identical(chk(endsWith(s, xa)), rep(FALSE, 2L * nrep))
+        identical(startsWith(NA_character_, b), NA)
+        identical(startsWith(c(NA_character_, NA_character_), b), c(NA, NA))
+        identical(endsWith(c(NA_character_, NA_character_), b), c(NA, NA))
+        inherits(tryCatch(startsWith(c(NA_character_, "a"), b), error = identity), "error")
+        inherits(tryCatch(endsWith(c(NA_character_, "a"), b), error = identity), "error")
+        identical(startsWith(b, c(NA_character_, NA_character_)), c(NA, NA))
         identical(startsWith(c(NA_character_, "a", NA_character_, "a"), c(b, "a")),
-                  c(NA, TRUE, NA, TRUE)),
+                  c(NA, TRUE, NA, TRUE))
         identical(endsWith(c(b, l1), c(NA_character_, l1, NA_character_, l1)),
-                  c(NA, TRUE, NA, TRUE)),
+                  c(NA, TRUE, NA, TRUE))
         inherits(tryCatch(startsWith(c(NA_character_, "a", "a", "a"), c(b, "a")),
-                          error = identity), "error"),
+                          error = identity), "error")
         inherits(tryCatch(endsWith(c(b, "a"), c(NA_character_, "a", "a", "a")),
                           error = identity), "error")
-    )
+    })
 })

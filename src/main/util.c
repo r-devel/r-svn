@@ -2726,8 +2726,11 @@ int Scollate(SEXP a, SEXP b)
     int result, errsv = errno;
     // translation may use escapes, but that is OK here
     if (collator == NULL) {
-	const char *as = translateChar(a), *bs = translateChar(b);
-	errno = errsv;
+	const char *as = translateChar(a);
+	if (errno == E2BIG) errno = errsv;
+	errsv = errno;
+	const char *bs = translateChar(b);
+	if (errno == E2BIG) errno = errsv;
 	result = collationLocaleSet == 2 ? strcmp(as, bs) : strcoll(as, bs);
 	vmaxset(vmax);
 	UNPROTECT(2);
@@ -2735,8 +2738,11 @@ int Scollate(SEXP a, SEXP b)
     }
 
     UCharIterator aIter, bIter;
-    const char *as = translateCharUTF8(a), *bs = translateCharUTF8(b);
-    errno = errsv;
+    const char *as = translateCharUTF8(a);
+    if (errno == E2BIG) errno = errsv;
+    errsv = errno;
+    const char *bs = translateCharUTF8(b);
+    if (errno == E2BIG) errno = errsv;
     int len1 = (int) strlen(as), len2 = (int) strlen(bs);
     uiter_setUTF8(&aIter, as, len1);
     uiter_setUTF8(&bIter, bs, len2);
@@ -2782,12 +2788,18 @@ int Scollate(SEXP a, SEXP b)
     const void *vmax = vmaxget();
     int res, errsv = errno;
     if(getCharCE(a) == CE_UTF8 || getCharCE(b) == CE_UTF8) {
-	const char *as = translateCharUTF8(a), *bs = translateCharUTF8(b);
-	errno = errsv;
+	const char *as = translateCharUTF8(a);
+	if (errno == E2BIG) errno = errsv;
+	errsv = errno;
+	const char *bs = translateCharUTF8(b);
+	if (errno == E2BIG) errno = errsv;
 	res = Rstrcoll(as, bs);
     } else {
-	const char *as = translateChar(a), *bs = translateChar(b);
-	errno = errsv;
+	const char *as = translateChar(a);
+	if (errno == E2BIG) errno = errsv;
+	errsv = errno;
+	const char *bs = translateChar(b);
+	if (errno == E2BIG) errno = errsv;
 	res = strcoll(as, bs);
     }
     vmaxset(vmax);
@@ -2803,8 +2815,11 @@ int Scollate(SEXP a, SEXP b)
     PROTECT(b);
     const void *vmax = vmaxget();
     int errsv = errno;
-    const char *as = translateChar(a), *bs = translateChar(b);
-    errno = errsv;
+    const char *as = translateChar(a);
+    if (errno == E2BIG) errno = errsv;
+    errsv = errno;
+    const char *bs = translateChar(b);
+    if (errno == E2BIG) errno = errsv;
     int res = strcoll(as, bs);
     vmaxset(vmax);
     UNPROTECT(2);
