@@ -252,11 +252,10 @@ makeLazyLoadDB <- function(from, filebase, compress = TRUE, ascii = FALSE,
         }
     }
 
-    ## Reproducible builds: honor SOURCE_DATE_EPOCH when set (cf. methods).
+    ## Reproducible builds: clear non-staged srcfilecopy$wd under
+    ## SOURCE_DATE_EPOCH (timestamp is already set in base::srcfilecopy()).
     sde <- Sys.getenv("SOURCE_DATE_EPOCH")
-    source_date_epoch <-
-        if (nzchar(sde) && is.finite(s <- suppressWarnings(as.numeric(sde))))
-            as.POSIXct(s, origin = "1970-01-01", tz = "UTC")
+    has_sde <- nzchar(sde) && is.finite(suppressWarnings(as.numeric(sde)))
 
     envhook <- function(e) {
         if (is.environment(e)) {
@@ -272,13 +271,8 @@ makeLazyLoadDB <- function(from, filebase, compress = TRUE, ascii = FALSE,
                             bindings[["filename"]] <- set.install.dir
                         if ("wd" %in% names(bindings))
                             bindings[["wd"]] <- set.install.dir
-                    }
-                    if (!is.null(source_date_epoch)) {
-                        if ("timestamp" %in% names(bindings))
-                            bindings[["timestamp"]] <- source_date_epoch
-                        if (is.null(set.install.dir) &&
-                                "wd" %in% names(bindings))
-                            bindings["wd"] <- list(NULL)
+                    } else if (has_sde && "wd" %in% names(bindings)) {
+                        bindings["wd"] <- list(NULL)
                     }
                 }
 
