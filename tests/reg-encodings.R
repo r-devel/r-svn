@@ -504,4 +504,24 @@ local({
         identical(chk({ con <- textConnection(x); r <- readLines(con, 2L); close(con); r }), u),
         identical(chk({ con <- textConnection("z"); pushBack(x, con); r <- readLines(con, 2L); close(con); r }), u)
     )
+
+    ## startsWith()/endsWith() recycled Latin-1 & NA + "bytes" pairs (n2 > 1)
+    xa <- rep(c("a", "b"), 1200L)
+    b <- u[1L]; Encoding(b) <- "bytes"
+    l1 <- iconv(paste0("a", ae), "UTF-8", "latin1")
+    stopifnot(
+        identical(chk(startsWith(xa, s)), rep(FALSE, 2400L)),
+        identical(chk(startsWith(s, xa)), rep(TRUE, 2400L)),
+        identical(chk(endsWith(xa, s)), rep(FALSE, 2400L)),
+        identical(chk(endsWith(s, xa)), rep(FALSE, 2400L)),
+        identical(startsWith(b, c(NA_character_, NA_character_)), c(NA, NA)),
+        identical(startsWith(c(NA_character_, "a", NA_character_, "a"), c(b, "a")),
+                  c(NA, TRUE, NA, TRUE)),
+        identical(endsWith(c(b, l1), c(NA_character_, l1, NA_character_, l1)),
+                  c(NA, TRUE, NA, TRUE)),
+        inherits(tryCatch(startsWith(c(NA_character_, "a", "a", "a"), c(b, "a")),
+                          error = identity), "error"),
+        inherits(tryCatch(endsWith(c(b, "a"), c(NA_character_, "a", "a", "a")),
+                          error = identity), "error")
+    )
 })

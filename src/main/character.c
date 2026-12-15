@@ -491,6 +491,45 @@ do_substr(SEXP call, SEXP op, SEXP args, SEXP env)
 
 // .Internal( startsWith(x, prefix) )  and
 // .Internal( endsWith  (x, suffix) )
+
+/* Convert non-NA, non-ASCII, non-UTF8, non-bytes elements that need UTF-8
+   translation to UTF-8 CHARSXPs, releasing R_alloc() after each element.
+   Returns x unchanged if none need conversion.  "bytes" elements are left
+   as-is so pairs with NA yield NA and non-NA pairs still error on
+   translation. */
+static SEXP asUTF8_skip_bytes(SEXP x)
+{
+    R_xlen_t nx = XLENGTH(x);
+    SEXP ux = NULL;
+    const void *vmax = vmaxget();
+    for (R_xlen_t i = 0; i < nx; i++) {
+	SEXP xi = STRING_ELT(x, i);
+	if (xi != NA_STRING && !IS_ASCII(xi) && !IS_UTF8(xi) &&
+	    !IS_BYTES(xi) && (IS_LATIN1(xi) || !utf8locale)) {
+	    if (!ux) {
+		ux = PROTECT(allocVector(STRSXP, nx));
+		for (R_xlen_t j = 0; j < i; j++)
+		    SET_STRING_ELT(ux, j, STRING_ELT(x, j));
+		xi = STRING_ELT(x, i);
+	    }
+	    const char *s = translateCharUTF8(xi);
+	    if (s == CHAR(xi)) {
+		PROTECT(xi);
+		SET_STRING_ELT(ux, i, mkCharCE(s, CE_UTF8));
+		UNPROTECT(1);
+	    } else
+		SET_STRING_ELT(ux, i, mkCharCE(s, CE_UTF8));
+	    vmaxset(vmax);
+	} else if (ux)
+	    SET_STRING_ELT(ux, i, xi);
+    }
+    if (ux) {
+	UNPROTECT(1);
+	return ux;
+    }
+    return x;
+}
+
 attribute_hidden SEXP
 do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 {
@@ -541,6 +580,14 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 	    }
 	}
     } else { // n2 > 1
+	int nprot_conv = 0;
+	if (n2 <= n1 / 2) {
+	    Xfix = PROTECT(asUTF8_skip_bytes(Xfix));
+	    nprot_conv = 1;
+	} else if (n1 <= n2 / 2) {
+	    x = PROTECT(asUTF8_skip_bytes(x));
+	    nprot_conv = 1;
+	}
 	const void *vmax = vmaxget();
 	R_xlen_t i, i1, i2;
 	if(PRIMVAL(op) == 0) { // 0 = startsWith, 1 = endsWith
@@ -575,6 +622,7 @@ do_startsWith(SEXP call, SEXP op, SEXP args, SEXP env)
 		    }
 		});
 	}
+	if (nprot_conv) UNPROTECT(1);
     }
     UNPROTECT(1);
     return ans;
