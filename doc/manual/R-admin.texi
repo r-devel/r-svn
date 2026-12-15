@@ -2015,7 +2015,7 @@ name given is a single @file{.tar.gz} file.
 
 @code{install.packages} can look in several repositories, specified as a
 character vector by the argument @code{repos}: these can include a
-@acronym{CRAN} mirror, Bioconductor, R-forge, @I{rforge.net},
+@acronym{CRAN} mirror, Bioconductor, @I{rforge.net},
 local archives, local files, @dots{}).  Function
 @code{setRepositories()} can select amongst those repositories that the
 @R{} installation is aware of.
@@ -3249,11 +3249,14 @@ automagically detect compressed archives is preferred for use with
 (On @I{NetBSD}/@I{OpenBSD} systems set this to @command{bsdtar} if that is
 installed.)
 
-There need to be suitable versions of the tools @command{grep} and
+There need to be suitable versions of the command-line utilities
+@command{find}, @command{grep} and
 @command{sed}: the problems are usually with old AT&T and BSD variants.
 @command{configure} will try to find suitable versions (including
 looking in @file{/usr/xpg4/bin} which is used on some commercial
 Unixes).
+A @command{which} executable is also required,
+see @code{Sys.which} in @R{}.
 
 You will not be able to build most of the manuals unless you have
 @command{texi2any} version 6.8 or later installed (which requires

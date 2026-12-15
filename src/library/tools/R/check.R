@@ -4701,15 +4701,16 @@ add_dummies <- function(dir, Log)
                 checkingLog(Log, "for differences from example reference output")
                 cmd <- paste0("invisible(tools::Rdiff('",
                               exout, "', '", exsave, "',TRUE,TRUE))")
-                out <- R_runR0(cmd, R_opts2)
+                out <- if (config_val_to_logical(Sys.getenv("_R_CHECK_RDIFF_EXAMPLES_", "TRUE")))
+                    R_runR0(cmd, R_opts2)
                 if(length(out)) {
                     noteLog(Log)
                     printLog0(Log, "Comparing ", sQuote(basename(exout)),
                               " to ", sQuote(basename(exsave)), ":\n")
                     printLog0(Log, paste(out, collapse = "\n"), "\n")
                 }
-                else
-                    resultLog(Log, "OK")
+                else if (is.null(out)) resultLog(Log, "SKIPPED")
+                else resultLog(Log, "OK")
             }
 
             TRUE
@@ -7732,6 +7733,7 @@ add_dummies <- function(dir, Log)
                        NA_character_)
         if(is.na(prev))
             Sys.setenv("_R_CHECK_CODOC_FUNCTIONS_MISSING_FROM_USAGES_" = "NA")
+        Sys.setenv("_R_CHECK_RD_CONTENTS_USAGE_" = "TRUE")
         R_check_vc_dirs <- TRUE
         R_check_executables_exclusions <- FALSE
         R_check_doc_sizes2 <- TRUE

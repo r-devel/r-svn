@@ -552,6 +552,48 @@ stopifnot(identical(attr(tt, "term.labels"), ":b"))
 ## wrote one byte past the label buffer in R <= 4.6.2 (visible under ASan)
 
 
+## model.matrix() of a factor with codes that its contrast matrix has no row for
+local({
+    o <- factor(c(1, 2, 3, 1, 2, 3), ordered = TRUE)
+    g <- factor(rep(c("u", "v"), 3))
+    h <- suppressWarnings(o * g) # codes up to 6, three levels
+    z <- structure(0:2, levels = c("a", "b"), class = "factor")
+    f <- factor(c("a", "b", "c"))
+    attr(f, "contrasts") <- matrix(c(0, 1), 2L)
+    x <- c(1, 2, 3)
+    errs <- list(tryCid(model.matrix(~ h)), tryCid(model.matrix(~ z)),
+                 tryCid(model.matrix(~ f)), tryCid(model.matrix(~ x:z)))
+    stopifnot(vapply(errs, inherits, NA, what = "error"),
+              grepl("codes outside the rows of its contrast matrix",
+                    vapply(errs, conditionMessage, ""), fixed = TRUE))
+    ## a factor array with three rows and no codes
+    s <- structure(integer(), dim = c(3L, 1L, 0L), levels = c("a", "b"),
+                   class = "factor")
+    err <- tryCid(model.matrix(~ s, model.frame(~ s, na.action = na.pass)))
+    stopifnot(inherits(err, "error"),
+              grepl("fewer elements than rows", conditionMessage(err),
+                    fixed = TRUE))
+    ## unchanged: NA codes, and contrasts with a row for every code
+    f[2L] <- NA
+    attr(f, "contrasts") <- matrix(c(0, 1, 2), 3L)
+    mm <- model.matrix(~ f, model.frame(~ f, na.action = na.pass))
+    stopifnot(identical(unname(mm[, 2L]), c(0, NA, 2)))
+    ## unchanged: a logical response in an interaction, which is not
+    ## converted to a factor
+    d <- data.frame(y = c(TRUE, FALSE, TRUE, NA), x = c(1, 2, 3, 4))
+    mm <- model.matrix(y ~ y:x, model.frame(y ~ y:x, d, na.action = na.pass))
+    stopifnot(identical(unname(mm[, -1L]),
+                        cbind(c(0, 2, 0, NA), c(1, 0, 3, NA))))
+    ## unchanged: without contrast columns, no code is read
+    attr(s, "contrasts") <- matrix(0, 2L, 0L)
+    mm <- suppressWarnings(
+        model.matrix(~ s, model.frame(~ s, na.action = na.pass)))
+    stopifnot(identical(dim(mm), c(3L, 1L)))
+})
+## read past the end of the contrast matrix or of the codes, or crashed,
+## in R <= 4.6.2
+
+
 ## deparse() of a `=` call in list(), expression() or quote() -- PR#19352
 local({
     eq <- quote(`=`(a, 1))
@@ -573,6 +615,131 @@ local({
 })
 ## gave "list(a = 1)" (a name), "quote(a = 1)" (an error) or "list(x = a = 1)"
 ## (a parse error) in R <= 4.6.2
+
+
+## mvfft() of a 1-d array is the transform of its single column -- PR#19374
+local({
+    z <- c(1, 4, 2, 8, 5, 7)
+    m <- tapply(z, gl(3, 2, labels = c("a", "b", "c")), sum) # 1-d array
+    fm <- mvfft(m)
+    stopifnot(identical(mvfft(array(z)), array(fft(z))),
+              identical(c(fm), fft(c(m))),
+              identical(attributes(fm), attributes(m)),
+              identical(c(mvfft(m, inverse = TRUE)), fft(c(m), inverse = TRUE)),
+              ## unchanged:
+              identical(mvfft(cbind(z, 2*z)), cbind(z = fft(z), fft(2*z))))
+})
+## returned the input untransformed or wrote past the end of the result,
+## reading the number of columns from beyond a length-1 dim, in R <= 4.6.2
+
+
+## [[<- on a call or pairlist with no subscript -- PR#19396
+local({
+    x <- quote(f(a, b))
+    stopifnot(inherits(tryCid(`[[<-`(x, value = 0)), "MissingSubscriptError"),
+              inherits(tryCid(x[[]] <- NULL), "MissingSubscriptError"),
+              identical(x, quote(f(a, b))))
+})
+## read an uninitialized index, then failed or silently replaced an element,
+## and x[[]] <- NULL deleted all elements, in R <= 4.6.2
+
+
+## chol2inv() of a zero-length double vector -- PR#19372
+local({
+    msg <- sprintf(gettext("'size' cannot exceed nrow(x) = %d", domain = "R"), 0L)
+    for(d in c(FALSE, TRUE)) {
+        E <- tryCid(chol2inv(numeric(0), diag.only = d))
+        stopifnot(inherits(E, "error"), identical(conditionMessage(E), msg))
+    }
+    stopifnot(identical(chol2inv(2), matrix(0.25)),
+              identical(chol2inv(2, diag.only = TRUE), 0.25))
+})
+## read the first element of the empty vector, giving Inf or a segfault, in R <= 4.6.2
+
+
+## non-central qt() for p below pnorm(-ncp), where the computed pt() jumps at 0
+local({
+    q <- suppressWarnings(c(qt(1e-20, df = 1000, ncp = 9),
+                            qt(1e-20, df = 1e-20, ncp = 9),
+                            qt(-1e-270, df = 1e-300, ncp = 18,
+                               lower.tail = FALSE, log.p = TRUE)))
+    stopifnot(is.finite(q), q <= 0)
+})
+## halved its search interval onto 0 forever, never returning, in R <= 4.6.2
+
+
+## parse_Rd(permissive = TRUE) with unknown macros that take arguments
+local({
+    permRd <- function(txt) {
+        con <- textConnection(txt)
+        on.exit(close(con))
+        tools::parse_Rd(con, fragment = TRUE, permissive = TRUE)
+    }
+    txt <- paste("\\foo{}\\bar{x}", "\\baz{a \\emph{b}}{c}", "\\foo{\\bar{a}}{b}",
+                 "\\link[stats]{\\foo{\\bar{x}}}")
+    rd <- permRd(txt)
+    tags <- sapply(rd, attr, "Rd_tag")
+    stopifnot(exprs = {
+        tags %in% c("TEXT", "\\emph", "\\link")
+        sapply(rd[[which(tags == "\\link")]], attr, "Rd_tag") == "TEXT"
+        identical(paste(as.character(rd), collapse = ""), paste0(txt, "\n"))
+        !is.null(attr(rd, "macros"))
+    })
+    print(system.time(rd <- permRd(strrep("\\foo{bar} ", 2000)))) # 3 s in R <= 4.6.2
+    stopifnot(length(rd) == 10000)
+})
+## \bar stayed "UNKNOWN", {c} and {b} stayed "LIST"s, the option of \link and
+## the "macros" attribute were dropped, and the time was quadratic in the
+## number of macros and in their nesting depth, in R <= 4.6.2
+
+
+## parseLatex() of a list that starts with a bracket
+local({
+    txt <- strrep("{[a]}$]b$", 10)
+    p <- tools::parseLatex(txt)
+    for (step in 8:16) {
+        gctorture2(step)
+        p <- tools::parseLatex(txt)
+        gctorture2(0)
+        stopifnot(identical(tools::deparseLatex(p), txt))
+    }
+})
+## the bracket was not protected while its list was allocated, so another
+## string could take its place, in R <= 4.6.2
+
+
+## non-central qchisq() with a subnormal quantile
+local({
+    q <- c(qchisq(1e-157, df = 1, ncp = 0),
+           qchisq(1e-80, df = 0.5, ncp = 0),
+           qchisq(1e-312, df = 2, ncp = 0),
+           qchisq(0.5, df = 0.0019, ncp = 0, lower.tail = FALSE))
+    stopifnot(is.finite(q), q > 0, q < 1e-307)
+})
+## halved its search interval down to two neighbouring subnormals and went on
+## forever, never returning, in R <= 4.6.2
+
+
+## par("lty") for a line type given as hex digits
+local({
+    pdf(NULL); on.exit(dev.off())
+    for (lty in c("84B7", "12", "1234", "123456", "12345678")) {
+        par(lty = lty)
+        stopifnot(identical(par("lty"), lty))
+    }
+})
+## the string was not terminated, so it could end in other bytes of the stack,
+## in R <= 4.6.2
+
+
+## asS4() of NULL, a symbol or a primitive function -- PR#19418
+local({
+    sym <- as.name("reg.fuzz.asS4")
+    for (x in list(NULL, sym, sum, quote, `if`))
+        stopifnot(identical(asS4(x), x), !isS4(x))
+})
+## set the flag on the object itself, which the whole session shares, so that
+## e.g. deparse(NULL) changed and rbind(1, NULL) overflowed, in R <= 4.6.2
 
 
 ## TRE: approximate matching parameters on a bounded repetition

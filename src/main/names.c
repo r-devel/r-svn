@@ -181,6 +181,9 @@ FUNTAB R_FunTab[] =
 {"|",		do_logic,	2,	1,	2,	{PP_BINARY,  PREC_OR,	  0}},
 {"!",		do_logic,	3,	1,	1,	{PP_UNARY,   PREC_NOT,	  0}},
 
+{"logaddexp",	do_logaddexp,	0,	1,	2,	{PP_FUNCALL, PREC_FN, 0}},
+{"logsubexp",	do_logaddexp,	1,	1,	2,	{PP_FUNCALL, PREC_FN, 0}},
+
 /* specials as conditionally evaluate second arg */
 {"&&",		do_logic2,	1,	0,	2,	{PP_BINARY,  PREC_AND,	  0}},
 {"||",		do_logic2,	2,	0,	2,	{PP_BINARY,  PREC_OR,	  0}},
@@ -501,6 +504,7 @@ FUNTAB R_FunTab[] =
 
 {"mean",	do_summary,	1,	11,	1,	{PP_FUNCALL, PREC_FN,	0}},
 {"range",	do_range,	0,	1,	-1,	{PP_FUNCALL, PREC_FN,	0}},
+{"logsumexp",	do_logsumexp,	0,	1,	-1,	{PP_FUNCALL, PREC_FN, 0}},
 
 /* Note that the number of arguments in this group only applies
    to the default method */
@@ -957,6 +961,9 @@ FUNTAB R_FunTab[] =
 {"getRegisteredRoutines",do_getRegisteredRoutines,0,	11,	1,	{PP_FUNCALL, PREC_FN,	0}},
 {"getLoadedDLLs",do_getDllTable, 0,	11,	0,	{PP_FUNCALL, PREC_FN,	0}},
 {"getSymbolInfo",do_getSymbolInfo,0,	11,	3,	{PP_FUNCALL, PREC_FN,	0}},
+{"setUseDynamicSymbols",do_setUseDynamicSymbols,0,	111,	2,	{PP_FUNCALL, PREC_FN,	0}},
+{"setForceSymbols",do_setForceSymbols,0,	111,	2,	{PP_FUNCALL, PREC_FN,	0}},
+{"registerNativeSymbols",do_registerNativeSymbols,0,	111,	1,	{PP_FUNCALL, PREC_FN,	0}},
 {".isMethodsDispatchOn",do_S4on,0,	1,	-1,	{PP_FUNCALL, PREC_FN,	0}},
 {"lazyLoadDBfetch",do_lazyLoadDBfetch,0,1,	4,	{PP_FUNCALL, PREC_FN,	0}},
 {"lazyLoadDBflush",do_lazyLoadDBflush,0,11,	1,	{PP_FUNCALL, PREC_FN,	0}},
@@ -1170,7 +1177,6 @@ static void SymbolShortcuts(void)
 
     R_dot_Generic = install(".Generic");
     R_dot_Method = install(".Method");
-    R_dot_Methods = install(".Methods");
     R_dot_defined = install(".defined");
     R_dot_target = install(".target");
     R_dot_Group = install(".Group");

@@ -23,6 +23,7 @@ function(x, y = NULL, workspace = 200000, hybrid = FALSE,
          pval.only = FALSE,
          conf.int = !pval.only, conf.level = 0.95,
          simulate.p.value = FALSE, B = 2000,
+         tol = 0, eps = 1e-12,
          two.sided.method = c("minlike", "central"))
 {
     DNAME <- deparse1(substitute(x))
@@ -157,7 +158,7 @@ function(x, y = NULL, workspace = 200000, hybrid = FALSE,
             d / sum(d)
         }
         pnhyper <- function(q, ncp = 1, upper.tail = FALSE) {
-	    if(ncp == 1) {
+	    if(ncp == 1) { # almost always
 		return(if(upper.tail)
 		       phyper(x - 1, m, n, k, lower.tail = FALSE) else
 		       phyper(x,     m, n, k))
@@ -203,7 +204,9 @@ function(x, y = NULL, workspace = 200000, hybrid = FALSE,
       if(!pval.only) {
         ## Determine the MLE for ncp by solving E(X) = x, where the
         ## expectation is with respect to H.
-        mnhyper <- function(ncp) {
+
+        ##' Compute E[X | ncp]
+        mnhyper <- function(ncp) { # (lo, hi,  need.logc, support)  are implicit args
             if(ncp == 0)
                 return(lo)
             if(ncp == Inf)
@@ -217,13 +220,18 @@ function(x, y = NULL, workspace = 200000, hybrid = FALSE,
                 return(0)
             if(x == hi)
                 return(Inf)
-            mu <- mnhyper(1)
-            if(mu > x)
-                uniroot(function(t) mnhyper(t) - x, c(0, 1))$root
-            else if(mu < x)
-                1 / uniroot(function(t) mnhyper(1/t) - x,
-                            c(.Machine$double.eps, 1))$root
-            else
+            f.1 <- mnhyper(1) - x
+            if(f.1 > 0)
+                uniroot(function(t) mnhyper(t) - x, c(0, 1), f.upper = f.1, tol=tol, eps=eps)$root
+            else if(f.1 < 0) {
+                low.t <- 0x1p-10 # = 2^-10
+                dblMin <- .Machine$double.xmin
+                bnd <- dblMin * 64
+                FN <- function(t) mnhyper(1/t) - x
+                while((f.low <- FN(low.t)) < 0 && low.t > dblMin) # move closer to 0
+                    low.t <- low.t / (if(low.t > bnd) 64 else 2)
+                1 / uniroot(FN, c(low.t, 1), f.lower = f.low, f.upper = f.1, tol=tol, eps=eps)$root
+            } else
                 1
         }
         ESTIMATE <- c("odds ratio" = mle(x))
@@ -233,30 +241,38 @@ function(x, y = NULL, workspace = 200000, hybrid = FALSE,
             ncp.U <- function(x, alpha) {
                 if(x == hi)
                     return(Inf)
-                p <- pnhyper(x, 1)
-                if(p < alpha)
+                f.1 <- pnhyper(x, 1) - alpha
+                if(f.1 < 0)
                     uniroot(function(t) pnhyper(x, t) - alpha,
-                            c(0, 1))$root
-                else if(p > alpha)
-                    1 / uniroot(function(t) pnhyper(x, 1/t) - alpha,
-                                c(.Machine$double.eps, 1))$root
-                else
+                            c(0, 1), f.upper = f.1, tol=tol, eps=eps)$root
+                else if(f.1 > 0) {
+                    low.t <- 0x1p-10 # = 2^-10
+                    dblMin <- .Machine$double.xmin
+                    bnd <- dblMin * 64
+                    FN <- function(t) pnhyper(x, 1/t) - alpha
+                    while((f.low <- FN(low.t)) > 0 && low.t > dblMin) # move closer to 0
+                        low.t <- low.t / (if(low.t > bnd) 64 else 2)
+                    1 / uniroot(FN, c(low.t, 1), f.lower = f.low, f.upper = f.1, tol=tol, eps=eps)$root
+                } else
                     1
             }
             ncp.L <- function(x, alpha) {
                 if(x == lo)
                     return(0)
-
-                p <- pnhyper(x, 1, upper.tail = TRUE)
-                if(p > alpha)
+                f.1 <- pnhyper(x, 1, upper.tail = TRUE) - alpha
+                if(f.1 > 0)
                     uniroot(function(t)
                             pnhyper(x, t, upper.tail = TRUE) - alpha,
-                            c(0, 1))$root
-                else if(p < alpha)
-                    1 / uniroot(function(t)
-                                pnhyper(x, 1/t, upper.tail = TRUE) - alpha,
-                                c(.Machine$double.eps, 1))$root
-                else
+                            c(0, 1), f.upper = f.1, tol=tol, eps=eps)$root
+                else if(f.1 < 0) {
+                    low.t <- 0x1p-10 # = 2^-10
+                    dblMin <- .Machine$double.xmin
+                    bnd <- dblMin * 64
+                    FN <- function(t) pnhyper(x, 1/t, upper.tail = TRUE) - alpha
+                    while((f.low <- FN(low.t)) < 0 && low.t > dblMin) # move closer to 0
+                        low.t <- low.t / (if(low.t > bnd) 64 else 2)
+                    1 / uniroot(FN, c(low.t, 1), f.lower = f.low, f.upper = f.1, tol=tol, eps=eps)$root
+                } else
                     1
             }
             CINT <- switch(alternative,

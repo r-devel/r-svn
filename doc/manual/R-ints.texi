@@ -1182,9 +1182,10 @@ systems) as @code{-1} followed by the upper and lower 32-bits as integers
 Environments are treated in several ways: as we have seen, some are
 written as specific pseudo-@code{SEXPTYPE}s.  Package and namespace
 environments are written with pseudo-@code{SEXPTYPE}s followed by the
-name.  `Normal' environments are written out as @code{ENVSXP}s with an
-integer indicating if the environment is locked followed by the
-enclosure, frame, `tag' (the hash table) and attributes.
+name.  `Normal' environments are written out as @code{ENVSXP}s (whose
+packed @code{gp} field carries only the S4 bit) with an integer
+indicating if the environment is locked followed by the enclosure,
+frame, `tag' (the hash table) and attributes.
 
 In the `@abbr{XDR}' format integers and doubles are written in big-endian order:
 however the format is not fully @abbr{XDR} (as defined in RFC 1832) as byte
@@ -4250,7 +4251,7 @@ Default: true.
 @item _R_CHECK_RD_CONTENTS_USAGE_
 If true, report @file{Rd} files documenting @code{\arguments} without
 @code{\usage}.
-Default: false.
+Default: false (but true for CRAN submission checks).
 @item _R_CHECK_RD_CONTENTS_VALUE_
 If true, report (some) help pages without @code{\value} documentation.
 It currently ignores @file{Rd} files setting a @code{\docType}
@@ -4304,6 +4305,11 @@ Default: true.
 
 @item _R_CHECK_RD_XREFS_
 If true, check the cross-references in @file{.Rd} files.
+Default: true.
+
+@item _R_CHECK_RDIFF_EXAMPLES_
+If true, compare example output to saved reference output
+@file{tests/Examples/@var{pkg}-Ex.Rout.save} (if available).
 Default: true.
 
 @item _R_CHECK_REPLACING_IMPORTS_

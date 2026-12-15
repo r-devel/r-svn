@@ -4651,6 +4651,168 @@ stopifnot(identical(unname(model.extract(mf, "weights")), model.weights(mf)),
 ## bare names were accepted silently in R <= 4.6.x
 
 
+## arithmetic and window() for "ts" where time() rounds the start or end of the series -- PR#18909
+d <- ts(1:711, frequency = 2*pi)                  # tsp(d)[2] is 114.0000096, time(d)[711] is 114
+x <- ts(1:10, start = 1.000009, frequency = 2*pi) # time(x)[1] is 1
+h <- ts(1:4, frequency = 1e6)                     # all(time(h) == 1)
+stopifnot(exprs = {
+    identical(d - d, ts(integer(711), frequency = 2*pi))
+    identical(x + x, ts(2L*(1:10), start = 1.000009, frequency = 2*pi))
+    identical(window(d), d)
+    identical(window(x), x)
+    identical(window(h), h)
+    identical(c(window(h, frequency = 5e5)), c(1L, 3L))
+    identical(c(window(d, start = 113)), 705:711)
+    identical(c(window(d, end = 114)), 1:711) # 'end' may be time(d)[711], as before
+})
+## gave infinite recursion errors in R 4.3.0 -- 4.6.x
+
+
+## seek() on a gzfile() connection, when reading and when writing -- PR#16427
+x <- charToRaw(paste(format(sin(1:20000)), collapse = "\n"))
+n <- length(x)
+tf <- tempfile(fileext = ".gz")
+con <- gzfile(tf, "wb")
+writeBin(x, con)
+seek(con, n + 40000) # pads with zero bytes
+writeBin(x[1:100], con)
+close(con)
+con <- gzfile(tf, "rb")
+seek(con, 50000)
+y1 <- readBin(con, "raw", 100)
+seek(con, 1000) # backwards, by rewinding
+y2 <- readBin(con, "raw", 100)
+seek(con, n - 1100, origin = "current")
+y3 <- readBin(con, "raw", 40200)
+close(con)
+unlink(tf)
+stopifnot(identical(y1, x[50001:50100]),
+          identical(y2, x[1001:1100]),
+          identical(y3, c(raw(40000), x[1:100])))
+## gave "invalid or incomplete compressed data" resp. a corrupt file in R <= 4.6.x
+
+
+## fisher.test accuracy of root-finder based results -- PR#19293
+FTd11d <- function(d, ...) fisher.test(matrix(c(d,1,1,d), 2), ...)[c("conf.int", "estimate")]
+lFT <- lapply(setNames(,c(3:10)), FTd11d)
+cbind(est =   vapply(lFT, `[[`,   1.23,   "estimate"),
+      ci95= t(vapply(lFT, `[[`, c(lo.95 = 1, hi.95=2), "conf.int"))) -> mFT
+mFT
+mFT9 <- cbind( # from dput(signif(mFT, 9))
+    est = c(6.40831966, 10.9073274, 16.6031279, 23.4960906,
+            31.5864239, 40.8742512, 51.3596493, 63.0426685),
+    lo.95 = c(0.211735595, 0.45474022, 0.800356356, 1.2503229,
+              1.80555783, 2.46658063, 3.23370612, 4.10713591),
+    hi.95 = c(626.243531, 978.987777, 1410.23024, 1919.97092,
+              2508.20982, 3174.94695, 3920.18232, 4743.91592))
+          all.equal(unname(mFT9), unname(mFT), tolerance = 0) # 1.077e-9
+stopifnot(all.equal(unname(mFT9), unname(mFT), tolerance = 8e-9))
+## The upper CI values were quite (~ 7%) off: all.eq gave 0.0318  in R <= 4.6.2
+(FT9999.5e5 <- FTd11d(5e5, conf.level = .9999))# ~ 1s CPU time
+stopifnot(all.equal(c(FT9999.5e5$conf.int), c(3698705457, 4.999833e15),
+                    tolerance = 2e-7)) # 9.89e-8
+## gave error uniroot(.): f() values ... not of opposite sign
+
+
+## dev.next(), dev.prev(), dev.set() and dev.off() with 'which' not in 1:63
+## PR#19283
+pdf(NULL); d <- dev.cur()
+for(w in c(-2147483647L, -1L, 0L, 64L))
+    for(f in list(dev.next, dev.prev, dev.set, dev.off))
+        assertErrV(f(w))
+dl <- dev.list() # other devices may be open
+stopifnot(identical(dev.cur(), d),
+          dev.next(1L) == min(dl), dev.next(63L) == min(dl),
+          dev.prev(1L) == max(dl), dev.prev(63L) %in% dl,
+          dev.set(d) == d)
+dev.off(d)
+## negative 'which' read before the start of an internal array,
+## and could segfault, in R <= 4.6.2
+
+
+## postscript() reports the features it does not support as FALSE, not NA
+postscript(tf <- tempfile(fileext = ".ps"))
+cap <- dev.capabilities(c("patterns", "clippingPaths", "masks", "compositing",
+                          "transformations", "paths"))
+dev.off(); unlink(tf)
+stopifnot(vapply(cap, isFALSE, NA))
+## were all NA ("unknown") in R <= 4.6.2
+
+
+## unserialize() dropped the S4 bit of environments -- PR#19416
+x <- asS4(new.env())
+attr(x, "a") <- 1
+lockEnvironment(x)
+for(v in 2:3)
+    for(a in c(FALSE, TRUE)) {
+        y <- unserialize(serialize(list(x, x, new.env()), NULL,
+                                   ascii = a, version = v))
+        stopifnot(isS4(y[[1]]), identical(y[[1]], y[[2]]),
+                  identical(attr(y[[1]], "a"), 1),
+                  environmentIsLocked(y[[1]]), !isS4(y[[3]]))
+    }
+## isS4() was FALSE after the round trip in R <= 4.6.2
+
+
+## splinefun(*, "monoH.FC") not always monotone --> "monoH.FCv2" now is -- PR#19344
+Sys.setenv("_R_splinefun_monoH.FC_WARN" = TRUE) ## -- for now, will become *un*conditional
+x <- 0:3; xx <- seq(0, 3, length.out = 3001) # delta{x} = 1/1000
+for(y in list( c(0, 54, 62, 63),
+               c(0, 54, 62, 62),
+              -c(0, 54, 62, 63))) {
+  fw <- getVaW( # get warning
+          splinefun(x, y, method = "monoH.FC"  ) )
+    f1 <- splinefun(x, y, method = "monoH.FCv1")
+    f2 <- splinefun(x, y, method = "monoH.FCv2")
+    sy <- sign(y[4] - y[1])
+    df1 <- c(0, diff(sy * f1(xx)))
+    df2 <- c(0, diff(sy * f2(xx)))
+    cat("y : "); print(y)
+    print(apply(cbind(d.f1 = 1000*df1, "f1'"= sy*f1(xx, deriv=1),
+                      d.f2 = 1000*df2, "f2'"= sy*f2(xx, deriv=1) -> f2d1),
+                2, quantile), digits = 3)
+    stopifnot(exprs = {
+        identical(f1(xx), fw(xx))
+        is.character(attr(fw,"warning")) # not checking the msg here
+        df2  > -1e-12 # numerical noise from cancellation
+        f2d1 >= 0 # true derivative f'(.) >= 0
+    })
+}
+## a cascade, re-checking three pieces back; Graphics: -> end of help(splinefun)
+x <- cumsum(c(0, 6.75^(0:3), 8*6.75^3))
+f1 <- splinefun(x, 0:5, method = "monoH.FCv1") # 'v1': no warning
+f2 <- splinefun(x, 0:5, method = "monoH.FCv2")
+stopifnot(f1(x) == 0:5, f2(x) == 0:5) # both *are* interpolating perfectly
+xx <- seq(0, x[6], length.out = 10001)
+s <- \(x) signif(x, digits = 3)
+df1 <- f1(xx, deriv=1); s(range(df1)) # -5.8869e-5  1.1386
+df2 <- f2(xx, deriv=1); s(range(df2)) #  0.0002179  1.1817
+stopifnot(df1 > -1e-4, df2 > 1e-4)
+## "monoH.FC" = monoH.FCv1" is not monotone, but "monoH.FCv2" _is_
+## Extreme cases leading to overflow etc :
+ex <- list(overflow  = list(x = 0:2, y = c(-1e100, 0, 1e-60)),
+           overflow2 = list(x = c(0, 1.4624e-143, c(7.875, 15.75)*1e11),
+                            y = c(0, 3.582e-164 * c(1, 4.4, 4.464))),
+           subnormal.tau = list(x = c(0, 2.125e-151, 12.2268, 24.4536),
+                                y = c(0, 1.606e-173* c(1, 5.324, 5.395))),
+           alpha.Inf   = list(x = 0:3, y = c(-1e10, 0, 1e-300, 2e-300)),
+           subnormal.S = list(x = 0:3, y = c( -1,   0, 1e-320, 2e-320)))
+for (nm in names(ex)) {
+      x <- ex[[nm]]$x
+      y <- ex[[nm]]$y
+      rx <- extendrange(x)
+      xx <- seq(rx[1], rx[2], length.out = 2001)
+      s1 <- splinefun(x, y, method = "monoH.FCv1")
+      s2 <- splinefun(x, y, method = "monoH.FCv2")
+      r1 <- range( s1.1 <- s1(xx, deriv=1) )
+      r2 <- range( s2.1 <- s2(xx, deriv=1) )
+      cat("\n", nm, ":\n")
+      cat("  range(s1(*, deriv=1)): [", paste(format(r1, digits=3), collapse=", "),"]\n")
+      cat("  range(s2(*, deriv=1)): [", paste(format(r2, digits=3), collapse=", "),"]\n")
+      stopifnot(r1[1] < 0, r2 >= 0)
+} ##                  ~~~  ======= where all cases have negative slopes with "monoH.FC"
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,

@@ -147,9 +147,6 @@
       the case of a long latin1 encoded string among smaller UTF-8 and ASCII
       encoded ones, thanks to \I{Kevin Ushey}'s report and patch in \PR{19329}.
 
-      \item Using \code{structure()} to add a \code{"factor"} class no
-      longer ensures that numeric codes are given integer storage mode.
-
       \item \code{format(<chr>)}, \code{encodeString()}, etc, have become
       considerably faster in some cases, thanks to \I{Kevin Ushey}'s
       \PR{19338}.
@@ -158,7 +155,7 @@
       interprets ordered grouping factors as unordered ones.  The
       corresponding \code{model.frame()} and \code{model.matrix()}
       methods now also return unordered groups and corresponding
-      treatment contrasts.  The same applies to blocks. 
+      treatment contrasts.  The same applies to blocks.
 
       \item \code{uniroot()} gets a new argument \code{eps =
 	.Machine$double.eps}, the \emph{relative} convergence tolerance which
@@ -166,11 +163,31 @@
       such as \code{uniroot(fn, ...., tol = -1)} now means to run \code{maxiter}
       root finding iterations without any convergence check.  Also, the
       function \code{fn()} is called once less now, getting `f(root)` from C.
+
+      \item New primitive functions \code{logaddexp}, \code{logsubexp},
+      and \code{logsumexp}, fulfilling the wish of \I{Ben Bolker} in
+      \PR{18651}.  \code{logaddexp} and \code{logsubexp} compute the
+      logarithm of the sum or difference of two positive real numbers
+      given their logarithms.  They are internally S3 and S4 generic,
+      belonging to the \code{Ops} group.  \code{logsumexp} computes the
+      logarithm of the sum of a set of real numbers given their signs
+      and the logarithms of their absolute values.  It is internally S3
+      and S4 generic, belonging to the \code{Summary} group.
+
+      \item The \code{useDynLib()} directive in \file{NAMESPACE} files
+      gains arguments \code{.useDynamicLookup} and \code{.forceSymbols}
+      (logical flags), which have the same effect as calling
+      \code{R_useDynamicSymbols()} and \code{R_forceSymbols()} in the
+      package's initialization routine.
     }
   }
 
   \subsection{Installation on a Unix-Alike}{
     \itemize{
+      \item \command{configure} now checks that \command{find} is
+      available, as building \R otherwise fails without an informative
+      error message.
+
       \item Installing \R (creating \file{libR.pc}) no longer fails with a
       \command{sed} error when the new \option{--package-metadata} linker flag
       is involved; an \samp{s}-command delimiter other than \samp{:} was needed
@@ -213,6 +230,21 @@
       \item \command{R CMD check} now \samp{NOTE}s packages listed more
       than once in a dependency field other than to give a version
       range, e.g., \samp{Imports: utils, stats, utils} (\PR{19256}).
+
+      \item \command{R CMD check} can now be told to skip checking for
+      differences from example reference output by setting the
+      environment variable \env{_R_CHECK_RDIFF_EXAMPLES_} to a false
+      value; useful for extra checks (e.g., \option{--run-donttest}
+      or \sQuote{\I{noSuggests}}) where differences are expected.
+
+      \item \command{R CMD check} can optionally (and enabled by
+      \option{--as-cran}) report help pages listing \samp{\arguments}
+      without a \samp{\usage} declaration by setting the environment
+      variable \env{_R_CHECK_RD_CONTENTS_USAGE_} to a true value.
+      The related customization variable \env{_R_CHECK_RD_CONTENTS_VALUE_}
+      (already available since \R 4.6.0, but not enabled by default)
+      controls the reporting of missing \samp{\value} sections, see
+      \code{RShowDoc("R-ints#Tools")}.
     }
   }
 
@@ -222,6 +254,9 @@
       substitute \code{attributes}' names \code{".Dim", ".Dimnames", ".Names", ".Tsp", ".Label"}
       in favour of the respective \code{"dim", "dimnames", "names", "tsp", "levels"}
       names.
+
+      \item Using \code{structure()} to add a \code{"factor"} class no
+      longer ensures that numeric codes are given integer storage mode.
 
       \item S4 classes \code{"standardGeneric"},
       \code{"standardGenericWithTrace"}, and
@@ -254,7 +289,7 @@
       \code{model.offset()} for those three components;
       \code{model.extract(\var{mf}, "weights")} now also uses
       \code{model.weights()}.
-       (\PR{19366}, with analysis and patch by \I{Ashish Tiwari})
+      (\PR{19366}, with analysis and patch by \I{Ashish Tiwari})
     }
   }
 
@@ -634,6 +669,44 @@
       the beginning of year, when possible, e.g., from \code{"\%Y \%U \%w"}.
       In such cases, it no longer warns when inferring non-\code{NA}
       date-times.
+
+      \item Large definitions (e.g., masks, patterns, groups) on
+      \code{pdf()} device were truncated, generating invalid PDF output
+      (\PR{19323}). Thanks to \I{Gilles Colling}.
+
+      \item In \code{fisher.test()}'s 2 by 2 case, estimate and confidence
+      intervals get more accurate by applying better convergence tolerances
+      when calling \code{uniroot()}, thus fixing \PR{19293} thanks to
+      \I{Naoyuki Umetani}.  Additionally fixes error of e.g.,
+      \code{fisher.test(matrix(c(2e6,1,1,2e6), 2), conf.level = .999)}.
+
+      \item \code{graphics::xspline()} and \code{grid::grid.xspline()}
+      now error on zero-length \code{shape}, thus avoiding segfaults
+      reported in \PR{19408} and \PR{19409}. Thanks to \I{Adam Berkeš}.
+
+      \item \code{grid.newpage(clearGroups = TRUE)} now properly
+      releases groups (as in \code{grid::grid.group()}) on a graphics
+      device that supports graphics engine version exactly equal to
+      \code{R_GE_group}.  Fixes \PR{19295}.  Thanks to \I{Trevor Davis}.
+
+      \item \code{dev.next()}, \code{dev.prev()}, \code{dev.set()} and
+      \code{dev.off()} now signal an error when \code{which} is not a
+      device number in the range 1 to 63.  Previously, a negative
+      \code{which} in \code{dev.next()} or \code{dev.set()} read out of
+      bounds and could segfault (\PR{19283}. Thanks to \I{Trevor Davis}).
+
+      \item \code{splinefun(*, method = "monoH.FC")} is not always
+      returning a monotone (cubic Hilbert) spline function, shown by
+      \I{Ashley Pera} in \PR{19344}, also suggesting a more thorough
+      backtracking algorithm guaranteeing monotonicity, newly available
+      by \code{method = "monoH.FCv2"}, the old method now warning.
+
+      \item \code{dev.capabilities()} on a \code{postscript()} device now
+      reports \code{patterns}, \code{clippingPaths}, \code{masks},
+      \code{compositing}, \code{transformations} and \code{paths} as
+      \code{FALSE} (unsupported) rather than \code{NA} (unknown).
+      Thanks to \I{Trevor Davis} for the report and patch (\PR{19296}).
+
     }
   }
 }
@@ -645,7 +718,7 @@
       is supported.
     }
   }
-  \subsection{Installation}{
+  \subsection{Installation on a Unix-Alike}{
     \itemize{
       \item \command{configure} now reports if \code{zstd} support was found.
 
@@ -656,6 +729,16 @@
 
       \item The way \command{configure} tests for C and Objective-C
       \command{make} dependencies is now less fragile and works on macOS 27.2.
+
+      \item \command{configure} permits more than one version of a
+      recommended package in \file{src/library/Recommended}.
+    }
+  }
+  \subsection{Utilities}{
+    \itemize{
+      \item \command{tools/link-recommended} links the latest version
+      of a recommended package when more than one version is found in
+      \file{src/library/Recommended}.
     }
   }
   \subsection{Bug Fixes}{
@@ -696,7 +779,22 @@
       reported with patch by \I{Tasuku Kobayashi}.
 
       \item \command{R CMD Rd2pdf} (thus PDF manuals) did not show
-      hyphens in \samp{\\doi} link text. (\PR{19377}, by Marco Maier)
+      hyphens in \samp{\\doi} link text. (\PR{19377}, by \I{Marco Maier})
+
+      \item \code{`[[<-`} (or \code{el(x) <- v}) without a subscript on a
+      call, formula or pairlist now signals an error, fixing \PR{19396} by
+      \I{Adam Berkeš}.
+
+      \item \code{predict(periodicSpline(..), deriv = -1)} errors instead
+      of segfaulting, thanks to \I{Naoyuki Umetani}'s \PR{19402}.
+
+      \item \code{print(1.2e-313)} and similar \code{format()}ting of
+      subnormal numbers now also work correctly on \samp{musl aarch64}
+      platforms, fixing \PR{19312} thanks to \I{Jeroen Ooms}'s report.
+
+      \item \code{asS4(NULL)} no longer invalidates the \R session, as the
+      S4 bit should not be set on such never-duplicated objects, fixing
+      \PR{19418} thanks to \I{Kevin Ushey}'s patch and report.
     }
   }
 }
@@ -1015,7 +1113,7 @@
       be auto-generated from \I{bibentries} in bibliographic databases
       in R or BibTeX formats.
       See
-      \code{\link{RShowDoc}("R-exts#Bibliographic-citations-and-references")}
+      \code{RShowDoc("R-exts#Bibliographic-citations-and-references")}
       for more information.
 
       \item Arguments to \code{loadNamespace()} which will be ignored
