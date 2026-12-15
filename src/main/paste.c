@@ -499,7 +499,7 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
 		if(!latin1locale && IS_LATIN1(cs)) {use_UTF8 = true; break;}
 	    }
 	}
-	R_xlen_t pwidth = 0;
+	int pwidth = 0;
 	for (int j = 0; j < nx; j++) {
 	    int k = LENGTH(VECTOR_ELT(x, j));
 	    SEXP cs = STRING_ELT(VECTOR_ELT(x, j), i % k);
@@ -513,11 +513,9 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
 		    ensure_filepath_cntxt(&cntxt, &have_cntxt, &tbuff);
 		(void) translateCharFPBuf(cs, &tbuff, &len);
 	    }
-	    pwidth += len;
+	    pwidth += (int) len;
 	}
-	pwidth += (R_xlen_t)(nx - 1) * sepw;
-	if (pwidth > INT_MAX)
-	    error(_("result would exceed 2^31-1 bytes"));
+	pwidth += (nx - 1) * sepw;
 	char *buf = R_AllocStringBuffer(pwidth, &cbuff);
 	const char *cbuf = buf;
 	for (int j = 0; j < nx; j++) {

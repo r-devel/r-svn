@@ -2384,7 +2384,7 @@ static R_INLINE SEXP mkCharLenCEChecked(const char *s, size_t len, cetype_t enc)
 /* primitive */
 attribute_hidden SEXP do_enc2(SEXP call, SEXP op, SEXP args, SEXP env)
 {
-    SEXP x, ans, el;
+    SEXP ans, el;
     R_xlen_t i, n;
     bool duped = false, have_cbuff = false;
     R_StringBuffer cbuff = {NULL, 0, MAXELTSIZE};
@@ -2393,36 +2393,27 @@ attribute_hidden SEXP do_enc2(SEXP call, SEXP op, SEXP args, SEXP env)
     checkArity(op, args);
     check1arg(args, call, "x");
 
-    x = CAR(args);
-    if (!isString(x))
+    if (!isString(CAR(args)))
 	errorcall(call, "argument is not a character vector");
-    ans = x;
-    n = XLENGTH(x);
+    ans = CAR(args);
+    n = XLENGTH(ans);
     bool to_utf8 = PRIMVAL(op) || known_to_be_utf8;
-    bool need_dup = MAYBE_REFERENCED(x) || ALTREP(x);
     cetype_t target_enc = to_utf8 ? CE_UTF8 :
 	(known_to_be_latin1 ? CE_LATIN1 : CE_NATIVE);
 
     for (i = 0; i < n; i++) {
-	el = STRING_ELT(x, i);
-	bool needs_conv = false;
-	if (el != NA_STRING && !IS_ASCII(el) && !IS_BYTES(el)) {
-	    if (to_utf8)
-		needs_conv = !IS_UTF8(el);
-	    else if (ENC_KNOWN(el))
-		needs_conv = !(known_to_be_latin1 && IS_LATIN1(el));
+	el = STRING_ELT(ans, i);
+	if (el == NA_STRING || IS_ASCII(el) || IS_BYTES(el)) continue;
+	if (to_utf8) {
+	    if (IS_UTF8(el)) continue;
+	} else {
+	    if (!ENC_KNOWN(el) || (known_to_be_latin1 && IS_LATIN1(el)))
+		continue;
 	}
-	if (!needs_conv) {
-	    if (duped) SET_STRING_ELT(ans, i, el);
-	    continue;
-	}
-	if (!duped && need_dup) {
-	    PROTECT(ans = allocVector(STRSXP, n));
+	if (!duped) {
+	    PROTECT(ans = duplicate(ans));
 	    duped = true;
-	    SHALLOW_DUPLICATE_ATTRIB(ans, x);
-	    for (R_xlen_t j = 0; j < i; j++)
-		SET_STRING_ELT(ans, j, STRING_ELT(x, j));
-	    el = STRING_ELT(x, i);
+	    el = STRING_ELT(ans, i);
 	}
 	if (!have_cbuff) {
 	    begincontext(&cntxt, CTXT_CCODE, R_GlobalContext->call, R_BaseEnv,

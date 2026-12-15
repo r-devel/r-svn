@@ -1844,7 +1844,7 @@ next_char:
 	}
     }
     if (outlen) *outlen = (size_t) (outbuf - cbuff->data);
-    errno = errsv;
+    if (!failed) errno = errsv;
     return failed;
 }
 
@@ -2094,7 +2094,7 @@ next_char:
 	}
     }
     if (outlen) *outlen = (size_t) (outbuf - cbuff->data);
-    errno = errsv;
+    if (!failed) errno = errsv;
     return failed;
 }
 
