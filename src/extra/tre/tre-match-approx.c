@@ -48,12 +48,15 @@ char *alloca ();
 #include "tre-match-utils.h"
 #include "xmalloc.h"
 
-#define TRE_M_COST	0
-#define TRE_M_NUM_INS	1
-#define TRE_M_NUM_DEL	2
-#define TRE_M_NUM_SUBST 3
-#define TRE_M_NUM_ERR	4
-#define TRE_M_LAST	5
+/* Indices into a row of the `costs' array. */
+enum {
+  TRE_M_COST	  = 0,
+  TRE_M_NUM_INS	  = 1,
+  TRE_M_NUM_DEL	  = 2,
+  TRE_M_NUM_SUBST = 3,
+  TRE_M_NUM_ERR	  = 4,
+  TRE_M_LAST	  = 5
+};
 
 typedef struct {
   /* State in the TNFA transition table. */
@@ -68,7 +71,7 @@ typedef struct {
      the `costs' array. */
   int depth;
   /* Costs and counter values for different parameter nesting depths. */
-  int costs[TRE_M_MAX_DEPTH + 1][TRE_M_LAST];
+  int costs[TRE_MAX_DEPTH + 1][TRE_M_LAST];
 } tre_tnfa_approx_reach_t;
 
 
@@ -127,7 +130,7 @@ tre_set_params(tre_tnfa_approx_reach_t *reach,
   /* If depth is increased reset costs and counters to zero for the
      new levels. */
   value = pa[TRE_PARAM_DEPTH];
-  assert(value <= TRE_M_MAX_DEPTH);
+  assert(value <= TRE_MAX_DEPTH);
   if (value > reach->depth)
     {
       int i, j;
@@ -332,7 +335,7 @@ tre_tnfa_run_approx(const tre_tnfa_t *tnfa, const void *string, ssize_t len,
     int total_bytes = reach_bytes * 2 + (tnfa->num_states * 2 + 1 ) * tag_bytes;
     /* Add some extra to make sure we can align the pointers.  The multiplier
        used here must be equal to the number of ALIGN calls below. */
-    total_bytes += (sizeof(long) - 1) * 3;
+    total_bytes += (sizeof(tre_align_t) - 1) * 3;
 
     /* Allocate the memory. */
 #ifdef TRE_USE_ALLOCA
@@ -347,17 +350,17 @@ tre_tnfa_run_approx(const tre_tnfa_t *tnfa, const void *string, ssize_t len,
     /* Allocate `tmp_tags' from `buf'. */
     tmp_tags = (void *)buf;
     buf_cursor = buf + tag_bytes;
-    buf_cursor += ALIGN(buf_cursor, tre_aligned_t);
+    buf_cursor += ALIGN(buf_cursor, tre_align_t);
 
     /* Allocate `reach' from `buf'. */
     reach = (void *)buf_cursor;
     buf_cursor += reach_bytes;
-    buf_cursor += ALIGN(buf_cursor, tre_aligned_t);
+    buf_cursor += ALIGN(buf_cursor, tre_align_t);
 
     /* Allocate `reach_next' from `buf'. */
     reach_next = (void *)buf_cursor;
     buf_cursor += reach_bytes;
-    buf_cursor += ALIGN(buf_cursor, tre_aligned_t);
+    buf_cursor += ALIGN(buf_cursor, tre_align_t);
 
     /* Allocate tag arrays for `reach' and `reach_next' from `buf'. */
     for (i = 0; i < tnfa->num_states; i++)

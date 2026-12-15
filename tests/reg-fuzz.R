@@ -776,6 +776,33 @@ stopifnot(identical(agrepl(p, c("ab", "zab", "zzz"), max.distance = 2, fixed = F
 ## failed an assertion in R <= 4.6.2
 
 
+## TRE: back references in a multibyte locale -- PR#19383
+local({
+    old <- Sys.getlocale("LC_CTYPE")
+    on.exit(Sys.setlocale("LC_CTYPE", old))
+    for (lc in c("en_US.UTF-8", "C.UTF-8", "UTF-8"))
+        if (nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", lc)))) break
+    if (l10n_info()[["UTF-8"]]) {
+        td <- tempfile("reg-fuzz-")
+        dir.create(td)
+        file.create(file.path(td, c("ab", "abb")))
+        x <- c("a", "xaaaaay")
+        stopifnot(exprs = {
+            !agrepl("(.)\\1{3,}", "a", max.distance = 0, fixed = FALSE)
+            identical(agrepl("(.)\\1", c("ab", "abb"), max.distance = 0, fixed = FALSE),
+                      c(FALSE, TRUE))
+            identical(regmatches(x, aregexec("(.)\\1{3,}", x, max.distance = 0)),
+                      list(character(), c("aaaaa", "a")))
+            identical(list.files(td, pattern = "(.)\\1"), "abb")
+            identical(list.files(td, pattern = "(.)\\1+"), "abb")
+        })
+        unlink(td, recursive = TRUE)
+    }
+})
+## ASCII input is matched as multibyte there: the first agrepl() and the last
+## list.files() never returned, and "(.)\\1" matched "ab", in R <= 4.6.2
+
+
 
 ## keep at end
 rbind(last =  proc.time() - .pt,
