@@ -1839,14 +1839,12 @@ attribute_hidden SEXP do_aperm(SEXP call, SEXP op, SEXP args, SEXP rho)
 /* this increments iip and sets lj using strides */
 #define CLICKJ						\
 	for (int i_ = 0; i_ < n; i_++)			\
-	    if (iip[i_] == isr[i_]-1) iip[i_] = 0;	\
+	    if (iip[i_] == isr[i_]-1) { lj -= iip[i_] * stride[i_]; iip[i_] = 0; }	\
 	    else {					\
 		iip[i_]++;				\
+		lj += stride[i_];		\
 		break;					\
-	    }						\
-    lj = 0;						\
-    for (int i_ = 0; i_ < n; i_++)			\
-	    lj += iip[i_] * stride[i_]
+	    }
 
     switch (TYPEOF(a)) {
     case INTSXP:
