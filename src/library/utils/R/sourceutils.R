@@ -127,7 +127,7 @@ getSrcfile <- function(x) {
 substr_with_tabs <- function(x, start, stop, tabsize = 8) {
     widths <- rep_len(1, nchar(x))
     tabs <- which(strsplit(x,"")[[1]] == "\t")
-    extra <- 0 # columns added by earlier tabs; a cumsum() per tab is quadratic
+    extra <- 0
     for (i in tabs) {
 	widths[i] <- tabsize - (i - 1 + extra) %% tabsize
 	extra <- extra + widths[i] - 1
