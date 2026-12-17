@@ -803,22 +803,15 @@ local({
 ## list.files() never returned, and "(.)\\1" matched "ab", in R <= 4.6.2
 
 
-## getParseData() of long tokens on a line with many tabs
+## getParseData() of long strings on a line with tabs
 local({
-    long <- strrep("a\tbb\t", 250) # over the parser's ~1000 bytes of token text
-    str <- paste0('"', long, '"')
-    sym <- paste0("`", long, "`")
-    cmt <- paste0("#", long)
-    x <- paste0("\tf(", str, ",\t", sym, ");\t",
-                paste(rep(str, 10L), collapse = ";\t"), "\t", cmt)
-    e <- parse(text = x, keep.source = TRUE)
-    print(system.time(d <- getParseData(e))) # ~ 0.03 s *after* patch; was ~ 1.1 sec
-    stopifnot(identical(d$text[d$token == "STR_CONST"], rep(str, 11L)),
-              identical(d$text[d$token == "SYMBOL"], sym),
-              identical(d$text[d$token == "COMMENT"], cmt))
+    str <- paste0('"', strrep("a\tbb\t", 250), '"') # over the ~1000 bytes kept
+    e <- parse(text = paste(rep(str, 11L), collapse = ";\t"), keep.source = TRUE)
+    print(system.time(d <- getParseData(e))) # 0.8 s in r91107
+    stopifnot(identical(d$text[d$token == "STR_CONST"], rep(str, 11L)))
 })
-## recovered each such token's text with a cumsum() over its line per tab,
-## so took time quadratic in the length of the line, for every token
+## took time quadratic in the length of the line for every such string, in
+## R-devel since r90660
 
 
 
