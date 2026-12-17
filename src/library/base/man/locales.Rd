@@ -134,8 +134,8 @@ Sys.setlocale (category = "LC_ALL", locale = "")
   often preferable.
 
   Almost all the output routines used by \R itself under Windows ignore
-  the setting of \code{"LC_NUMERIC"} since they make use of the Trio
-  library which is not internationalized.
+  the setting of \code{"LC_NUMERIC"}: they format numbers with code
+  of \R's own, which always uses \code{"."} as the decimal point.
 }
 
 \note{

@@ -42,7 +42,7 @@
 #include <R_ext/Itermacros.h>
 
 #ifdef Win32
-#include <trioremap.h> /* for %lld */
+#include <winprintf.h> /* for %lld */
 #endif
 
 #include "duplicate.h"

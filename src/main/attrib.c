@@ -27,7 +27,7 @@
 #include <Rmath.h>
 
 #ifdef Win32
-#include <trioremap.h> /* for %lld */
+#include <winprintf.h> /* for %lld */
 #endif
 
 static SEXP installAttrib(SEXP, SEXP, SEXP);

@@ -1,0 +1,39 @@
+#-*- Makefile -*-
+include ../../gnuwin32/MkRules
+
+## config.h here is the one the gnulib sources include, not R's
+CPPFLAGS = -I.
+
+CSOURCES = compat.c vasnprintf.c printf-args.c printf-parse.c \
+  printf-frexp.c printf-frexpl.c
+
+OBJS = $(CSOURCES:.c=.o)
+TARGETLIB = libvasnprintf.a
+
+## done this way for parallel make
+all:
+	$(MAKE) -f Makefile.win makeMakedeps
+	$(MAKE) -f Makefile.win $(TARGETLIB)
+
+$(TARGETLIB): $(OBJS)
+
+ifneq "$(LTO)" ""
+## compat.c defines functions which the compiler knows as built-ins
+compat.o: compat.c
+	$(CC) $(CPPFLAGS) -O3 -Wall -pedantic $(DEFINES) -c $< -o $@
+endif
+
+clean:
+	@$(RM) *.o *~ *.d Makedeps
+
+distclean: clean
+	@$(RM) $(TARGETLIB)
+
+# Dependencies
+DEPS = $(CSOURCES:.c=.d)
+
+makeMakedeps: $(DEPS)
+	@$(RM) Makedeps
+	@cat $(DEPS) >> Makedeps
+
+-include Makedeps
