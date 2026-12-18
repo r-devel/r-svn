@@ -18110,7 +18110,8 @@ expression, or a forced one once that has been evaluated.
 binding, but the binding also carries a mark that makes @code{missing}
 return @code{TRUE} until the variable is assigned a value. Code that
 copies such a binding must copy the mark too, or @code{missing} can
-return @code{FALSE} in the copy. The mark is tested and set with
+return @code{FALSE} in the copy. From @R{} 4.7.0 the mark is tested
+and set with
 @example
 @group
 Rboolean R_BindingIsDefaultArg(SEXP sym, SEXP env);

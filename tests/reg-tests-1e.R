@@ -2775,8 +2775,10 @@ local({
     makeActiveBinding("a", function() 1, copy)
     delayedAssign("locked", 1, eval.env = copy, assign.env = copy)
     lockBinding("locked", copy)
+    noDefault <- f() # x is missing, without a default
     assertErrV(setDefaultArg("v", copy))
     assertErrV(setDefaultArg("a", copy))
+    assertErrV(setDefaultArg("x", noDefault))
     assertErrV(setDefaultArg("locked", copy))
     assertErrV(setDefaultArg("none", copy))
     ## a delayed binding, but locked like all of base: only the message
@@ -2784,7 +2786,9 @@ local({
     msg <- tryCmsg(setDefaultArg(".TAOCP1997init", baseenv()))
     stopifnot(!englishMsgs ||
               grepl("cannot mark a binding in base", msg, fixed = TRUE))
-    stopifnot(!isDefaultArg("locked", copy))
+    stopifnot(!isDefaultArg("locked", copy),
+              bindingType("x", noDefault) == "missing",
+              !isDefaultArg("x", noDefault))
 })
 ## new in R 4.7.0
 
