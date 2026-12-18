@@ -2756,6 +2756,16 @@ local({
     assign("n", 1, envir = copy)
     stopifnot(!isDefaultArg("n", copy), !eval(quote(missing(n)), copy))
 
+    ## a forced binding can be marked, and keeps its value
+    bindingType <- function(sym, env)
+        .Internal(getBindingType(as.name(sym), env))
+    delayedAssign("forced", 1 + 1, eval.env = copy, assign.env = copy)
+    stopifnot(identical(copy$forced, 2), bindingType("forced", copy) == "forced",
+              !isDefaultArg("forced", copy))
+    setDefaultArg("forced", copy)
+    stopifnot(isDefaultArg("forced", copy), eval(quote(missing(forced)), copy),
+              bindingType("forced", copy) == "forced", identical(copy$forced, 2))
+
     ## only delayed or forced bindings outside base can be marked
     copy$v <- 1
     makeActiveBinding("a", function() 1, copy)
@@ -2768,6 +2778,7 @@ local({
     assertErrV(setDefaultArg(".TAOCP1997init", baseenv()))
     stopifnot(!isDefaultArg("locked", copy))
 })
+## new in R 4.7.0
 
 ## R_DelayedBindingExpression and R_DelayedBindingEnvironment
 local({
