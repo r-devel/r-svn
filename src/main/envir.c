@@ -4005,9 +4005,9 @@ SEXP R_DelayedBindingEnvironment(SEXP sym, SEXP env) {
 }
 
 /* make_applyClosure_env() binds an argument that was not supplied to a
-   promise for its default and marks the cell with MISSING 2, which
-   missing() reports as TRUE and R_isMissing() as FALSE. MISSING 1 is
-   only ever set with R_MissingArg as the value. */
+   promise for its default and marks the cell with MISSING 2.
+   matchArgs() sets MISSING 1 only with R_MissingArg as the value, so a
+   promise binding with a mark always has 2. */
 Rboolean R_BindingIsDefaultArg(SEXP sym, SEXP env)
 {
     R_varloc_t loc = R_findVarLocInFrameCheck(env, sym);
@@ -4030,11 +4030,14 @@ void R_SetBindingDefaultArg(SEXP sym, SEXP env)
 
     R_BindingType_t type = R_GetVarLocType(loc);
     if (type != R_BindingTypeDelayed && type != R_BindingTypeForced)
-	error(_("not a delayed or forced binding"));
+	error(_("\"%s\" is not a delayed or forced binding"),
+	      EncodeChar(PRINTNAME(sym)));
     if (BINDING_IS_LOCKED(cell))
 	error(_("cannot change value of locked binding for '%s'"),
 	      CHAR(PRINTNAME(sym)));
 
+    /* Not 1: R_isMissing() counts 1 as missing when the argument is
+       passed on to another function, and 2 as not. */
     SET_MISSING(cell, 2);
 }
 

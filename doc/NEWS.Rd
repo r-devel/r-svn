@@ -220,11 +220,12 @@
   \subsection{C-Level Facilities}{
     \itemize{
       \item New experimental functions \code{R_BindingIsDefaultArg}
-      and \code{R_SetBindingDefaultArg} test and set the mark on the
-      binding of an argument that was not supplied and whose default is
-      used instead, for which \code{missing()} returns true.  Code that
-      copies an environment through the binding API can now keep what
-      \code{missing()} reports (\PR{18928}).
+      and \code{R_SetBindingDefaultArg} test whether a binding holds
+      the default of an argument that was not supplied, and mark a
+      delayed or forced binding as one.  Code that copies an
+      environment through the binding API can now copy this too, so
+      that \code{missing()} gives the same result in the copy
+      (\PR{18928}).
     }
   }
 

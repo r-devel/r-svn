@@ -18103,13 +18103,14 @@ void R_MakeMissingBinding(SEXP sym, SEXP env);
 @eapifun R_MakeDelayedBinding
 @eapifun R_MakeMissingBinding
 
-An argument that was not supplied in a call, but has a default, is
-bound in the call's environment to a delayed binding for the default
-expression, or a forced one once that has been evaluated. For such a
-binding @code{missing} returns @code{TRUE} until the variable is
-assigned to. Whether a binding is of this kind can be tested, and a
-delayed or forced binding made with the functions above can be marked
-as one, with
+An argument that was not supplied in a call but has a default is bound
+in the call's environment to a delayed binding for the default
+expression, or a forced one once that has been evaluated.
+@code{R_GetBindingType} reports it like any other delayed or forced
+binding, but the binding also carries a mark that makes @code{missing}
+return @code{TRUE} until the variable is assigned a value. Code that
+copies such a binding must copy the mark too, or @code{missing} can
+return @code{FALSE} in the copy. The mark is tested and set with
 @example
 @group
 Rboolean R_BindingIsDefaultArg(SEXP sym, SEXP env);
@@ -18118,6 +18119,10 @@ void R_SetBindingDefaultArg(SEXP sym, SEXP env);
 @end example
 @eapifun R_BindingIsDefaultArg
 @eapifun R_SetBindingDefaultArg
+@code{R_SetBindingDefaultArg} accepts only an unlocked delayed or
+forced binding. Creating or assigning a binding clears the mark, so
+set it after calling @code{R_MakeDelayedBinding} or
+@code{R_MakeForcedBinding}.
 
 A vector of the symbols for which an environment has bindings is
 returned by
