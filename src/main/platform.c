@@ -2334,6 +2334,7 @@ attribute_hidden SEXP do_setlocale(SEXP call, SEXP op, SEXP args, SEXP rho)
     int oldCP = localeCP;
 #endif
     R_check_locale();
+    invalidate_cached_recodings();
 #ifdef Win32
     if (localeCP && systemCP != localeCP && oldCP != localeCP) {
 	/* For now, don't warn for localeCP == 0, but it can cause problems
@@ -2342,7 +2343,6 @@ attribute_hidden SEXP do_setlocale(SEXP call, SEXP op, SEXP args, SEXP rho)
 	    systemCP, systemCP == 65001 ? " (\"UTF-8\")" : "");
     }
 #endif
-    invalidate_cached_recodings();
     UNPROTECT(1);
     return ans;
 }

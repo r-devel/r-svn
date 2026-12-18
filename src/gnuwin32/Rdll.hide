@@ -560,7 +560,11 @@
  Rf_substituteList
  Rf_trCharUTF8
  Rf_trCharUTF82
+ Rf_trCharUTF8Buf
+ Rf_translateCharBuf
  Rf_translateCharFP2
+ Rf_translateCharFPBuf
+ Rf_translateCharUTF8Buf
  Rf_tspgets
  Rf_ucstomb
  Rf_unbindVar
