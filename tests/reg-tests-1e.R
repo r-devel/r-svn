@@ -2779,7 +2779,11 @@ local({
     assertErrV(setDefaultArg("a", copy))
     assertErrV(setDefaultArg("locked", copy))
     assertErrV(setDefaultArg("none", copy))
-    assertErrV(setDefaultArg(".TAOCP1997init", baseenv()))
+    ## a delayed binding, but locked like all of base: only the message
+    ## shows that the base check refused it
+    msg <- tryCmsg(setDefaultArg(".TAOCP1997init", baseenv()))
+    stopifnot(!englishMsgs ||
+              grepl("cannot mark a binding in base", msg, fixed = TRUE))
     stopifnot(!isDefaultArg("locked", copy))
 })
 ## new in R 4.7.0
