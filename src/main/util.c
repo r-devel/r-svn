@@ -2380,22 +2380,37 @@ attribute_hidden SEXP do_enc2(SEXP call, SEXP op, SEXP args, SEXP env)
     if (!isString(CAR(args)))
 	errorcall(call, "argument is not a character vector");
     ans = CAR(args);
+    const void *vmax = vmaxget();
     for (i = 0; i < XLENGTH(ans); i++) {
 	el = STRING_ELT(ans, i);
 	if (el == NA_STRING) continue;
 	if (PRIMVAL(op) || known_to_be_utf8) { /* enc2utf8 */
 	    if (IS_UTF8(el) || IS_ASCII(el) || IS_BYTES(el)) continue;
-	    if (!duped) { ans = PROTECT(duplicate(ans)); duped = true; }
+	    if (!duped) {
+		ans = PROTECT(duplicate(ans));
+		duped = true;
+		el = STRING_ELT(ans, i);
+	    }
+	    PROTECT(el);
 	    SET_STRING_ELT(ans, i,
 			   mkCharCE(translateCharUTF8(el), CE_UTF8));
+	    UNPROTECT(1);
+	    vmaxset(vmax);
 	} else if (ENC_KNOWN(el)) { /* enc2native */
 	    if (IS_ASCII(el) || IS_BYTES(el)) continue;
 	    if (known_to_be_latin1 && IS_LATIN1(el)) continue;
-	    if (!duped) { PROTECT(ans = duplicate(ans)); duped = true; }
+	    if (!duped) {
+		PROTECT(ans = duplicate(ans));
+		duped = true;
+		el = STRING_ELT(ans, i);
+	    }
+	    PROTECT(el);
 	    if (known_to_be_latin1)
 		SET_STRING_ELT(ans, i, mkCharCE(translateChar(el), CE_LATIN1));
 	    else
 		SET_STRING_ELT(ans, i, mkChar(translateChar(el)));
+	    UNPROTECT(1);
+	    vmaxset(vmax);
 	}
     }
     if(duped) UNPROTECT(1);
@@ -2655,7 +2670,6 @@ attribute_hidden SEXP do_ICUget(SEXP call, SEXP op, SEXP args, SEXP rho)
     return mkString(ans);
 }
 
-/* Caller has to manage the R_alloc stack */
 /* NB: strings can have equal collation weight without being identical */
 attribute_hidden
 int Scollate(SEXP a, SEXP b)
@@ -2706,19 +2720,36 @@ int Scollate(SEXP a, SEXP b)
 	}
 	errno = errsv;
     }
+    PROTECT(a);
+    PROTECT(b);
+    const void *vmax = vmaxget();
+    int result, errsv = errno;
     // translation may use escapes, but that is OK here
-    if (collator == NULL)
-	return collationLocaleSet == 2 ?
-	    strcmp(translateChar(a), translateChar(b)) :
-	    strcoll(translateChar(a), translateChar(b));
+    if (collator == NULL) {
+	const char *as = translateChar(a);
+	if (errno == E2BIG) errno = errsv;
+	errsv = errno;
+	const char *bs = translateChar(b);
+	if (errno == E2BIG) errno = errsv;
+	result = collationLocaleSet == 2 ? strcmp(as, bs) : strcoll(as, bs);
+	vmaxset(vmax);
+	UNPROTECT(2);
+	return result;
+    }
 
     UCharIterator aIter, bIter;
-    const char *as = translateCharUTF8(a), *bs = translateCharUTF8(b);
+    const char *as = translateCharUTF8(a);
+    if (errno == E2BIG) errno = errsv;
+    errsv = errno;
+    const char *bs = translateCharUTF8(b);
+    if (errno == E2BIG) errno = errsv;
     int len1 = (int) strlen(as), len2 = (int) strlen(bs);
     uiter_setUTF8(&aIter, as, len1);
     uiter_setUTF8(&bIter, bs, len2);
     UErrorCode status = U_ZERO_ERROR;
-    int result = ucol_strcollIter(collator, &aIter, &bIter, &status);
+    result = ucol_strcollIter(collator, &aIter, &bIter, &status);
+    vmaxset(vmax);
+    UNPROTECT(2);
     if (U_FAILURE(status)) error("could not collate using ICU");
     return result;
 }
@@ -2752,17 +2783,47 @@ static int Rstrcoll(const char *s1, const char *s2)
 
 int Scollate(SEXP a, SEXP b)
 {
-    if(getCharCE(a) == CE_UTF8 || getCharCE(b) == CE_UTF8)
-	return Rstrcoll(translateCharUTF8(a), translateCharUTF8(b));
-    else
-	return strcoll(translateChar(a), translateChar(b));
+    PROTECT(a);
+    PROTECT(b);
+    const void *vmax = vmaxget();
+    int res, errsv = errno;
+    if(getCharCE(a) == CE_UTF8 || getCharCE(b) == CE_UTF8) {
+	const char *as = translateCharUTF8(a);
+	if (errno == E2BIG) errno = errsv;
+	errsv = errno;
+	const char *bs = translateCharUTF8(b);
+	if (errno == E2BIG) errno = errsv;
+	res = Rstrcoll(as, bs);
+    } else {
+	const char *as = translateChar(a);
+	if (errno == E2BIG) errno = errsv;
+	errsv = errno;
+	const char *bs = translateChar(b);
+	if (errno == E2BIG) errno = errsv;
+	res = strcoll(as, bs);
+    }
+    vmaxset(vmax);
+    UNPROTECT(2);
+    return res;
 }
 
 # else
 attribute_hidden
 int Scollate(SEXP a, SEXP b)
 {
-    return strcoll(translateChar(a), translateChar(b));
+    PROTECT(a);
+    PROTECT(b);
+    const void *vmax = vmaxget();
+    int errsv = errno;
+    const char *as = translateChar(a);
+    if (errno == E2BIG) errno = errsv;
+    errsv = errno;
+    const char *bs = translateChar(b);
+    if (errno == E2BIG) errno = errsv;
+    int res = strcoll(as, bs);
+    vmaxset(vmax);
+    UNPROTECT(2);
+    return res;
 }
 
 # endif

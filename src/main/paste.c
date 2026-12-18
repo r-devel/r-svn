@@ -202,7 +202,7 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 	}
 	if (use_Bytes) use_UTF8 = false;
 	R_xlen_t pwidth = 0;
-	const void *vmax = vmaxget();
+	const void *vmax0 = vmaxget(), *vmax = vmax0;
 	for (R_xlen_t j = 0; j < nx; j++) {
 	    R_xlen_t k = XLENGTH(VECTOR_ELT(x, j));
 	    if (k > 0) {
@@ -236,10 +236,12 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 		    const char *s = translateCharUTF8(cs);
 		    buf = R_stpcpy(buf, s);
 		} else {
+		    bool cs_known = ENC_KNOWN(cs) > 0;
+		    bool cs_ascii = IS_ASCII(cs);
 		    const char *s = use_Bytes ? CHAR(cs) : translateChar(cs);
 		    buf = R_stpcpy(buf, s);
-		    allKnown = allKnown && (IS_ASCII(cs) || (ENC_KNOWN(cs)> 0));
-		    anyKnown = anyKnown || (ENC_KNOWN(cs)> 0);
+		    allKnown = allKnown && (cs_ascii || cs_known);
+		    anyKnown = anyKnown || cs_known;
 		}
 	    }
 	    if (sepw != 0 && j != nx - 1) {
@@ -251,8 +253,9 @@ attribute_hidden SEXP do_paste(SEXP call, SEXP op, SEXP args, SEXP env)
 		    buf += sepw;
 		}
 	    }
-	    vmax = vmaxget();
+	    vmaxset(vmax);
 	}
+	vmaxset(vmax0);
 	int ienc = 0;
 	if(use_UTF8) ienc = CE_UTF8;
 	else if(use_Bytes) ienc = CE_BYTES;
@@ -402,6 +405,7 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
 	    }
 	}
 	int pwidth = 0;
+	const void *vmax = vmaxget();
 	for (int j = 0; j < nx; j++) {
 	    int k = LENGTH(VECTOR_ELT(x, j));
 	    SEXP cs = STRING_ELT(VECTOR_ELT(x, j), i % k);
@@ -409,6 +413,7 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
 		pwidth += (int) strlen(trCharUTF8(cs));
 	    else
 		pwidth += (int) strlen(translateCharFP(cs));
+	    vmaxset(vmax);
 	}
 	pwidth += (nx - 1) * sepw;
 	char *buf = R_AllocStringBuffer(pwidth, &cbuff);
@@ -423,6 +428,7 @@ attribute_hidden SEXP do_filepath(SEXP call, SEXP op, SEXP args, SEXP env)
 	    else
 		s = translateCharFP(cs);
 	    buf = R_stpcpy(buf, s);
+	    vmaxset(vmax);
 	    if (j != nx - 1 && sepw != 0) {
 		strcpy(buf, csep);
 		buf += sepw;
