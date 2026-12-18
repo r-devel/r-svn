@@ -102,3 +102,55 @@ stopifnot(identical(p, pp))
 stopifnot(all(sapply(compiler:::safeBaseInternals,
                      function(f)
                      compiler:::is.simpleInternal(get(f, "package:base")))))
+
+
+## inlined calls check the name of their argument as the interpreter does -- PR#18725
+ev <- function(code) {
+    cond <- function(type) function(cnd)
+        list(type, conditionMessage(cnd), conditionCall(cnd))
+    tryCatch(list("value", eval(code)),
+             error = cond("error"), warning = cond("warning"))
+}
+checkNames <- function(exprs, type)
+    for (e in exprs) {
+        val <- ev(e)
+        code <- compile(e)
+        stopifnot(identical(val[[1]], type), identical(ev(code), val))
+    }
+## variables, so that the calls are not constant folded
+n <- 3; v <- 1.5; s <- "a"
+op <- options(warnPartialMatchArgs = FALSE)
+## a name that does not match is an error
+checkNames(expression(is.null(y = v), is.character(y = v), is.complex(y = v),
+                      is.double(y = v), is.integer(y = v), is.logical(y = v),
+                      is.name(y = v), is.object(y = v), is.symbol(y = v),
+                      exp(y = v), sqrt(y = v), floor(y = v), cos(y = v),
+                      seq_along(y = v), seq_len(y = n),
+                      switch(y = s, a = 1), switch(a = 1, EXPR = s),
+                      local(y = v), local(e = v), local(envir = v)),
+           "error")
+## a name that matches exactly, or one the function does not check, is not
+checkNames(expression(is.null(x = v), is.double(x = v),
+                      exp(x = v), sqrt(x = v), floor(x = v), cos(x = v),
+                      seq_along(along.with = v), seq_len(length.out = n),
+                      switch(EXPR = s, a = 1), local(expr = v),
+                      `!`(y = v), `-`(y = v)),
+           "value")
+## a name that matches partially gives a warning if that is asked for
+partialNames <- expression(seq_along(along = v), seq_len(length = n),
+                           switch(E = s, a = 1), local(ex = v))
+checkNames(partialNames, "value")
+options(warnPartialMatchArgs = TRUE)
+checkNames(partialNames, "warning")
+options(op)
+## a name that matches exactly does not prevent inlining
+stopifnot(checkCode(quote(is.null(x = v)),
+                    c(GETVAR.OP, 1L, ISNULL.OP, RETURN.OP), optimize = 3),
+          checkCode(quote(seq_len(length.out = n)),
+                    c(GETVAR.OP, 1L, SEQLEN.OP, 0L, RETURN.OP), optimize = 3))
+## compiled code accepted any name, and gave no partial matching warning, in R <= 4.6.2
+
+## a local() call that is not inlined can assign in the calling function
+f <- function() { try(local(envir = (pi <- 1)), silent = TRUE); pi }
+stopifnot(identical(cmpfun(f, options = list(optimize = 3))(), 1))
+## the compiled function returned base::pi in R <= 4.6.2
