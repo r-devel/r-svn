@@ -924,6 +924,25 @@ SEXP do_forcedBindingExpr(SEXP call, SEXP op, SEXP args, SEXP rho)
     return R_ForcedBindingExpression(sym, env);
 }
 
+attribute_hidden
+SEXP do_bindingIsDefaultArg(SEXP call, SEXP op, SEXP args, SEXP rho)
+{
+    checkArity(op, args);
+    SEXP sym = CAR(args);
+    SEXP env = CADR(args);
+    return ScalarLogical(R_BindingIsDefaultArg(sym, env));
+}
+
+attribute_hidden
+SEXP do_setBindingDefaultArg(SEXP call, SEXP op, SEXP args, SEXP rho)
+{
+    checkArity(op, args);
+    SEXP sym = CAR(args);
+    SEXP env = CADR(args);
+    R_SetBindingDefaultArg(sym, env);
+    return R_NilValue;
+}
+
 
 /*----------------------------------------------------------------------
 
@@ -3983,6 +4002,40 @@ SEXP R_DelayedBindingEnvironment(SEXP sym, SEXP env) {
 	error(_("not a delayed binding"));
 
     return PRENV(inner);
+}
+
+/* make_applyClosure_env() binds an argument that was not supplied to a
+   promise for its default and marks the cell with MISSING 2, which
+   missing() reports as TRUE and R_isMissing() as FALSE. MISSING 1 is
+   only ever set with R_MissingArg as the value. */
+Rboolean R_BindingIsDefaultArg(SEXP sym, SEXP env)
+{
+    R_varloc_t loc = R_findVarLocInFrameCheck(env, sym);
+    SEXP cell = loc.cell;
+    if (cell == NULL || cell == R_UnboundValue || TYPEOF(cell) == SYMSXP)
+	return FALSE;
+
+    return MISSING(cell) == 2;
+}
+
+void R_SetBindingDefaultArg(SEXP sym, SEXP env)
+{
+    R_varloc_t loc = R_findVarLocInFrameCheck(env, sym);
+    SEXP cell = loc.cell;
+    if (cell == NULL || cell == R_UnboundValue)
+	error(_("no binding for \"%s\""), EncodeChar(PRINTNAME(sym)));
+    /* a symbol in base, or a cell made for the lookup in a user database */
+    if (TYPEOF(cell) == SYMSXP || IS_USER_DATABASE(env))
+	error(_("cannot mark a binding in base or a user-defined database"));
+
+    R_BindingType_t type = R_GetVarLocType(loc);
+    if (type != R_BindingTypeDelayed && type != R_BindingTypeForced)
+	error(_("not a delayed or forced binding"));
+    if (BINDING_IS_LOCKED(cell))
+	error(_("cannot change value of locked binding for '%s'"),
+	      CHAR(PRINTNAME(sym)));
+
+    SET_MISSING(cell, 2);
 }
 
 SEXP R_ActiveBindingFunction(SEXP sym, SEXP env)
