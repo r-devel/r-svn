@@ -633,6 +633,22 @@ local({
 ## reading the number of columns from beyond a length-1 dim, in R <= 4.6.2
 
 
+## loglin() with a margin naming a variable twice, or one that 'table' lacks
+local({
+    tab <- array(c(3, 5, 7, 11), c(2L, 2L), dimnames = list(a = 1:2, b = 1:2))
+    msg <- gettext("'margin' must contain names or numbers corresponding to 'table'",
+                   domain = "R-stats")
+    for(margin in list(list(3L), list(1L, 3L), list(c(1L, 1L)), list(c("b", "b")))) {
+        E <- tryCid(stats::loglin(tab, margin, print = FALSE))
+        stopifnot(inherits(E, "error"), identical(conditionMessage(E), msg))
+    }
+    stopifnot(identical(stats::loglin(tab, list(1:2), print = FALSE)$df, 0),
+              identical(stats::loglin(tab, list("a", "b"), print = FALSE)$df, 1))
+})
+## gave "negative length vectors are not allowed" or "this should not happen"
+## in R <= 4.6.2
+
+
 ## [[<- on a call or pairlist with no subscript -- PR#19396
 local({
     x <- quote(f(a, b))
