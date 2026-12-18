@@ -101,11 +101,22 @@ function(x, by, FUN, ..., simplify = TRUE, drop = TRUE)
         lev <- do.call(paste, c(rev(lev), list(sep = ".")))
     } else
         y <- y[match(sort(unique(grp)), grp, 0L), , drop = FALSE]
+    useGroupFactor <- function(e) {
+        if (length(x) == 1L || is.object(e)) return(FALSE)
+        ## Even a plain vector can have a split method that uses the labels.
+        registry <- .BaseNamespaceEnv$.__S3MethodsTable__.
+        hasMethod <- function(m)
+            exists(m, registry, inherits = FALSE) || exists(m)
+        identical(registry$split.default, base::split.default) &&
+            !any(vapply(paste0("split.", .class2(e)), hasMethod, FALSE))
+    }
     z <- lapply(x,
-                function(e) {
+                function(e, groups) {
                     ## In case of a common length > 1, sapply() gives
                     ## the transpose of what we need ...
-		    ans <- lapply(X = unname(split(e, grp)), FUN = FUN, ...)
+		    parts <- if (useGroupFactor(e)) base::split.default(e, groups)
+                             else split(e, grp)
+                    ans <- lapply(X = unname(parts), FUN = FUN, ...)
                     if(simplify &&
                        length(len <- unique(lengths(ans))) == 1L) {
                         if(len == 1L) {
@@ -128,7 +139,7 @@ function(x, by, FUN, ..., simplify = TRUE, drop = TRUE)
 					  )
                     }
                     ans
-                })
+                }, groups = as.factor(grp))
     len <- length(y)
     if(multi.y) {
 	keep <- match(lev, sort(unique(grp)))
