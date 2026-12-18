@@ -2772,7 +2772,8 @@ local({
 
     ## only delayed or forced bindings outside base can be marked
     copy$v <- 1
-    makeActiveBinding("a", function() 1, copy)
+    calls <- 0
+    makeActiveBinding("a", function() { calls <<- calls + 1; 1 }, copy)
     delayedAssign("locked", 1, eval.env = copy, assign.env = copy)
     lockBinding("locked", copy)
     noDefault <- f() # x is missing, without a default
@@ -2786,6 +2787,8 @@ local({
     msg <- tryCmsg(setDefaultArg(".TAOCP1997init", baseenv()))
     stopifnot(!englishMsgs ||
               grepl("cannot mark a binding in base", msg, fixed = TRUE))
+    ## neither function calls the active binding's function
+    stopifnot(!isDefaultArg("a", copy), calls == 0)
     stopifnot(!isDefaultArg("locked", copy),
               bindingType("x", noDefault) == "missing",
               !isDefaultArg("x", noDefault))
