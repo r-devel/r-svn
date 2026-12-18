@@ -34,6 +34,9 @@
 #include <R_ext/RS.h>
 #include <errno.h>
 #include <ctype.h>		/* for isspace */
+#ifdef Win32
+#include <winprintf.h> /* round as serialize.c does */
+#endif
 
 /* From time to time changes in R, such as the addition of a new SXP,
  * may require changes in the save file format.  Here are some
