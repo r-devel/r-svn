@@ -2724,6 +2724,8 @@ local({
         .Internal(bindingIsDefaultArg(as.name(sym), env))
     setDefaultArg <- function(sym, env)
         .Internal(setBindingDefaultArg(as.name(sym), env))
+    bindingType <- function(sym, env)
+        .Internal(getBindingType(as.name(sym), env))
     f <- function(x, n = 2) environment()
     stopifnot(isDefaultArg("n", f(1)), !isDefaultArg("n", f(1, 3)))
     ## missing without a default, and no binding at all
@@ -2746,7 +2748,11 @@ local({
     stopifnot(!isDefaultArg("n", copy), !eval(quote(missing(n)), copy))
     setDefaultArg("n", copy)
     setDefaultArg("label", copy)
-    stopifnot(isDefaultArg("n", copy), eval(quote(missing(n)), copy))
+    stopifnot(isDefaultArg("n", copy), isDefaultArg("label", copy),
+              eval(quote(missing(n)), copy))
+    ## neither function forces the promise
+    stopifnot(bindingType("n", copy) == "delayed",
+              bindingType("label", copy) == "delayed")
     ## as for a default, missing() is FALSE where the argument is passed on
     passOn <- quote((function(m) missing(m))(n))
     stopifnot(!eval(passOn, environment(fn)), !eval(passOn, copy))
@@ -2757,8 +2763,6 @@ local({
     stopifnot(!isDefaultArg("n", copy), !eval(quote(missing(n)), copy))
 
     ## a forced binding can be marked, and keeps its value
-    bindingType <- function(sym, env)
-        .Internal(getBindingType(as.name(sym), env))
     delayedAssign("forced", 1 + 1, eval.env = copy, assign.env = copy)
     stopifnot(identical(copy$forced, 2), bindingType("forced", copy) == "forced",
               !isDefaultArg("forced", copy))
