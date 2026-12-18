@@ -594,6 +594,19 @@ local({
 ## in R <= 4.6.2
 
 
+## parseLatex() must release its token buffer and its saved state on a parse error
+local({
+    long <- strrep(" ", 1000L)
+    for(txt in c(paste0("\\Sexpr{", long), paste0("\\Sexpr", long, "}")))
+        for(i in 1:3)
+            assertErrV(tools::parseLatex(txt))
+    ok <- paste0("\\Sexpr{", long, "}")
+    stopifnot(identical(tools::deparseLatex(tools::parseLatex(ok)), ok))
+})
+## leaked the token buffer of an unclosed or missing \Sexpr argument (visible
+## under LSan), and one saved parser state per failed parse, in R <= 4.6.2
+
+
 ## deparse() of a `=` call in list(), expression() or quote() -- PR#19352
 local({
     eq <- quote(`=`(a, 1))
