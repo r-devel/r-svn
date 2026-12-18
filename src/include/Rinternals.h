@@ -677,6 +677,8 @@ SEXP R_ActiveBindingFunction(SEXP sym, SEXP env);
 SEXP R_ForcedBindingExpression(SEXP sym, SEXP env);
 SEXP R_DelayedBindingExpression(SEXP sym, SEXP env);
 SEXP R_DelayedBindingEnvironment(SEXP sym, SEXP env);
+Rboolean R_BindingIsDefaultArg(SEXP sym, SEXP env);
+void R_SetBindingDefaultArg(SEXP sym, SEXP env);
 //Rboolean R_HasFancyBindings(SEXP rho); // envir.c
 
 /* Dots interface */

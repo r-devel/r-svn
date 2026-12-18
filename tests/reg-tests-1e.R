@@ -2718,6 +2718,83 @@ local({
     stopifnot(is.function(fn))
 })
 
+## R_BindingIsDefaultArg and R_SetBindingDefaultArg (PR#18928)
+local({
+    isDefaultArg <- function(sym, env)
+        .Internal(bindingIsDefaultArg(as.name(sym), env))
+    setDefaultArg <- function(sym, env)
+        .Internal(setBindingDefaultArg(as.name(sym), env))
+    bindingType <- function(sym, env)
+        .Internal(getBindingType(as.name(sym), env))
+    f <- function(x, n = 2) environment()
+    stopifnot(isDefaultArg("n", f(1)), !isDefaultArg("n", f(1, 3)))
+    ## missing without a default, and no binding at all
+    stopifnot(!isDefaultArg("x", f()), !isDefaultArg("y", f()))
+    g <- function(n = 2) { force(n); environment() }
+    stopifnot(isDefaultArg("n", g()))
+    h <- function(n = 2) { n <- 3; environment() }
+    stopifnot(!isDefaultArg("n", h()))
+    stopifnot(!isDefaultArg("T", baseenv()))
+
+    ## A closure's environment copied through the binding API keeps
+    ## what missing() reports
+    make <- function(n = 10, label = if (missing(n)) "default" else "custom")
+        function() label
+    fn <- make()
+    copy <- new.env(parent = parent.env(environment(fn)))
+    delayedAssign("n", 10, eval.env = copy, assign.env = copy)
+    delayedAssign("label", if (missing(n)) "default" else "custom",
+                  eval.env = copy, assign.env = copy)
+    stopifnot(!isDefaultArg("n", copy), !eval(quote(missing(n)), copy))
+    setDefaultArg("n", copy)
+    setDefaultArg("label", copy)
+    stopifnot(isDefaultArg("n", copy), isDefaultArg("label", copy),
+              eval(quote(missing(n)), copy))
+    ## neither function forces the promise
+    stopifnot(bindingType("n", copy) == "delayed",
+              bindingType("label", copy) == "delayed")
+    ## as for a default, missing() is FALSE where the argument is passed on
+    passOn <- quote((function(m) missing(m))(n))
+    stopifnot(!eval(passOn, environment(fn)), !eval(passOn, copy))
+    environment(fn) <- copy
+    stopifnot(identical(fn(), "default"), isDefaultArg("label", copy))
+    ## assigning clears the mark
+    assign("n", 1, envir = copy)
+    stopifnot(!isDefaultArg("n", copy), !eval(quote(missing(n)), copy))
+
+    ## a forced binding can be marked, and keeps its value
+    delayedAssign("forced", 1 + 1, eval.env = copy, assign.env = copy)
+    stopifnot(identical(copy$forced, 2), bindingType("forced", copy) == "forced",
+              !isDefaultArg("forced", copy))
+    setDefaultArg("forced", copy)
+    stopifnot(isDefaultArg("forced", copy), eval(quote(missing(forced)), copy),
+              bindingType("forced", copy) == "forced", identical(copy$forced, 2))
+
+    ## only delayed or forced bindings outside base can be marked
+    copy$v <- 1
+    calls <- 0
+    makeActiveBinding("a", function() { calls <<- calls + 1; 1 }, copy)
+    delayedAssign("locked", 1, eval.env = copy, assign.env = copy)
+    lockBinding("locked", copy)
+    noDefault <- f() # x is missing, without a default
+    assertErrV(setDefaultArg("v", copy))
+    assertErrV(setDefaultArg("a", copy))
+    assertErrV(setDefaultArg("x", noDefault))
+    assertErrV(setDefaultArg("locked", copy))
+    assertErrV(setDefaultArg("none", copy))
+    ## a delayed binding, but locked like all of base: only the message
+    ## shows that the base check refused it
+    msg <- tryCmsg(setDefaultArg(".TAOCP1997init", baseenv()))
+    stopifnot(!englishMsgs ||
+              grepl("cannot mark a binding in base", msg, fixed = TRUE))
+    ## neither function calls the active binding's function
+    stopifnot(!isDefaultArg("a", copy), calls == 0)
+    stopifnot(!isDefaultArg("locked", copy),
+              bindingType("x", noDefault) == "missing",
+              !isDefaultArg("x", noDefault))
+})
+## new in R 4.7.0
+
 ## R_DelayedBindingExpression and R_DelayedBindingEnvironment
 local({
     delayedExpr <- function(sym, env = parent.frame()) {
