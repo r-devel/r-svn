@@ -252,6 +252,11 @@ makeLazyLoadDB <- function(from, filebase, compress = TRUE, ascii = FALSE,
         }
     }
 
+    ## Reproducible builds: clear non-staged srcfilecopy$wd under
+    ## SOURCE_DATE_EPOCH (timestamp is already set in base::srcfilecopy()).
+    sde <- Sys.getenv("SOURCE_DATE_EPOCH")
+    has_sde <- nzchar(sde) && is.finite(suppressWarnings(as.numeric(sde)))
+
     envhook <- function(e) {
         if (is.environment(e)) {
             name <- table$getname(e)
@@ -260,14 +265,20 @@ makeLazyLoadDB <- function(from, filebase, compress = TRUE, ascii = FALSE,
                 bindings <- envlist(e)
                 key <- NULL
 
-                if (!is.null(set.install.dir)) {
-                    if (inherits(e, "srcfilecopy") &&
-                            "filename" %in% names(bindings))
-                        bindings[["filename"]] <- set.install.dir
-
-                    if (identical(e, nsinfo) && "path" %in% names(bindings))
-                        bindings[["path"]] <- set.install.dir
+                if (inherits(e, "srcfilecopy")) {
+                    if (!is.null(set.install.dir)) {
+                        if ("filename" %in% names(bindings))
+                            bindings[["filename"]] <- set.install.dir
+                        if ("wd" %in% names(bindings))
+                            bindings[["wd"]] <- set.install.dir
+                    } else if (has_sde && "wd" %in% names(bindings)) {
+                        bindings["wd"] <- list(NULL)
+                    }
                 }
+
+                if (!is.null(set.install.dir) &&
+                        identical(e, nsinfo) && "path" %in% names(bindings))
+                    bindings[["path"]] <- set.install.dir
 
                 if (inherits(e, "srcfile"))
                     key <- lazyenvhook(e, bindings, c("lines", "parseData"))

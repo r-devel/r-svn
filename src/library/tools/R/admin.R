@@ -214,7 +214,7 @@ function(lib.loc = NULL)
 ### * .install_package_code_files
 
 .install_package_code_files <-
-function(dir, outDir)
+function(dir, outDir, lineDir = NULL)
 {
     if(!dir.exists(dir))
         stop(gettextf("directory '%s' does not exist", dir),
@@ -290,7 +290,11 @@ function(dir, outDir)
         codeFiles <- codeFilesInCspec
     }
 
+    lineFiles <- if (!is.null(lineDir))
+        file.path(lineDir, "R", codeFiles)
     codeFiles <- file.path(codeDir, codeFiles)
+    if (is.null(lineFiles))
+        lineFiles <- codeFiles
 
     if(!dir.exists(outDir) && !dir.create(outDir))
         stop(gettextf("cannot open directory '%s'", outDir),
@@ -317,7 +321,8 @@ function(dir, outDir)
         con <- file(outFile, "a")
         on.exit(close(con))  # Windows does not like files left open
         badfiles <- c()
-        for(f in codeFiles) {
+        for(i in seq_along(codeFiles)) {
+            f <- codeFiles[i]
             ## We needed more care here: iconv() in macOS 14.1 throws
             ## Aborts on some incorrectly encoded inputs.
             lines <- readLines(f, warn = FALSE)
@@ -347,7 +352,7 @@ function(dir, outDir)
                                 paste(bad2, collapse = ", ")),
                         domain = NA, call. = FALSE)
             }
-            line1 <- paste0("#line 1 \"", f, "\"")
+            line1 <- paste0("#line 1 \"", lineFiles[i], "\"")
             testParse(text = c(line1, tmp))
             writeLines(line1, con)
             writeLines(tmp, con)
@@ -368,7 +373,8 @@ function(dir, outDir)
         ## instead, but this would be much slower ...
         ## use fast version of file.append that ensures LF between files
         lapply(codeFiles, testParse)
-        if(!all(.file_append_ensuring_LFs(outFile, codeFiles, enc = enc)))
+        if(!all(.file_append_ensuring_LFs(outFile, codeFiles, enc = enc,
+                                          lineFiles = lineFiles)))
             stop("unable to write code files")
         ## </NOTE>
     }
