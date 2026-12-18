@@ -152,7 +152,12 @@ latexToUtf8 <- function(x)
 			    k <- k+1L
 			    getNext <- TRUE
 			},
-			NULL = stop("Internal error:  NULL tag", domain = NA))
+			NULL = stop("Internal error:  NULL tag", domain = NA),
+			{ # VERB or DEFINITION: an argument, but nothing to translate
+			    args[[k]] <- nextobj
+			    k <- k+1L
+			    getNext <- TRUE
+			})
 		}
 		index <- a
 		for (i1 in seq_along(args)) {
