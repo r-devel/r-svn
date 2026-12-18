@@ -8,15 +8,15 @@ msgstr ""
 "Project-Id-Version: R 4.0.4\n"
 "Report-Msgid-Bugs-To: bugs.r-project.org\n"
 "POT-Creation-Date: 2026-09-02 17:54\n"
-"PO-Revision-Date: 2023-04-14 03:05+0000\n"
-"Last-Translator: Hugo Gruson <hugo.gruson@normalesup.org>\n"
+"PO-Revision-Date: 2026-12-09 00:22+0000\n"
+"Last-Translator: Christian Wiat <w9204-rs@yahoo.com>\n"
 "Language-Team: French <R-core@r-project.org>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n > 1);\n"
-"X-Generator: Poedit 2.4.2\n"
+"Plural-Forms: nplurals=2; plural=n > 1;\n"
+"X-Generator: Weblate 2026.7\n"
 
 msgid "models are not all fitted to the same number of observations"
 msgstr "tous les modèles n'ont pas été ajustés sur le même nombre d'observations"
@@ -158,7 +158,7 @@ msgid "'by' must be a list"
 msgstr "'by' doit être une liste"
 
 msgid "arguments must have same length"
-msgstr "les arguments doivent avoir la même longueur"
+msgstr "les arguments doivent avoir même longueur"
 
 msgid "argument 'x' is  missing -- it has been renamed from 'formula'"
 msgstr "argument 'x' absent -- il a été renommé àpartir de 'formula'"
@@ -494,7 +494,7 @@ msgid "distances must be result of 'dist' or a square matrix"
 msgstr "les distances doivent provenir de 'dist' ou d'une matrice carrée"
 
 msgid "invalid value of %s"
-msgstr "valeur de %s incorrecte"
+msgstr "valeur incorrecte pour %s"
 
 msgid "'k' must be in {1, 2, ..  n - 1}"
 msgstr "'k' doit être dans {1, 2, ..  n - 1}"
@@ -626,7 +626,7 @@ msgid "weights must be non-negative and not all zero"
 msgstr "les poids doivent être positifs ou nuls et de somme non nulle"
 
 msgid "length of 'center' must equal the number of columns in 'x'"
-msgstr "la longueur de 'center' doit être égale au nombre de colonnes de 'x'"
+msgstr "la longueur de 'center' doit être égale au nombre de colonnes dans 'x'"
 
 msgid "invalid 'tree' ('merge' component)"
 msgstr "'tree' incorrect (composante 'merge')"
@@ -817,9 +817,8 @@ msgstr "l'analyse factorielle nécessite au moins trois variables"
 msgid "no starting values supplied"
 msgstr "pas de valeurs initiales fournies"
 
-#, fuzzy
 msgid "invalid argument '%s'"
-msgstr "argument 'n' incorrect"
+msgstr "argument incorrect '%s'"
 
 msgid "%s link not recognised"
 msgstr "lien %s non reconnu"
@@ -928,7 +927,7 @@ msgid "'hybrid' is ignored for a 2 x 2 table"
 msgstr "'hybrid' est ignoré pour une table 2 x 2"
 
 msgid "'pval.only' and 'conf.int' may not both be true"
-msgstr ""
+msgstr "'pval.only' et 'conf.int' ne peuvent pas être vrais simultanément"
 
 msgid "all groups must contain data"
 msgstr "tous les groupes doivent contenir des données"
@@ -939,78 +938,68 @@ msgstr "pas assez d'observations"
 msgid "computing Newton updated failed in %s"
 msgstr ""
 
-#, fuzzy
 msgid "incorrect dimensions"
-msgstr "dimensions incorrectes pour 'xi'"
+msgstr "dimensions incorrectes"
 
 msgid "at least two response categories required"
-msgstr ""
+msgstr "deux catégories de réponses au minimum sont nécessaires"
 
-#, fuzzy
 msgid "at least two groups required"
-msgstr "une formule à deux membres est requise"
+msgstr "au minimum deux groupes sont nécessaires"
 
 msgid "%s currently only allows independent right-censoring"
-msgstr ""
+msgstr "%s n'autorise actuellement que la censure à droite indépendante"
 
 msgid "error computing the Hessian in %s"
-msgstr ""
+msgstr "erreur lors du calcul du Hessien dans %s"
 
 msgid "error computing the Hessian determinant in %s"
-msgstr ""
+msgstr "erreur pendant le calcul du déterminant hessien dans %s"
 
 msgid "unsuccessful optimisation in %s"
-msgstr ""
+msgstr "échec de l'optimisation dans %s"
 
 msgid "incompatible length of argument 'mu' in %s"
-msgstr ""
+msgstr "l'argument 'mu' dans %s a une longueur incorrecte"
 
-#, fuzzy
 msgid "cannot compute exact permutation distribution in %s"
-msgstr "impossible de calculer la p-value exacte avec des ex-aequos"
+msgstr "impossible de calculer la distribution de permutation exacte dans %s"
 
-#, fuzzy
 msgid "cannot compute one-sided p-values in %s"
-msgstr "impossible de calculer les p-values correctes avec des ex-aequos"
+msgstr "impossible de calculer les p-values unilatérales dans %s"
 
 msgid "permutation confidence intervals only available for 2-sample comparisons in %s"
-msgstr ""
+msgstr "la permutation des intervalles de confidence n'est disponible que pour les comparaisons de 2 échantillons dans %s"
 
-#, fuzzy
 msgid "failed to compute confidence interval in %s"
-msgstr "impossible de calculer un intervalle de confiance exact avec des ex-aequos"
+msgstr "impossible de calculer l'intervalle de confiance dans %s"
 
-#, fuzzy
 msgid "incorrect specification for '%s'"
-msgstr "'row.vars' incorrect"
+msgstr "la spécification de '%s' est incorrecte"
 
 msgid "cannot have both a 'Surv()' response and an 'event' argument in %s"
-msgstr ""
+msgstr "il n'est pas possible d'avoir une réponse de 'Surv()' et un argument 'event' dans %s"
 
 msgid "incorrect argument 'groups' in %s: at least two groups needed"
-msgstr ""
+msgstr "argument 'groups' incorrect dans %s : il faut au moins deux groupes"
 
-#, fuzzy
 msgid "%s is not defined for unordered responses"
-msgstr "'proj' n'est pas implémenté pour les réponses multiples"
+msgstr "%s n'est pas défini pour des réponses non triées"
 
-#, fuzzy
 msgid "incorrect number of columns for 'prob' in %s"
-msgstr "le nombre de colonnes de 'x' est incorrect"
+msgstr "le nombre de colonnes pour 'prob' est incorrect dans %s"
 
-#, fuzzy
 msgid "exactly one of 'n', 'delta', 'power', and 'sig.level' must be NULL"
-msgstr "un et un seul parmi 'n', 'delta', 'sd', 'power', et 'sig.level' doit être NULL"
+msgstr "un et un seul parmi 'n', 'delta', 'power', et 'sig.level' doit être NULL"
 
 msgid "effect size can only be computed for two-sample problems in %s"
-msgstr ""
+msgstr "la taille de l'effet n'est calculable que pour les problèmes de deux échantillons dans %s"
 
 msgid "%s only allows two-sided alternatives in the presence of more than two groups"
-msgstr ""
+msgstr "%s n'autorise que des alternatives à deux côtés quand il y a plus de deux groupes"
 
-#, fuzzy
 msgid "NAs are not allowed in 'groups' or 'blocks'"
-msgstr "Les NAs ne sont pas autorisés dans 'groups' ou 'blocks'"
+msgstr "Les NA ne sont pas autorisés dans 'groups' ou 'blocks'"
 
 msgid "'y', 'groups' and 'blocks' must have the same length"
 msgstr "'y', 'groups' et 'blocks' doivent avoir la même longueur"
@@ -1067,7 +1056,7 @@ msgid "up"
 msgstr "remonter"
 
 msgid "profiling has found a better solution, so original fit had not converged"
-msgstr "le profilage a trouvé une meilleure solution, l'ajustement original n'a donc pas convergé"
+msgstr "le profilage a trouvé une meilleure solution, l'ajustement original n'avait donc pas convergé"
 
 msgid "'family' not recognized"
 msgstr "'family' non reconnu"
@@ -1365,7 +1354,7 @@ msgid "missing or negative weights not allowed"
 msgstr "les poids manquants ou négatifs ne sont pas autorisés"
 
 msgid "weights smaller than tolerance wtol*sum(w) = %g treated as zero"
-msgstr ""
+msgstr "poids plus petits que la tolérance wtol*sum(w) = %g traités à zéro"
 
 msgid "invalid 'lm' object:  no 'terms' component"
 msgstr "objet 'lm' incorrect : pas de composantes 'terms'"
@@ -1383,8 +1372,8 @@ msgid ""
 "lm object does not have a proper 'qr' component.\n"
 " Rank zero or should not have used lm(.., qr=FALSE)."
 msgstr ""
-"l'object lm n'a pas de composante 'qr' adéquate.\\n\n"
-" Rang nul ou appel lm(..., qr=FALSE) inapproprié."
+"l'object lm n'a pas de composante 'qr' adéquate.\n"
+"Rang nul ou appel lm(..., qr=FALSE) inapproprié."
 
 msgid "simulate() is not yet implemented for multivariate lm()"
 msgstr "'simulate' n'est pas encore implémenté pour des modèles lm() multivariés"
@@ -1778,14 +1767,13 @@ msgid "argument 'na.action' will be ignored"
 msgstr "l'argument 'na.action' sera ignoré"
 
 msgid "different names for %s and %s: names ignored"
-msgstr ""
+msgstr "noms différents pour %s et %s : les noms sont ignorés"
 
-#, fuzzy
 msgid "mismatched names for %s and %s"
-msgstr "'x' et 'y' ne correspondent pas"
+msgstr "les noms pour %s et %s ne correspondent pas"
 
 msgid "duplicated names in %s"
-msgstr ""
+msgstr "noms en doublon dans %s"
 
 msgid "upper and lower bounds ignored unless algorithm = \"port\""
 msgstr "limites hautes et basses ignorées, à moins d'utiliser l'algorithme \"port\""
@@ -2423,9 +2411,8 @@ msgstr "'x' et 'w' doivent avoir la même longueur"
 msgid "not enough (non-missing) 'x' observations"
 msgstr "pas assez d'observations 'x' (définies)"
 
-#, fuzzy
 msgid "'correct' must be an integer between 0 and 3"
-msgstr "'or' doit être un nombre positif ou nul"
+msgstr "'correct' doit être un entier entre 0 et 3"
 
 msgid "cannot compute confidence interval when all observations are zero or tied"
 msgstr "impossible de calculer un intervalle de confiance avec des observations toutes égales ou valant toutes zéro"
@@ -2436,9 +2423,8 @@ msgstr "requête conf.level impossible à atteindre"
 msgid "cannot compute confidence interval when all observations are tied"
 msgstr "impossible de calculer un intervalle de confiance avec des observations toutes égales"
 
-#, fuzzy
 msgid "'z' is not a rank vector"
-msgstr "'x' n'est pas un vecteur"
+msgstr "'z' n'est pas un vecteur de rangs"
 
 msgid "must supply 'formula' or 'data'"
 msgstr "il faut fournir soit 'formula', soit 'data'"
@@ -2513,11 +2499,10 @@ msgid_plural "unknown names %s in the 'split' list"
 msgstr[0] "nom %s inconnu dans la liste 'split'"
 msgstr[1] "noms %s inconnus dans la liste 'split'"
 
-#, fuzzy
 msgid "essentially perfect fit for %s: summary may be unreliable"
 msgid_plural "essentially perfect fit for response(s) %s: summary may be unreliable"
-msgstr[0] "ajustement pratiquement parfait : le résumé n’est peut-être pas fiable"
-msgstr[1] "ajustement pratiquement parfait : le résumé n’est peut-être pas fiable"
+msgstr[0] "ajustement pratiquement parfait pour %s : le résumé n’est peut-être pas fiable"
+msgstr[1] "ajustement pratiquement parfait pour la (les) réponse(s) %s : le résumé n’est peut-être pas fiable"
 
 msgid "extra argument %s is not of class \"%s\""
 msgid_plural "extra arguments %s are not of class \"%s\""
@@ -2571,8 +2556,8 @@ msgstr[1] "'Y' a %d cas (lignes)"
 
 msgid "only %d case"
 msgid_plural "only %d cases"
-msgstr[0] "mais seulement %d cas"
-msgstr[1] "mais seulement %d cas"
+msgstr[0] "%d cas seulement"
+msgstr[1] "seulement %d cas"
 
 msgid "but %d variable"
 msgid_plural "but %d variables"
