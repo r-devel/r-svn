@@ -109,24 +109,16 @@ Rboolean pmatch(SEXP formal, SEXP tag, Rboolean exact)
 }
 
 
-/* Does the tag of 'x' match?  Exactly, if 'sym' is given: install() keeps
-   one symbol per name, so that compares the symbols.  Otherwise partially,
-   against 'name'. */
-static R_INLINE bool isTagMatch(SEXP x, const char *name, SEXP sym)
-{
-    if (sym != NULL)
-	return TAG(x) == sym;
-    return TAG(x) != R_NilValue && psmatch(name, CHAR(PRINTNAME(TAG(x))), FALSE);
-}
-
 /* Destructively Extract A Named List Element. */
-/* Returns the value of the first element whose tag matches. */
+/* Returns the first exactly matching tag found. */
+/* Pattern is a symbol: install() keeps one symbol per name, */
+/* so comparing the symbols compares the names. */
 
-static SEXP matchTag_int(const char *name, SEXP sym, SEXP *list)
+attribute_hidden SEXP matchArgExact(SEXP tag, SEXP * list)
 {
     if (*list == R_NilValue)
 	return R_MissingArg;
-    else if (isTagMatch(*list, name, sym)) {
+    else if (TAG(*list) == tag) {
 	SEXP s = *list;
 	*list = CDR(*list);
 	return CAR(s);
@@ -135,7 +127,7 @@ static SEXP matchTag_int(const char *name, SEXP sym, SEXP *list)
 	SEXP last = *list;
 	SEXP next = CDR(*list);
 	while (next != R_NilValue) {
-	    if (isTagMatch(next, name, sym)) {
+	    if (TAG(next) == tag) {
 		SETCDR(last, CDR(next));
 		return CAR(next);
 	    }
@@ -146,33 +138,6 @@ static SEXP matchTag_int(const char *name, SEXP sym, SEXP *list)
 	}
 	return R_MissingArg;
     }
-}
-
-/* unused outside this file */
-attribute_hidden SEXP matchPar(const char *tag, SEXP * list)
-{
-    return matchTag_int(tag, NULL, list);
-}
-
-
-
-/* Destructively Extract A Named List Element. */
-/* Returns the first partially matching tag found. */
-/* Pattern is a symbol. */
-
-attribute_hidden SEXP matchArg(SEXP tag, SEXP * list)
-{
-    return matchPar(CHAR(PRINTNAME(tag)), list);
-}
-
-
-/* Destructively Extract A Named List Element. */
-/* Returns the first exactly matching tag found. */
-/* Pattern is a symbol. */
-
-attribute_hidden SEXP matchArgExact(SEXP tag, SEXP * list)
-{
-      return matchTag_int(NULL, tag, list);
 }
 
 
