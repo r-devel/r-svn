@@ -109,24 +109,24 @@ Rboolean pmatch(SEXP formal, SEXP tag, Rboolean exact)
 }
 
 
-/* An exact match is a match of the symbol 'sym', since install() keeps
-   one symbol per name; a partial match (sym == NULL) compares names. */
-static R_INLINE bool isParMatch(SEXP x, const char *tag, SEXP sym)
+/* Does the tag of 'x' match?  Exactly, if 'sym' is given: install() keeps
+   one symbol per name, so that compares the symbols.  Otherwise partially,
+   against 'name'. */
+static R_INLINE bool isTagMatch(SEXP x, const char *name, SEXP sym)
 {
     if (sym != NULL)
 	return TAG(x) == sym;
-    return TAG(x) != R_NilValue && psmatch(tag, CHAR(PRINTNAME(TAG(x))), FALSE);
+    return TAG(x) != R_NilValue && psmatch(name, CHAR(PRINTNAME(TAG(x))), FALSE);
 }
 
 /* Destructively Extract A Named List Element. */
-/* Returns the first partially matching tag found. */
-/* Pattern is a C string. */
+/* Returns the value of the first element whose tag matches. */
 
-static SEXP matchPar_int(const char *tag, SEXP sym, SEXP *list)
+static SEXP matchTag_int(const char *name, SEXP sym, SEXP *list)
 {
     if (*list == R_NilValue)
 	return R_MissingArg;
-    else if (isParMatch(*list, tag, sym)) {
+    else if (isTagMatch(*list, name, sym)) {
 	SEXP s = *list;
 	*list = CDR(*list);
 	return CAR(s);
@@ -135,7 +135,7 @@ static SEXP matchPar_int(const char *tag, SEXP sym, SEXP *list)
 	SEXP last = *list;
 	SEXP next = CDR(*list);
 	while (next != R_NilValue) {
-	    if (isParMatch(next, tag, sym)) {
+	    if (isTagMatch(next, name, sym)) {
 		SETCDR(last, CDR(next));
 		return CAR(next);
 	    }
@@ -151,7 +151,7 @@ static SEXP matchPar_int(const char *tag, SEXP sym, SEXP *list)
 /* unused outside this file */
 attribute_hidden SEXP matchPar(const char *tag, SEXP * list)
 {
-    return matchPar_int(tag, NULL, list);
+    return matchTag_int(tag, NULL, list);
 }
 
 
@@ -172,7 +172,7 @@ attribute_hidden SEXP matchArg(SEXP tag, SEXP * list)
 
 attribute_hidden SEXP matchArgExact(SEXP tag, SEXP * list)
 {
-      return matchPar_int(NULL, tag, list);
+      return matchTag_int(NULL, tag, list);
 }
 
 
