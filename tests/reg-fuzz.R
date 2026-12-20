@@ -617,6 +617,21 @@ local({
 ## (a parse error) in R <= 4.6.2
 
 
+## latexToUtf8() of an accent macro followed by \verb or by a definition
+local({
+    for(x in c("\\'\\verb|e|", "\\' %\n\\verb|e|", "\\'\\newcommand{\\x}{y}",
+               "\\a\\verb|e|")) {
+        u <- suppressWarnings(tools::latexToUtf8(tools::parseLatex(x)))
+        stopifnot(identical(tools::deparseLatex(u), x))
+    }
+    ## an accent after it is still translated
+    u <- tools::latexToUtf8(tools::parseLatex("\\'\\verb|e| \\'e"))
+    d <- tools::deparseLatex(u)
+    stopifnot(startsWith(d, "\\'\\verb|e| "), !endsWith(d, "\\'e"))
+})
+## looked for the macro's argument forever, never returning, in R <= 4.6.2
+
+
 ## mvfft() of a 1-d array is the transform of its single column -- PR#19374
 local({
     z <- c(1, 4, 2, 8, 5, 7)
