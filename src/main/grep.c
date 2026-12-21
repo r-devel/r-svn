@@ -433,6 +433,11 @@ R_pcre2_prepare(const char *pattern, SEXP subject, bool use_UTF8,
 	   classes in non-UTF mode. */
 	if (!*tables)
 	    *tables = pcre2_maketables(NULL);
+	if (!*tables) {
+	    /* PCRE2 would silently use its built-in ASCII-only tables */
+	    pcre2_compile_context_free(ccontext);
+	    error(_("allocation of PCRE character tables failed"));
+	}
 	pcre2_set_character_tables(ccontext, *tables);
     }
     if (caseless)
@@ -1123,12 +1128,15 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 		ntok = 0;
 		wbufp = wbuf;
 		if (*wbufp) {
-		    while(tre_regwexec(&reg, wbufp, 1, regmatch, 0) == 0) {
+		    while((rc = tre_regwexec(&reg, wbufp, 1, regmatch, 0)) == 0) {
 			/* Empty matches get the next char, so move by one. */
 			wbufp += MAX(regmatch[0].rm_eo, 1);
 			ntok++;
 			if (!*wbufp) break;
 		    }
+		    if (rc == REG_ESPACE)
+			error(_("out of memory in regexp matching for element %d"),
+			      (int) i + 1);
 		}
 		SET_VECTOR_ELT(ans, i,
 			       t = allocVector(STRSXP, ntok + (*wbufp ? 1 : 0)));
@@ -1136,7 +1144,11 @@ attribute_hidden SEXP do_strsplit(SEXP call, SEXP op, SEXP args, SEXP env)
 		wbufp = wbuf;
 		wpt = R_Realloc(wpt, wcslen(wbuf)+1, wchar_t);
 		for (j = 0; j < ntok; j++) {
-		    tre_regwexec(&reg, wbufp, 1, regmatch, 0);
+		    /* regmatch is not set when the match fails */
+		    rc = tre_regwexec(&reg, wbufp, 1, regmatch, 0);
+		    if (rc == REG_ESPACE)
+			error(_("out of memory in regexp matching for element %d"),
+			      (int) i + 1);
 		    if (regmatch[0].rm_eo > 0) {
 			/* Match was non-empty. */
 			if (regmatch[0].rm_so > 0)
@@ -1890,6 +1902,8 @@ attribute_hidden SEXP do_grepraw(SEXP call, SEXP op, SEXP args, SEXP env)
 	regmatch_t ptag;
 	rc = tre_regnexecb(&reg, (const char*) RAW(text) + offset, LENGTH(text) - offset, 1, &ptag, 0);
 	tre_regfree(&reg);
+	if (rc == REG_ESPACE)
+	    error(_("out of memory in regexp matching"));
 	if (value) {
 	    if (rc != REG_OK || ptag.rm_eo == ptag.rm_so) /* TODO: is this good enough? it is the same as matching an empty string ... */
 		return invert ? text : allocVector(RAWSXP, 0);
@@ -1924,6 +1938,10 @@ attribute_hidden SEXP do_grepraw(SEXP call, SEXP op, SEXP args, SEXP env)
     while (1) {
 	regmatch_t ptag;
 	rc = tre_regnexecb(&reg, (const char*) RAW(text) + offset, LENGTH(text) - offset, 1, &ptag, eflags);
+	if (rc == REG_ESPACE) {
+	    tre_regfree(&reg);
+	    error(_("out of memory in regexp matching"));
+	}
 	if (rc)
 	    break;
 	if (!nmatches) eflags |= REG_NOTBOL;
@@ -1944,6 +1962,10 @@ attribute_hidden SEXP do_grepraw(SEXP call, SEXP op, SEXP args, SEXP env)
 	    /* the only place where this is acceptable is "^" as that will go away in the next step */
 	    if (nmatches == 1) { /* to see if that is true, re-run the match with REG_NOTBOL (added above) */
 		rc = tre_regnexecb(&reg, (const char*) RAW(text) + offset, LENGTH(text) - offset, 1, &ptag, eflags);
+		if (rc == REG_ESPACE) {
+		    tre_regfree(&reg);
+		    error(_("out of memory in regexp matching"));
+		}
 		if (rc != REG_OK || ptag.rm_eo != 0)
 		    infinite_match = 0;
 	    }
@@ -2610,7 +2632,8 @@ attribute_hidden SEXP do_gsub(SEXP call, SEXP op, SEXP args, SEXP env)
 	                         &nns, &maxrep);
 	    u = cbuf = R_Calloc(nns, wchar_t);
 	    offset = 0; nmatch = 0; eflags = 0; last_end = -1;
-	    while (tre_regwexec(&reg, ws+offset, 10, regmatch, eflags) == 0) {
+	    while ((rc = tre_regwexec(&reg, ws+offset, 10, regmatch, eflags))
+		   == 0) {
 		nmatch++;
 		for (j = 0; j < regmatch[0].rm_so ; j++)
 		    *u++ = ws[offset+j];
@@ -2627,6 +2650,10 @@ attribute_hidden SEXP do_gsub(SEXP call, SEXP op, SEXP args, SEXP env)
 		wsub_buffer_expand(needed, &nns, &cbuf, &u);
 		eflags = REG_NOTBOL;
 	    }
+	    if (rc == REG_ESPACE)
+		error(_("out of memory in regexp matching for element %d"),
+		      (int) i + 1);
+
 	    if (nmatch == 0)
 		SET_STRING_ELT(ans, i, markBytesOld(STRING_ELT(text, i),
 		                                    useBytes, haveBytesInput));

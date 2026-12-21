@@ -1508,6 +1508,20 @@ static void add_to_ans(SEXP *pans, const char *pathstr, int *count,
 
 #include <tre/tre.h>
 
+/* A failed allocation in the matcher is an error: the name is not known
+   to be a non-match. */
+static bool isPatternMatch(const regex_t *reg, const char *name)
+{
+    if (!reg)
+	return true;
+
+    int rc = tre_regexec(reg, name, 0, NULL, 0);
+    if (rc == REG_ESPACE)
+	error(_("out of memory in regexp matching"));
+
+    return rc == 0;
+}
+
 /* when a match is found, (pb->data + offset) is the path added to the result
 
    len is the number of bytes of the path, which includes a trailing
@@ -1535,7 +1549,7 @@ list_files(R_StringBuffer *pb, size_t offset, size_t len, int *count, SEXP *pans
 		if (R_IsDirPath(pb->data)) {
 		    if (not_dot) {
 			if (idirs) {
-			    if (!reg || tre_regexec(reg, de->d_name, 0, NULL, 0) == 0)
+			    if (isPatternMatch(reg, de->d_name))
 				add_to_ans(pans, pb->data + offset,
 					   count, countmax, idx);
 			}
@@ -1554,7 +1568,7 @@ list_files(R_StringBuffer *pb, size_t offset, size_t len, int *count, SEXP *pans
 		}
 	    } // end if(recursive)
 	    if (not_dot || allowdots) {
-		if (!reg || tre_regexec(reg, de->d_name, 0, NULL, 0) == 0)
+		if (isPatternMatch(reg, de->d_name))
 		    add_to_ans(pans, pb->data + offset,
 			       count, countmax, idx);
 	    }

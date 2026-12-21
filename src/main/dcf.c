@@ -99,6 +99,33 @@ static void dcf_cleanup(void *data)
 	pdi->con->close(pdi->con);
 }
 
+/* Compile a pattern and hand it to the cleanup; a failed compilation
+   leaves nothing to free. */
+static void dcf_regcomp(dcf_info *pdi, regex_t *preg, const char *pattern,
+			int cflags)
+{
+    int rc = tre_regcompb(preg, pattern, cflags);
+    if(rc) {
+	char errbuf[1001];
+	tre_regerror(rc, preg, errbuf, 1001);
+	error(_("regcomp error: '%s'"), errbuf);
+    }
+
+    pdi->regex[pdi->nregex++] = preg;
+}
+
+/* A failed allocation in the matcher is an error: the line is not known
+   to be a non-match. */
+static bool isLineMatch(const regex_t *preg, const char *line, size_t nmatch,
+			regmatch_t *pmatch)
+{
+    int rc = tre_regexecb(preg, line, nmatch, pmatch, 0);
+    if(rc == REG_ESPACE)
+	error(_("could not allocate memory for 'read.dcf'"));
+
+    return rc == 0;
+}
+
 static bool field_is_foldable_p(const char *, SEXP);
 
 /* Use R_alloc as this might get interrupted */
@@ -142,7 +169,6 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
     RCNTXT cntxt;
     dcf_info di = {
 	.buf = &buf,
-	.regex = { &blankline, &trailblank, &contline, &regline, &eblankline },
 	.nregex = 0
     };
 
@@ -186,12 +212,12 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
     /* These used to use [:blank:] and [:space:] but those are locale-dependent
        and :blank: can match \xa0 as part of a UTF-8 character
        (and is nbspace on Windows). */
-    tre_regcompb(&blankline, "^[ \t]*$", REG_NOSUB & REG_EXTENDED);
-    tre_regcompb(&trailblank, "[ \t]+$", REG_EXTENDED);
-    tre_regcompb(&contline, "^[ \t]+", REG_EXTENDED);
-    tre_regcompb(&regline, "^[^:]+:[ \t]*", REG_EXTENDED);
-    tre_regcompb(&eblankline, "^[ \f\n\r\t\v]+\\.[ \f\n\r\t\v]*$", REG_EXTENDED);
-    di.nregex = 5;
+    dcf_regcomp(&di, &blankline, "^[ \t]*$", REG_NOSUB & REG_EXTENDED);
+    dcf_regcomp(&di, &trailblank, "[ \t]+$", REG_EXTENDED);
+    dcf_regcomp(&di, &contline, "^[ \t]+", REG_EXTENDED);
+    dcf_regcomp(&di, &regline, "^[^:]+:[ \t]*", REG_EXTENDED);
+    dcf_regcomp(&di, &eblankline, "^[ \f\n\r\t\v]+\\.[ \f\n\r\t\v]*$",
+		REG_EXTENDED);
 
     k = 0;
     lastm = -1; /* index of the field currently being recorded */
@@ -207,7 +233,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 	if(!utf8Valid(line))
 	    line = (char *) reEnc3(line, "UTF-8", "UTF-8", 1);
 	if(strlen(line) == 0 ||
-	   tre_regexecb(&blankline, line, 0, 0, 0) == 0) {
+	   isLineMatch(&blankline, line, 0, NULL)) {
 	    /* A blank line.  The first one after a record ends a new
 	     * record, subsequent ones are skipped */
 	    if(!blank_skip) {
@@ -230,7 +256,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 	    /* Ignore comment lines */
 	} else {
 	    blank_skip = false;
-	    if(tre_regexecb(&contline, line, 1, regmatch, 0) == 0) {
+	    if(isLineMatch(&contline, line, 1, regmatch)) {
 		/* A continuation line: wrong if at the beginning of a
 		   record. */
 		if((lastm == -1) && !field_skip) {
@@ -242,7 +268,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 		if(lastm >= 0) {
 		    need = (int) strlen(CHAR(STRING_ELT(retval,
 							lastm + nwhat * k))) + 2;
-		    if(tre_regexecb(&eblankline, line, 0, NULL, 0) == 0) {
+		    if(isLineMatch(&eblankline, line, 0, NULL)) {
 			is_eblankline = true;
 			if(field_fold) {
 			    n_eblanklines++;
@@ -253,8 +279,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 			if(field_fold) {
 			    offset = regmatch[0].rm_eo;
 			    /* Also remove trailing whitespace. */
-			    if((tre_regexecb(&trailblank, line, 1,
-					     regmatch, 0) == 0))
+			    if(isLineMatch(&trailblank, line, 1, regmatch))
 				line[regmatch[0].rm_so] = '\0';
 			} else {
 			    offset = 0;
@@ -284,7 +309,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 		    SET_STRING_ELT(retval, lastm + nwhat * k, mkCharUTF8sub(buf));
 		}
 	    } else {
-		if(tre_regexecb(&regline, line, 1, regmatch, 0) == 0) {
+		if(isLineMatch(&regline, line, 1, regmatch)) {
 		    for(m = 0; m < nwhat; m++){
 			whatlen = (int) strlen(CHAR(STRING_ELT(what, m)));
 			if(strlen(line) > whatlen &&
@@ -303,8 +328,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 			    offset = regmatch[0].rm_eo;
 			    if(field_fold) {
 				/* Also remove trailing whitespace. */
-				if((tre_regexecb(&trailblank, line, 1,
-						 regmatch, 0) == 0))
+				if(isLineMatch(&trailblank, line, 1, regmatch))
 				    line[regmatch[0].rm_so] = '\0';
 			    }
 			    SET_STRING_ELT(retval, m + nwhat * k,
@@ -364,8 +388,7 @@ attribute_hidden SEXP do_readDCF(SEXP call, SEXP op, SEXP args, SEXP env)
 			offset = regmatch[0].rm_eo;
 			if(field_fold) {
 			    /* Also remove trailing whitespace. */
-			    if((tre_regexecb(&trailblank, line, 1,
-					     regmatch, 0) == 0))
+			    if(isLineMatch(&trailblank, line, 1, regmatch))
 				line[regmatch[0].rm_so] = '\0';
 			}
 			SET_STRING_ELT(retval, lastm + nwhat * k,
