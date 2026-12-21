@@ -4144,8 +4144,6 @@ int DispatchAnyOrEvalBind(SEXP call, SEXP op /* for now unused */,
 	    PROTECT_WITH_INDEX(R_NilValue, &ipx);
 	    for (SEXP t = pargs, tt = NULL; t != R_NilValue; t = CDR(t)) {
 		if (TAG(t) == deparseLevelSymbol) {
-		    /* Once unlinked, it is no longer reachable from 'pargs',
-		       and evaluating the remaining promises can allocate. */
 		    REPROTECT(deparseLevel = CAR(t), ipx);
 		    if (tt)
 			SETCDR(tt, CDR(t));
