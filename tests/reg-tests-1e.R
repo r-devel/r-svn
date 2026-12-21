@@ -4909,7 +4909,7 @@ untrace(rbind)
 ## in R < 4.7
 
 
-## NextMethod() for [cr]bind with 'deparse.level' before arguments that allocate
+## NextMethod() for [cr]bind with 'deparse.level' before allocating arguments -- PR#19427
 cbind.d <- rbind.d <- function(...) NextMethod(, , deparse.level = 0, x + 1)
 x <- structure(1, class = "d")
 f <- function() list(cbind(x, 2), rbind(x, 2))
