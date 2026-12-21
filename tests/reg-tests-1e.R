@@ -4909,6 +4909,22 @@ untrace(rbind)
 ## in R < 4.7
 
 
+## NextMethod() for [cr]bind with 'deparse.level' before arguments that allocate
+cbind.d <- rbind.d <- function(...) NextMethod(, , deparse.level = 0, x + 1)
+x <- structure(1, class = "d")
+f <- function() list(cbind(x, 2), rbind(x, 2))
+r0 <- f() # dispatch _before_ torture (<==> speed)
+stopifnot(identical(r0, list(matrix(c(1, 2, 2), 1L), matrix(c(1, 2, 2), 3L))))
+for (step in 2:20) { # vary where the collections fall
+    gctorture2(step)
+    r <- lapply(1:5, function(i) f())
+    gctorture(FALSE)
+    stopifnot(vapply(r, identical, NA, r0))
+}
+rm(cbind.d, rbind.d, x, f, r0, r, step)
+## read a freed 'deparse.level' promise (wrong dimnames, NA warnings) in R-devel
+
+
 ## `$` and `[[` on lists, now matching most names without translating them
 l <- list(alpha = 1, beta = 2, alphabet = 3, alpha = 4, 5, 6)
 names(l)[5:6] <- c(NA, "")

@@ -4140,9 +4140,13 @@ int DispatchAnyOrEvalBind(SEXP call, SEXP op /* for now unused */,
 	       'deparse.level' appears in the first position.  We use
 	       the fact that 'deparse.level' is matched exactly. */
 	    SEXP deparseLevel = NULL;
+	    PROTECT_INDEX ipx;
+	    PROTECT_WITH_INDEX(R_NilValue, &ipx);
 	    for (SEXP t = pargs, tt = NULL; t != R_NilValue; t = CDR(t)) {
 		if (TAG(t) == deparseLevelSymbol) {
-		    deparseLevel = CAR(t);
+		    /* Once unlinked, it is no longer reachable from 'pargs',
+		       and evaluating the remaining promises can allocate. */
+		    REPROTECT(deparseLevel = CAR(t), ipx);
 		    if (tt)
 			SETCDR(tt, CDR(t));
 		    else
@@ -4161,7 +4165,7 @@ int DispatchAnyOrEvalBind(SEXP call, SEXP op /* for now unused */,
 	    }
 	    pargs = CONS(deparseLevel, pargs);
 	    SET_TAG(pargs, deparseLevelSymbol);
-	    UNPROTECT(1);
+	    UNPROTECT(2);
 	    *ans = pargs;
 	    return 0;
 	}
