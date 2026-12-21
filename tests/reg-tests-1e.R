@@ -4514,6 +4514,13 @@ tools::assertError(getGeneric("initialize", where = x)) # caused segfault or bus
 ## in R <= 4.6.2
 
 
+## toupper() and tolower() of non-BMP characters after the first one
+x <- intToUtf8(c(97, 0x1F600, 0x1F64F)) # marked UTF-8 in any locale
+stopifnot(identical(utf8ToInt(toupper(x)), c(65L, 0x1F600L, 0x1F64FL)),
+          identical(utf8ToInt(tolower(x)), c(97L, 0x1F600L, 0x1F64FL)))
+## changed them into other characters on Windows in R <= 4.6.2
+
+
 ## socketSelect() on a socket connection that is not open -- PR#19298
 s <- socketConnection(port = 8083L, open = "")
 msg <- tryCmsg(socketSelect(list(s), timeout = 0))
@@ -4811,6 +4818,154 @@ for (nm in names(ex)) {
       cat("  range(s2(*, deriv=1)): [", paste(format(r2, digits=3), collapse=", "),"]\n")
       stopifnot(r1[1] < 0, r2 >= 0)
 } ##                  ~~~  ======= where all cases have negative slopes with "monoH.FC"
+
+
+## save(version = 1) and load() of the formats used before R 1.4.0 are defunct
+tf <- tempfile(fileext = ".rda")
+x <- 1
+isDefunct <- function(expr) {
+    e <- tryCatch(expr, error = identity)
+    inherits(e, "error") &&
+        grepl("prior to 2 is defunct", conditionMessage(e), fixed = TRUE)
+}
+stopifnot(isDefunct(save(x, file = tf, version = 1)),
+          isDefunct(do.call(save, list("x", file = tf, version = 1))),
+          !file.exists(tf))
+for(magic in c("RDA1\n", "RDB1\n", "RDX1\n", "1971\n", "1977\n")) {
+    writeBin(c(charToRaw(magic), raw(8)), tf)
+    e <- tryCatch(compiler::loadcmp(tf), error = identity)
+    stopifnot(grepl("prior to 2 is defunct",
+                    tryCatch(load(tf), warning = conditionMessage), fixed = TRUE),
+              inherits(tryCatch(suppressWarnings(load(tf)), error = identity),
+                       "error"),
+              inherits(e, "error"),
+              grepl("before R 1.4.0", conditionMessage(e), fixed = TRUE))
+}
+isCorrupt <- function(bytes) {
+    writeBin(bytes, tf)
+    e <- tryCatch(suppressWarnings(load(tf)), error = identity)
+    inherits(e, "error") &&
+        grepl("bad restore file magic number", conditionMessage(e), fixed = TRUE)
+}
+stopifnot(isCorrupt(charToRaw("not a save file")),
+          isCorrupt(charToRaw("RDX2")), # truncated after the format name
+          grepl("has magic number 'RDX2'",
+                tryCatch(load(tf), warning = conditionMessage), fixed = TRUE))
+## an existing file survives a rejected version 1 save
+writeLines("keep", tf)
+src <- tempfile(fileext = ".R")
+writeLines("f <- function(x) x + 1", src)
+for(safe in c(TRUE, FALSE))
+    stopifnot(isDefunct(save.image(tf, version = 1, safe = safe)))
+stopifnot(inherits(tryCatch(compiler::cmpfile(src, tf, version = 1),
+                            error = identity), "error"),
+          identical(readLines(tf), "keep"))
+save(x, file = tf, version = 2)
+rm(x); load(tf); unlink(c(tf, src))
+stopifnot(identical(x, 1))
+## the version 1 saves and loads gave a deprecation warning and worked in R <= 4.6.x
+
+
+## the "XDR" format: big-endian values, complex ones as (Re, Im) pairs
+n <- 8097L # one more than the chunk size of the vector writers
+for(x in list(c(NA, -n:n * 65537L),
+              c(NA, NaN, -Inf, -0, n:1 / 7),
+              complex(real = c(-0, 1:n), imaginary = c(5e-324, -(1:n) / 3)))) {
+    p <- if(is.complex(x))
+             writeBin(as.vector(rbind(Re(x), Im(x))), raw(), endian = "big")
+         else writeBin(x, raw(), endian = "big")
+    for(version in 2:3) {
+        s <- serialize(x, NULL, xdr = TRUE, version = version)
+        stopifnot(identical(tail(s, length(p)), p),
+                  identical(unserialize(s), x))
+    }
+}
+## the bytes written with an XDR library in R <= 4.6.x
+
+
+## NextMethod() in S3 method for [cr]bind signalled an error (PR#18779)
+.cce <- NULL; trace(cbind, quote(.cce <<- environment()))
+.rce <- NULL; trace(rbind, quote(.rce <<- environment()))
+cbind.a <- rbind.a <- function (...) NextMethod()
+cbind.b <- rbind.b <- function (..., deparse.level = 1)
+    list(NextMethod(, , deparse.level = deparse.level + 1, deparse.level),
+         .Generic, .Method, .Class, .GenericCallEnv, .GenericDefEnv)
+x <- structure(1, class = c("a", "b"))
+cb <- cbind(z = 0, x, 1 + x) # was Error .... : object not specified
+rb <- rbind(z = 0, x, 1 + x, deparse.level = 1) # ditto
+nm <- c("z", "x", "1 + x", "deparse.le...") # FIXME? "vel" would fit => off-by-one error?
+stopifnot(identical(cb,
+                    list(matrix(c(0, 1, 2, 1), nrow = 1L,
+                                dimnames = list(NULL, nm)),
+                         "cbind", "cbind.b",
+                         `attr<-`("b", "previous", c("a", "b")),
+                         .cce, .BaseNamespaceEnv)),
+          identical(rb,
+                    list(t(cb[[1L]]), "rbind", "rbind.b", cb[[4L]],
+                         .rce, .BaseNamespaceEnv)))
+rm(cbind.a, rbind.a, cbind.b, rbind.b)
+untrace(cbind)
+untrace(rbind)
+## in R < 4.7
+
+
+## `$` and `[[` on lists, now matching most names without translating them
+l <- list(alpha = 1, beta = 2, alphabet = 3, alpha = 4, 5, 6)
+names(l)[5:6] <- c(NA, "")
+f <- compiler::cmpfun(function(x) list(x$alpha, x$be, x[["beta"]], x[["be"]]))
+stopifnot(exprs = {
+    identical(l$alpha, 1) # the first exact match
+    identical(l[["alpha"]], 1)
+    identical(l$alphab, 3) # a unique partial match
+    identical(l$be, 2)
+    identical(l[["be", exact = FALSE]], 2)
+    is.null(l[["be"]])
+    is.null(l$al) # ambiguous
+    is.null(l[["al", exact = FALSE]])
+    is.null(l$zz)
+    is.null(l[["zz"]])
+    is.null(l[[NA_character_]]) # NA and "" match no name
+    is.null(l[[""]])
+    identical(.subset2(l, "alphabet"), 3)
+    identical(f(l), list(1, 2, 2, NULL))
+})
+op <- options(warnPartialMatchDollar = TRUE)
+assertWarnV(l$bet)
+options(op)
+assertWarnV(l[["bet", exact = NA]])
+## names in different encodings match if they are equal after translation
+utf <- intToUtf8(c(110, 97, 239, 118, 101))
+lat <- iconv(utf, "UTF-8", "latin1")
+l <- structure(list(1, 2, 3), names = c(lat, utf, "na"))
+same <- identical(enc2native(lat), enc2native(utf)) # not in a C locale
+stopifnot(exprs = {
+    identical(l[[lat]], 1)
+    identical(l[[utf]], if(same) 1 else 2)
+    identical(do.call(`$`, list(l, utf)), if(same) 1 else 2)
+    identical(l$na, 3)
+    identical(l[["na"]], 3)
+})
+## a name with "bytes" encoding cannot be translated, but need not be reached
+b <- "\xff"; Encoding(b) <- "bytes"
+l <- structure(list(1, 2), names = c("a", b))
+stopifnot(identical(l$a, 1), identical(l[["a"]], 1))
+assertErrV(l$z)
+assertErrV(l[["z"]])
+## pairlists, calls and dimnames
+cl <- quote(f(aa = 1, ab = 2))
+a <- array(1:8, c(2, 2, 2),
+           dimnames = list(c("a", "b"), c("c", "d"), c("e", "f")))
+stopifnot(exprs = {
+    identical(cl$aa, 1)
+    identical(cl$ab, 2)
+    is.null(cl$a)
+    identical(cl[["ab"]], 2)
+    identical(formals(function(x, yy = 2) NULL)$y, 2)
+    identical(a[["a", "d", "f"]], 7L)
+    identical(a[["b", "c", "e"]], 2L)
+})
+## same results as before, which took 2-4 times as long for the tenth name
+
 
 
 

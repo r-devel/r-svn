@@ -1849,11 +1849,6 @@ Rboolean R_HasFancyBindings(SEXP rho); // envir.c
 void R_RestoreHashCount(SEXP rho); // envir.c
 SEXP R_lsInternal(SEXP, Rboolean); // envir.c
 
-void R_XDREncodeDouble(double d, void *buf);
-double R_XDRDecodeDouble(void *buf);
-void R_XDREncodeInteger(int i, void *buf);
-int R_XDRDecodeInteger(void *buf);
-
 # define allocCharsxp		Rf_allocCharsxp
 # define asBool2	       	Rf_asBool2
 # define asRbool		Rf_asRbool
@@ -1885,6 +1880,7 @@ int R_XDRDecodeInteger(void *buf);
 # define DispatchGroup		Rf_DispatchGroup
 # define DispatchOrEval		Rf_DispatchOrEval
 # define DispatchAnyOrEval      Rf_DispatchAnyOrEval
+# define DispatchAnyOrEvalBind	Rf_DispatchAnyOrEvalBind
 # define dynamicfindVar		Rf_dynamicfindVar
 # define EncodeChar             Rf_EncodeChar
 # define EncodeRaw              Rf_EncodeRaw
@@ -1940,11 +1936,9 @@ int R_XDRDecodeInteger(void *buf);
 # define makeSubscript		Rf_makeSubscript
 # define markKnown		Rf_markKnown
 # define mat2indsub		Rf_mat2indsub
-# define matchArg		Rf_matchArg
 # define matchArgExact		Rf_matchArgExact
 # define matchArgs_NR		Rf_matchArgs_NR
 # define matchArgs_RC		Rf_matchArgs_RC
-# define matchPar		Rf_matchPar
 # define Mbrtowc		Rf_mbrtowc
 # define mbtoucs		Rf_mbtoucs
 # define mbcsToUcs2		Rf_mbcsToUcs2
@@ -2161,6 +2155,7 @@ SEXP deparse1line_ex(SEXP, bool, int);
 SEXP deparse1s(SEXP call);
 R_xlen_t dim2total(SEXP, bool *err);
 int DispatchAnyOrEval(SEXP, SEXP, const char *, SEXP, SEXP, SEXP*, int, int);
+int DispatchAnyOrEvalBind(SEXP, SEXP, const char *, SEXP, SEXP, SEXP *);
 int DispatchOrEval(SEXP, SEXP, const char *, SEXP, SEXP, SEXP*, int, int);
 int DispatchGroup(const char *, SEXP,SEXP,SEXP,SEXP,SEXP*);
 R_xlen_t dispatch_xlength(SEXP, SEXP, SEXP);
@@ -2218,11 +2213,9 @@ void mainloop(void);
 SEXP makeSubscript(SEXP, SEXP, R_xlen_t *, SEXP);
 SEXP markKnown(const char *, SEXP);
 SEXP mat2indsub(SEXP, SEXP, SEXP, SEXP);
-SEXP matchArg(SEXP, SEXP*);
 SEXP matchArgExact(SEXP, SEXP*);
 SEXP matchArgs_NR(SEXP, SEXP, SEXP);
 SEXP matchArgs_RC(SEXP, SEXP, SEXP);
-SEXP matchPar(const char *, SEXP*);
 void memtrace_report(void *, void *);
 SEXP mkCharWUTF8(const wchar_t *);
 SEXP mkCLOSXP(SEXP, SEXP, SEXP);
@@ -2262,7 +2255,7 @@ int REvprintf_internal(const char *, va_list);
 SEXP R_data_class(SEXP , Rboolean);
 SEXP R_data_class2(SEXP);
 char *R_LibraryFileName(const char *, char *, size_t);
-SEXP R_LoadFromFile(FILE*, int);
+SEXP R_LoadFromFile(FILE*);
 // ../main/character.c :
 typedef enum {Bytes, Chars, Width} nchar_type;
 int R_nchar(SEXP string, nchar_type type_,
