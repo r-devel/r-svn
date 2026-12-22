@@ -526,3 +526,31 @@ local({
     }
 })
 ## same results in R <= 4.6.2, which translated both arguments in full
+
+
+## translateToUTF8()/translateToNative() must not leak errno (e.g. E2BIG on
+## strings exceeding MAXELTSIZE = 8192 bytes) into string_relop()
+local({
+    ae <- intToUtf8(0xe4L)
+    u <- c(paste0("a", strrep(ae, 5000L)), paste0("b", strrep(ae, 5000L)))
+    s <- iconv(u, "UTF-8", "latin1")
+    stopifnot(
+        isTRUE(s[1L] <  s[2L]),
+        isFALSE(s[1L] >  s[2L]),
+        isTRUE(s[1L] <= s[2L]),
+        isFALSE(s[1L] >= s[2L]),
+        isTRUE(s[1L] <  "b")
+    )
+    old_col <- Sys.getlocale("LC_COLLATE")
+    on.exit(if (!is.null(old_col) && nzchar(old_col))
+                Sys.setlocale("LC_COLLATE", old_col), add = TRUE)
+    if (nzchar(suppressWarnings(Sys.setlocale("LC_COLLATE", "C")))) {
+        stopifnot(
+            isTRUE(s[1L] <  s[2L]),
+            isFALSE(s[1L] >  s[2L]),
+            isTRUE(s[1L] <= s[2L]),
+            isFALSE(s[1L] >= s[2L]),
+            isTRUE(u[1L] <  u[2L])
+        )
+    }
+})
