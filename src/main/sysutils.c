@@ -1698,7 +1698,7 @@ static R_INLINE nttype_t needsTranslation(SEXP x)
 }
 
 static void *latin1_obj = NULL, *utf8_obj=NULL, *ucsmb_obj=NULL,
-    *ucsutf8_obj=NULL;
+    *ucsutf8_obj=NULL, *latin1_utf8_obj=NULL, *native_utf8_obj=NULL;
 
 /* Copy a translated string into a fixed-size message buffer, truncating
    long ones, so that the string buffer can be released before the
@@ -1960,28 +1960,34 @@ static int translateToUTF8(const char *ans, R_StringBuffer *cbuff,
     if (ttype == NT_NONE)
 	error(_("internal error: no translation needed"));
 
-    void *obj;
-    const char *inbuf, *from = "";
+    void **cache = (ttype == NT_FROM_LATIN1) ?
+	&latin1_utf8_obj : &native_utf8_obj;
+    void *obj = *cache;
+    const char *inbuf;
     char *outbuf;
     size_t inb, outb, res;
     bool failed = false;
 
-    if (ttype == NT_FROM_LATIN1)
+    if (!obj) {
+	const char *from = "";
+	if (ttype == NT_FROM_LATIN1)
 #ifdef HAVE_ICONV_CP1252
-	from = "CP1252";
+	    from = "CP1252";
 #else
-	from = "latin1";
+	    from = "latin1";
 #endif
-    /* else (ttype == NT_FROM_NATIVE) */
-    obj = Riconv_open("UTF-8", from);
-    if(obj == (void *)(-1))
+	/* else (ttype == NT_FROM_NATIVE) */
+	obj = Riconv_open("UTF-8", from);
+	if(obj == (void *)(-1))
 #ifdef Win32
-	error(_("unsupported conversion from '%s' in codepage %d"),
-	      from, localeCP);
+	    error(_("unsupported conversion from '%s' in codepage %d"),
+		  from, localeCP);
 #else
-	error(_("unsupported conversion from '%s' to '%s'"),
-	      from, "UTF-8");
+	    error(_("unsupported conversion from '%s' to '%s'"),
+		  from, "UTF-8");
 #endif
+	*cache = obj;
+    }
     R_AllocStringBuffer(0, cbuff);
 top_of_loop:
     inbuf = ans; inb = strlen(inbuf);
@@ -2007,7 +2013,6 @@ next_char:
 	goto next_char;
     }
     *outbuf = '\0';
-    Riconv_close(obj);
     if (mustWork && failed) {
 	/* Escape the string for the message into a second buffer rather
 	   than R_alloc() it with reEnc(): an allocation error there would
@@ -2449,6 +2454,14 @@ invalidate_cached_recodings(void)
     if (ucsmb_obj) {
 	Riconv_close(ucsmb_obj);
 	ucsmb_obj = NULL;
+    }
+    if (latin1_utf8_obj) {
+	Riconv_close(latin1_utf8_obj);
+	latin1_utf8_obj = NULL;
+    }
+    if (native_utf8_obj) {
+	Riconv_close(native_utf8_obj);
+	native_utf8_obj = NULL;
     }
 #ifdef Win32
     if (latin1_wobj) {
