@@ -706,8 +706,13 @@ static int R_system_timeout(const char *cmd, int timeout)
 	    wstatus = 127;
 	}
 	return wstatus;
-    } else
-	return -1;
+    } else {
+	/* fork failed */
+	int saveerrno = errno;
+	timeout_cleanup();
+	warning(_("system call failed: %s"), strerror(saveerrno));
+	return 127;
+    }
 }
 
 /* R_popen_pg, R_pclose_pg are implementations of popen/pclose which run the
