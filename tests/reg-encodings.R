@@ -537,28 +537,28 @@ local({
     u <- paste0(c("a", "b"), strrep("z", 8200L), ae)
     s <- iconv(u, "UTF-8", "latin1")
     u_nonl1 <- paste0(c("a", "b"), intToUtf8(0x0100L))
-    stopifnot(
-        isTRUE(s[1L] < s[2L]),
-        isFALSE(s[1L] > s[2L]),
-        isTRUE(s[1L] <= s[2L]),
-        isFALSE(s[1L] >= s[2L]),
-        isTRUE(s[1L] < "b"),
-        isTRUE(u[1L] < u[2L]),
-        isTRUE(s[1L] < u[2L]),
+    stopifnot(exprs = {
+        isTRUE(s[1L] < s[2L])
+        isFALSE(s[1L] > s[2L])
+        isTRUE(s[1L] <= s[2L])
+        isFALSE(s[1L] >= s[2L])
+        isTRUE(s[1L] < "b")
+        isTRUE(u[1L] < u[2L])
+        isTRUE(s[1L] < u[2L])
         isTRUE(u_nonl1[1L] < u_nonl1[2L])
-    )
+    })
     old_col <- Sys.getlocale("LC_COLLATE")
     on.exit(if (!is.null(old_col) && nzchar(old_col))
                 Sys.setlocale("LC_COLLATE", old_col), add = TRUE)
     if (nzchar(suppressWarnings(Sys.setlocale("LC_COLLATE", "C")))) {
-        stopifnot(
-            isTRUE(s[1L] < s[2L]),
-            isFALSE(s[1L] > s[2L]),
-            isTRUE(s[1L] <= s[2L]),
-            isFALSE(s[1L] >= s[2L]),
-            isTRUE(u[1L] < u[2L]),
-            isTRUE(s[1L] < u[2L]),
+        stopifnot(exprs = {
+            isTRUE(s[1L] < s[2L])
+            isFALSE(s[1L] > s[2L])
+            isTRUE(s[1L] <= s[2L])
+            isFALSE(s[1L] >= s[2L])
+            isTRUE(u[1L] < u[2L])
+            isTRUE(s[1L] < u[2L])
             isTRUE(u_nonl1[1L] < u_nonl1[2L])
-        )
+        })
     }
 })
