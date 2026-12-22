@@ -4991,6 +4991,7 @@ local({
         is.null(attr(ch, "foo"))
         is.null(attr(ch, "foo", exact = TRUE))
         is.null(attr(ch, "names"))
+        is.null(attr(ch, "n"))
         is.null(attributes(ch))
         identical(class(ch), "char")
         is.null(oldClass(ch))
@@ -5004,10 +5005,16 @@ local({
         isTRUE(is.vector(ch, "char"))
         isTRUE(inherits(ch, "char"))
         isFALSE(inherits(ch, "foo"))
+        identical(.Internal(copyDFattr(ch, list())), list())
+        !any(grepl("\\bATT\\b", capture.output(.Internal(inspect(ch)))))
     })
     ## Clearing attributes must be a no-op that preserves R_StringHash
     attributes(ch) <- NULL
     attributes(ch) <- list()
+    attributes(ch) <- list(a = NULL)
+    attributes(ch) <- list(class = character(0))
+    attributes(ch) <- list(comment = character(0))
+    stopifnot(identical(structure(ch, a = NULL), ch))
     attr(ch, "a") <- NULL
     attr(ch, "class") <- character(0)
     attr(ch, "comment") <- character(0)
@@ -5027,9 +5034,23 @@ local({
     assertErrV(comment(ch) <- "hi")
     assertErrV(structure(ch, a = 1))
     assertErrV(mostattributes(ch) <- list(a = 1))
+    assertErrV(.Internal(copyDFattr(list(), ch)))
+    assertErrV(model.frame(~ x, data = list(x = asS4(1:2)),
+                           na.action = function(d) list(ch)))
+    ## Subsetting (AST and bytecode VM) must not treat CXTAIL as a pairlist
+    assertErrV(ch[1, 1])
+    assertErrV(compiler::cmpfun(function(x) x[1])(ch))
+    assertErrV(compiler::cmpfun(function(x) x[[1, 1]])(ch))
+    assertErrV(compiler::cmpfun(function(x) { x[1, 1] <- 1; x })(ch))
+    assertErrV(compiler::cmpfun(function(x) { x[1, 1, 1] <- 1; x })(ch))
+    ## Cycle detection (R_FixupRHS -> R_cycle_detected) on a CHARSXP RHS
+    x <- structure(1, foo = 2)
+    attr(x, "foo") <- ch
     ## Verify s1 is still reachable in R_StringHash (Seql cached equality)
     s2 <- paste0("charsxp_attr_test_", "az")
-    stopifnot(identical(s1, s2), s1 == s2)
+    stopifnot(identical(attr(x, "foo"), ch),
+              !isS4(ch), !is.object(ch),
+              identical(s1, s2), s1 == s2)
 })
 ## segfaulted or corrupted R_StringHash in R <= 4.6.x
 

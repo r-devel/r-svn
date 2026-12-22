@@ -967,10 +967,9 @@ int IS_CACHED(SEXP x);
 
 /* macros and declarations for managing CHARSXP cache */
 # define CXHEAD(x) (x)
+SEXP (CXTAIL)(SEXP x);
 #ifdef USE_RINTERNALS
 # define CXTAIL(x) ATTRIB(x)
-#else
-SEXP (CXTAIL)(SEXP x);
 #endif
 SEXP (SET_CXTAIL)(SEXP x, SEXP y);
 

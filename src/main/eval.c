@@ -6492,7 +6492,8 @@ static R_INLINE SEXP mkVector1(SEXP s)
 
 #define FAST_VECELT_OK(vec) \
     (ATTRIB(vec) == R_NilValue ||		\
-     (TAG(ATTRIB(vec)) == R_DimSymbol &&	\
+     (TYPEOF(vec) != CHARSXP &&			\
+      TAG(ATTRIB(vec)) == R_DimSymbol &&	\
       CDR(ATTRIB(vec)) == R_NilValue))
 
 static R_INLINE void VECSUBSET_PTR(SEXP vec, R_bcstack_t *si,
@@ -6553,6 +6554,8 @@ static R_INLINE void VECSUBSET_PTR(SEXP vec, R_bcstack_t *si,
 
 static R_INLINE SEXP getMatrixDim(SEXP mat)
 {
+    if (TYPEOF(mat) == CHARSXP)
+	return R_NilValue;
     SEXP attr = ATTRIB(mat);
     /* look for the common case of 'dim' as the only attribute first */
     SEXP dim = TAG(attr) == R_DimSymbol ? CAR(attr) :
@@ -6564,6 +6567,8 @@ static R_INLINE SEXP getMatrixDim(SEXP mat)
 
 static R_INLINE SEXP getArrayDim(SEXP mat)
 {
+    if (TYPEOF(mat) == CHARSXP)
+	return R_NilValue;
     SEXP attr = ATTRIB(mat);
     /* look for the common case of 'dim' as the only attribute first */
     SEXP dim = TAG(attr) == R_DimSymbol ? CAR(attr) :

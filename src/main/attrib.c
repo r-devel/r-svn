@@ -306,6 +306,8 @@ void copyMostAttrib(SEXP inp, SEXP ans)
 
     if (ans == R_NilValue)
 	error(_("attempt to set an attribute on NULL"));
+    if (TYPEOF(ans) == CHARSXP)
+	error("cannot set an attribute on a CHARSXP");
 
     PROTECT(ans);
     PROTECT(inp);
@@ -331,6 +333,8 @@ void copyMostAttribNoTs(SEXP inp, SEXP ans)
 
     if (ans == R_NilValue)
 	error(_("attempt to set an attribute on NULL"));
+    if (TYPEOF(ans) == CHARSXP)
+	error("cannot set an attribute on a CHARSXP");
 
     PROTECT(ans);
     PROTECT(inp);
@@ -1397,12 +1401,6 @@ attribute_hidden SEXP do_attributesgets(SEXP call, SEXP op, SEXP args, SEXP env)
     } else
 	names = R_NilValue; // -Wall
 
-    if (TYPEOF(object) == CHARSXP) {
-	if (nattrs > 0)
-	    error("cannot set an attribute on a CHARSXP");
-	return object;
-    }
-
     PROTECT(names);
     if (object == R_NilValue) {
 	if (attrs == R_NilValue) {
@@ -1430,14 +1428,16 @@ attribute_hidden SEXP do_attributesgets(SEXP call, SEXP op, SEXP args, SEXP env)
     /* Of course, if we want backward compatibility we can't */
     /* make the change. :-( */
 
-    if (isList(object))
-	setAttrib(object, R_NamesSymbol, R_NilValue);
-    SET_ATTRIB(object, R_NilValue);
-    /* We have just removed the class, but might reset it later */
-    SET_OBJECT(object, 0);
-    /* Probably need to fix up S4 bit in other cases, but
-       definitely in this one */
-    if(nattrs == 0) UNSET_S4_OBJECT(object);
+    if (TYPEOF(object) != CHARSXP) {
+	if (isList(object))
+	    setAttrib(object, R_NamesSymbol, R_NilValue);
+	SET_ATTRIB(object, R_NilValue);
+	/* We have just removed the class, but might reset it later */
+	SET_OBJECT(object, 0);
+	/* Probably need to fix up S4 bit in other cases, but
+	   definitely in this one */
+	if(nattrs == 0) UNSET_S4_OBJECT(object);
+    }
 
     /* We do two passes through the attributes; the first */
     /* finding and transferring "dim" and the second */
