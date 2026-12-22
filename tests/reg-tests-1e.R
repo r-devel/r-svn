@@ -4978,6 +4978,61 @@ stopifnot(exprs = {
 ## same results as before, which took 2-4 times as long for the tenth name
 
 
+## Attribute access/mutation on a bare CHARSXP with a non-NULL R_StringHash
+## cache chain (CXTAIL stored in ATTRIB)
+local({
+    ## "az" and "bY" have identical 32-bit djb2 hash (33*'a'+'z' == 33*'b'+'Y'),
+    ## so unserializing "...bY" prepends it ahead of "...az" in R_StringHash
+    ## regardless of table size.
+    s1 <- paste0("charsxp_attr_test_", "a", "z")
+    ch <- unserialize(charToRaw(paste0("A\n2\n0\n0\n9\n20\ncharsxp_attr_test_",
+                                       "bY\n")))
+    stopifnot(exprs = {
+        identical(typeof(ch), "char")
+        is.null(attr(ch, "foo"))
+        is.null(attr(ch, "foo", exact = TRUE))
+        is.null(attr(ch, "names"))
+        is.null(attributes(ch))
+        identical(class(ch), "char")
+        is.null(oldClass(ch))
+        is.null(comment(ch))
+        is.null(dim(ch))
+        is.null(dimnames(ch))
+        is.null(names(ch))
+        is.null(levels(ch))
+        is.null(tsp(ch))
+        identical(.row_names_info(ch), 0L)
+        isTRUE(is.vector(ch, "char"))
+        isTRUE(inherits(ch, "char"))
+        isFALSE(inherits(ch, "foo"))
+    })
+    ## Clearing attributes must be a no-op that preserves R_StringHash
+    attributes(ch) <- NULL
+    attributes(ch) <- list()
+    attr(ch, "a") <- NULL
+    attr(ch, "class") <- character(0)
+    attr(ch, "comment") <- character(0)
+    class(ch) <- NULL
+    oldClass(ch) <- NULL
+    comment(ch) <- NULL
+    dim(ch) <- NULL
+    dimnames(ch) <- NULL
+    names(ch) <- NULL
+    levels(ch) <- NULL
+    tsp(ch) <- NULL
+    mostattributes(ch) <- NULL
+    ## Setting non-NULL attributes must error without corrupting R_StringHash
+    assertErrV(attributes(ch) <- list(a = 1))
+    assertErrV(attr(ch, "a") <- 1)
+    assertErrV(class(ch) <- "foo")
+    assertErrV(comment(ch) <- "hi")
+    assertErrV(structure(ch, a = 1))
+    assertErrV(mostattributes(ch) <- list(a = 1))
+    ## Verify s1 is still reachable in R_StringHash (Seql cached equality)
+    s2 <- paste0("charsxp_attr_test_", "a", "z")
+    stopifnot(identical(s1, s2), s1 == s2)
+})
+## segfaulted or corrupted R_StringHash in R <= 4.6.x
 
 
 ## keep at end

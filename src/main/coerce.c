@@ -65,7 +65,7 @@
 
 #define CLEAR_ATTRIB(x) do {\
   SEXP __x__ = (x); \
-  if (ATTRIB(__x__) != R_NilValue) { \
+  if (TYPEOF(__x__) != CHARSXP && ATTRIB(__x__) != R_NilValue) { \
     SET_ATTRIB(__x__, R_NilValue); \
     if (OBJECT(__x__)) SET_OBJECT(__x__, 0); \
     if (IS_S4_OBJECT(__x__)) UNSET_S4_OBJECT(__x__); \
@@ -2223,7 +2223,7 @@ attribute_hidden SEXP do_isvector(SEXP call, SEXP op, SEXP args, SEXP rho)
       }
       if(IS_vector) {
 	  // list or expression w/ is.object() and no dim(): stay TRUE
-      } else if (ATTRIB(x) != R_NilValue) {
+      } else if (TYPEOF(x) != CHARSXP && ATTRIB(x) != R_NilValue) {
 	/* We allow a "names" attribute on any vector. */
 	SEXP a = ATTRIB(x);
 	while(a != R_NilValue) {

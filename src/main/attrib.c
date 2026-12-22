@@ -129,6 +129,8 @@ static bool isOneDimensionalArray(SEXP vec)
 attribute_hidden SEXP getAttrib0(SEXP vec, SEXP name)
 {
     SEXP s;
+    if (TYPEOF(vec) == CHARSXP)
+	return R_NilValue;
     if (name == R_NamesSymbol) {
 	if(isOneDimensionalArray(vec)) {
 	    s = getAttrib(vec, R_DimNamesSymbol);
@@ -179,8 +181,8 @@ attribute_hidden SEXP getAttrib0(SEXP vec, SEXP name)
 
 SEXP getAttrib(SEXP vec, SEXP name)
 {
-    if(TYPEOF(vec) == CHARSXP)
-	error("cannot have attributes on a CHARSXP");
+    if (TYPEOF(vec) == CHARSXP)
+	return R_NilValue;
     /* pre-test to avoid expensive operations if clearly not needed -- LT */
     if (ATTRIB(vec) == R_NilValue &&
 	! (TYPEOF(vec) == LISTSXP || TYPEOF(vec) == LANGSXP|| TYPEOF(vec) == DOTSXP))
@@ -238,7 +240,7 @@ SEXP do_copyDFattr(SEXP call, SEXP op, SEXP args, SEXP env)
 {
     checkArity(op, args);
     SEXP in = CAR(args), out = CADR(args);
-    SET_ATTRIB(out, shallow_duplicate(ATTRIB(in)));
+    SET_ATTRIB(out, TYPEOF(in) == CHARSXP ? R_NilValue : shallow_duplicate(ATTRIB(in)));
     IS_S4_OBJECT(in) ?  SET_S4_OBJECT(out) : UNSET_S4_OBJECT(out);
     SET_OBJECT(out, OBJECT(in));
     return out;
@@ -307,7 +309,8 @@ void copyMostAttrib(SEXP inp, SEXP ans)
 
     PROTECT(ans);
     PROTECT(inp);
-    for (s = ATTRIB(inp); s != R_NilValue; s = CDR(s)) {
+    for (s = TYPEOF(inp) == CHARSXP ? R_NilValue : ATTRIB(inp);
+	 s != R_NilValue; s = CDR(s)) {
 	if ((TAG(s) != R_NamesSymbol) &&
 	    (TAG(s) != R_DimSymbol) &&
 	    (TAG(s) != R_DimNamesSymbol)) { // << for matrix, array ..
@@ -331,7 +334,8 @@ void copyMostAttribNoTs(SEXP inp, SEXP ans)
 
     PROTECT(ans);
     PROTECT(inp);
-    for (s = ATTRIB(inp); s != R_NilValue; s = CDR(s)) {
+    for (s = TYPEOF(inp) == CHARSXP ? R_NilValue : ATTRIB(inp);
+	 s != R_NilValue; s = CDR(s)) {
 	if ((TAG(s) != R_NamesSymbol) &&
 	    (TAG(s) != R_ClassSymbol) &&
 	    (TAG(s) != R_TspSymbol) &&
@@ -412,8 +416,8 @@ static SEXP installAttrib(SEXP vec, SEXP name, SEXP val)
 static SEXP removeAttrib(SEXP vec, SEXP name)
 {
     SEXP t;
-    if(TYPEOF(vec) == CHARSXP)
-	error("cannot set an attribute on a CHARSXP");
+    if (TYPEOF(vec) == CHARSXP)
+	return R_NilValue;
     if (name == R_NamesSymbol && isPairList(vec)) {
 	for (t = vec; t != R_NilValue; t = CDR(t))
 	    SET_TAG(t, R_NilValue);
@@ -508,7 +512,8 @@ static SEXP commentgets(SEXP vec, SEXP comment)
 
     if (isNull(comment) || isString(comment)) {
 	if (length(comment) <= 0) {
-	    SET_ATTRIB(vec, stripAttrib(R_CommentSymbol, ATTRIB(vec)));
+	    if (TYPEOF(vec) != CHARSXP)
+		SET_ATTRIB(vec, stripAttrib(R_CommentSymbol, ATTRIB(vec)));
 	}
 	else {
 	    installAttrib(vec, R_CommentSymbol, comment);
@@ -543,8 +548,10 @@ SEXP classgets(SEXP vec, SEXP klass)
     if (isNull(klass) || isString(klass)) {
 	int ncl = length(klass);
 	if (ncl <= 0) {
-	    SET_ATTRIB(vec, stripAttrib(R_ClassSymbol, ATTRIB(vec)));
-	    SET_OBJECT(vec, 0);
+	    if (TYPEOF(vec) != CHARSXP) {
+		SET_ATTRIB(vec, stripAttrib(R_ClassSymbol, ATTRIB(vec)));
+		SET_OBJECT(vec, 0);
+	    }
 	    // problems when package building:  UNSET_S4_OBJECT(vec);
 	}
 	else {
@@ -1224,6 +1231,7 @@ attribute_hidden SEXP do_dimgets(SEXP call, SEXP op, SEXP args, SEXP env)
     x = CAR(args);
     /* Duplication might be expensive */
     if (CADR(args) == R_NilValue) {
+	if (TYPEOF(x) == CHARSXP) return x;
 	SEXP s;
 	for (s = ATTRIB(x); s != R_NilValue; s = CDR(s))
 	    if (TAG(s) == R_DimSymbol || TAG(s) == R_NamesSymbol) break;
@@ -1281,6 +1289,8 @@ SEXP dimgets(SEXP vec, SEXP val)
 
 SEXP R_getAttributes(SEXP x)
 {
+    if (TYPEOF(x) == CHARSXP)
+	return R_NilValue;
     if (TYPEOF(x) == ENVSXP)
 	R_CheckStack(); /* in case attributes might lead to a cycle */
 
@@ -1387,6 +1397,12 @@ attribute_hidden SEXP do_attributesgets(SEXP call, SEXP op, SEXP args, SEXP env)
 	}
     } else
 	names = R_NilValue; // -Wall
+
+    if (TYPEOF(object) == CHARSXP) {
+	if (nattrs > 0)
+	    error("cannot set an attribute on a CHARSXP");
+	return object;
+    }
 
     PROTECT(names);
     if (object == R_NilValue) {
@@ -1500,7 +1516,7 @@ attribute_hidden SEXP do_attr(SEXP call, SEXP op, SEXP args, SEXP env)
     }
 
 
-    if(STRING_ELT(t, 0) == NA_STRING) {
+    if(STRING_ELT(t, 0) == NA_STRING || TYPEOF(s) == CHARSXP) {
 	UNPROTECT(1);
 	return R_NilValue;
     }
@@ -2018,6 +2034,8 @@ R_getS4DataSlot(SEXP obj, SEXPTYPE type)
 */
 SEXP R_mapAttrib(SEXP x, SEXP (*FUN)(SEXP, SEXP, void *), void *data)
 {
+    if (TYPEOF(x) == CHARSXP)
+	return NULL;
     PROTECT_INDEX api;
     SEXP a = ATTRIB(x);
     SEXP val = NULL;
@@ -2057,12 +2075,16 @@ static bool isListWithNames(SEXP x)
 
 R_xlen_t R_getAttribCount(SEXP x)
 {
+    if (TYPEOF(x) == CHARSXP)
+	return 0;
     R_xlen_t n = xlength(ATTRIB(x));
     return isListWithNames(x) ? n + 1 : n;
 }
 
 SEXP R_getAttribNames(SEXP x)
 {
+    if (TYPEOF(x) == CHARSXP)
+	return allocVector(STRSXP, 0);
     SEXP attr = ATTRIB(x);
     R_xlen_t n = xlength(attr);
     bool list_with_names = isListWithNames(x);
@@ -2086,6 +2108,8 @@ bool R_hasAttrib(SEXP x, SEXP name)
     if (isScalarString(name)) name = installTrChar(STRING_ELT(name, 0));
     if (! isSymbol(name))
 	error(_("'name' is not a symbol or a scalar string"));
+    if (TYPEOF(x) == CHARSXP)
+	return false;
     if (name == R_NamesSymbol && isListWithNames(x))
 	return true;
     SEXP attr = ATTRIB(x);
