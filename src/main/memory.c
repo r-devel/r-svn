@@ -3914,10 +3914,7 @@ SEXP (ATTRIB)(SEXP x) {
     x = CHK(x);
     return TYPEOF(x) == CHARSXP ? R_NilValue : CHK(ATTRIB(x));
 }
-int (ANY_ATTRIB)(SEXP x) {
-    x = CHK(x);
-    return ANY_ATTRIB(x);
-}
+int (ANY_ATTRIB)(SEXP x) { x = CHK(x); return ANY_ATTRIB(x); }
 int (OBJECT)(SEXP x) { return OBJECT(CHK(x)); }
 int (TYPEOF)(SEXP x) { return TYPEOF(CHK(x)); }
 //attribute_hidden

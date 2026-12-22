@@ -181,7 +181,7 @@ attribute_hidden SEXP getAttrib0(SEXP vec, SEXP name)
 
 SEXP getAttrib(SEXP vec, SEXP name)
 {
-    if (TYPEOF(vec) == CHARSXP)
+    if(TYPEOF(vec) == CHARSXP)
 	return R_NilValue;
     /* pre-test to avoid expensive operations if clearly not needed -- LT */
     if (ATTRIB(vec) == R_NilValue &&
@@ -416,7 +416,7 @@ static SEXP installAttrib(SEXP vec, SEXP name, SEXP val)
 static SEXP removeAttrib(SEXP vec, SEXP name)
 {
     SEXP t;
-    if (TYPEOF(vec) == CHARSXP)
+    if(TYPEOF(vec) == CHARSXP)
 	return R_NilValue;
     if (name == R_NamesSymbol && isPairList(vec)) {
 	for (t = vec; t != R_NilValue; t = CDR(t))
@@ -512,8 +512,8 @@ static SEXP commentgets(SEXP vec, SEXP comment)
 
     if (isNull(comment) || isString(comment)) {
 	if (length(comment) <= 0) {
-	    if (TYPEOF(vec) != CHARSXP)
-		SET_ATTRIB(vec, stripAttrib(R_CommentSymbol, ATTRIB(vec)));
+	    if (TYPEOF(vec) == CHARSXP) return R_NilValue;
+	    SET_ATTRIB(vec, stripAttrib(R_CommentSymbol, ATTRIB(vec)));
 	}
 	else {
 	    installAttrib(vec, R_CommentSymbol, comment);
@@ -548,10 +548,9 @@ SEXP classgets(SEXP vec, SEXP klass)
     if (isNull(klass) || isString(klass)) {
 	int ncl = length(klass);
 	if (ncl <= 0) {
-	    if (TYPEOF(vec) != CHARSXP) {
-		SET_ATTRIB(vec, stripAttrib(R_ClassSymbol, ATTRIB(vec)));
-		SET_OBJECT(vec, 0);
-	    }
+	    if (TYPEOF(vec) == CHARSXP) return R_NilValue;
+	    SET_ATTRIB(vec, stripAttrib(R_ClassSymbol, ATTRIB(vec)));
+	    SET_OBJECT(vec, 0);
 	    // problems when package building:  UNSET_S4_OBJECT(vec);
 	}
 	else {

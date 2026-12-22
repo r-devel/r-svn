@@ -4984,9 +4984,8 @@ local({
     ## "az" and "bY" have identical 32-bit djb2 hash (33*'a'+'z' == 33*'b'+'Y'),
     ## so unserializing "...bY" prepends it ahead of "...az" in R_StringHash
     ## regardless of table size.
-    s1 <- paste0("charsxp_attr_test_", "a", "z")
-    ch <- unserialize(charToRaw(paste0("A\n2\n0\n0\n9\n20\ncharsxp_attr_test_",
-                                       "bY\n")))
+    s1 <- "charsxp_attr_test_az"
+    ch <- unserialize(charToRaw("A\n2\n0\n0\n9\n20\ncharsxp_attr_test_bY\n"))
     stopifnot(exprs = {
         identical(typeof(ch), "char")
         is.null(attr(ch, "foo"))
@@ -5029,7 +5028,7 @@ local({
     assertErrV(structure(ch, a = 1))
     assertErrV(mostattributes(ch) <- list(a = 1))
     ## Verify s1 is still reachable in R_StringHash (Seql cached equality)
-    s2 <- paste0("charsxp_attr_test_", "a", "z")
+    s2 <- paste0("charsxp_attr_test_", "az")
     stopifnot(identical(s1, s2), s1 == s2)
 })
 ## segfaulted or corrupted R_StringHash in R <= 4.6.x
