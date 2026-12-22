@@ -1784,8 +1784,11 @@ next_char:
     /* Then convert input  */
     res = Riconv(obj, &inbuf , &inb, &outbuf, &outb);
     if(res == -1 && errno == E2BIG) {
+	size_t off = (size_t) (outbuf - cbuff->data);
 	R_AllocStringBuffer(2*cbuff->bufsize, cbuff);
-	goto top_of_loop;
+	outbuf = cbuff->data + off;
+	outb = cbuff->bufsize - 1 - off;
+	goto next_char;
     } else if(res == -1 && (errno == EILSEQ || errno == EINVAL)) {
 	res = Riconv(obj, NULL, NULL, &outbuf, &outb);
 	if((res == -1 && errno == E2BIG) || outb < 13) {
@@ -1992,8 +1995,11 @@ next_char:
     /* Then convert input  */
     res = Riconv(obj, &inbuf , &inb, &outbuf, &outb);
     if(res == -1 && errno == E2BIG) {
+	size_t off = (size_t) (outbuf - cbuff->data);
 	R_AllocStringBuffer(2*cbuff->bufsize, cbuff);
-	goto top_of_loop;
+	outbuf = cbuff->data + off;
+	outb = cbuff->bufsize - 1 - off;
+	goto next_char;
     } else if(res == -1 && (errno == EILSEQ || errno == EINVAL)) {
 	res = Riconv(obj, NULL, NULL, &outbuf, &outb);
 	if((res == -1 && errno == E2BIG) || outb < 5) {
