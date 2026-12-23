@@ -1234,6 +1234,16 @@ static void menureplace(control m)
     AddtoPlotHistory(GEcreateSnapshot(desc2GEDesc(dd)), 1);
 }
 
+/* Warnings from a menu action would otherwise wait for the next
+   top-level call.  PrintWarnings() is not an entry point of R.dll. */
+static void printCollectedWarnings(void)
+{
+    SEXP call = PROTECT(lang2(install(".Internal"),
+			      lang1(install("printWarnings"))));
+    eval(call, R_BaseEnv);
+    UNPROTECT(1);
+}
+
 static void menunext(control m)
 {
     pDevDesc dd = (pDevDesc) getdata(m);
@@ -1244,6 +1254,7 @@ static void menunext(control m)
     pMUSTEXIST;
     pCHECK;
     if (pCURRENTPOS != (pNUMPLOTS - 1)) pMOVE(1);
+    printCollectedWarnings();
 }
 
 static void menuprev(control m)
@@ -1266,6 +1277,7 @@ static void menuprev(control m)
 	}
 	pMOVE((xd->needsave) ? 0 : -1);
     }
+    printCollectedWarnings();
 }
 
 static void menugrclear(control m)

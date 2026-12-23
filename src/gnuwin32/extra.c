@@ -1138,6 +1138,45 @@ SEXP attribute_hidden do_filechoose(SEXP call, SEXP op, SEXP args, SEXP rho)
     return ans;
 }
 
+/* The next two are for the Windows code of grDevices and utils, which
+   cannot call PrintWarnings() and wcstoutf8(): these are not entry
+   points of R.dll. */
+
+/* .Internal(printWarnings()) */
+attribute_hidden SEXP do_printWarnings(SEXP call, SEXP op, SEXP args, SEXP rho)
+{
+    checkArity(op, args);
+    PrintWarnings();
+    return R_NilValue;
+}
+
+/* .Internal(wcharToUtf8(x)), for a raw vector holding a wide string */
+attribute_hidden SEXP do_wcharToUtf8(SEXP call, SEXP op, SEXP args, SEXP rho)
+{
+    checkArity(op, args);
+    SEXP x = CAR(args);
+    if (TYPEOF(x) != RAWSXP || XLENGTH(x) % sizeof(wchar_t) != 0)
+	error(_("invalid '%s' argument"), "x");
+
+    /* copied to terminate it */
+    size_t n = XLENGTH(x) / sizeof(wchar_t);
+    const void *vmax = vmaxget();
+    wchar_t *wc = (wchar_t *) R_alloc(n + 1, sizeof(wchar_t));
+    memcpy(wc, RAW(x), n * sizeof(wchar_t));
+    wc[n] = L'\0';
+
+    /* in one pass: each one warns about unpaired surrogates */
+    size_t size = 4 * n + 1;
+    char *s = R_alloc(size, 1);
+    size_t nb = wcstoutf8(s, wc, size);
+    if (nb - 1 > INT_MAX)
+	error("R character strings are limited to 2^31-1 bytes");
+
+    SEXP ans = ScalarString(mkCharLenCE(s, (int) (nb - 1), CE_UTF8));
+    vmaxset(vmax);
+    return ans;
+}
+
 const char *getTZinfo(void);  // src/extra/tzone/registryTZ.c
 
 SEXP attribute_hidden do_tzone_name(SEXP call, SEXP op, SEXP args, SEXP rho)

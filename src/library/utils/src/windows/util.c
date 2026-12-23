@@ -183,6 +183,8 @@ SEXP getClipboardFormats(void)
 //#define STRICT_R_HEADERS
 #include <R_ext/RS.h>
 
+SEXP mkCharUTF8(const wchar_t *wc); // widgets.c
+
 /* split on \r\n or just one */
 static SEXP splitClipboardText(const char *s, int ienc)
 {
@@ -255,16 +257,11 @@ SEXP readClipboard(SEXP sformat, SEXP sraw)
 		pans = RAW(ans);
 		for (j = 0; j < size; j++) pans[j] = *pc++;
 	    } else if (format == CF_UNICODETEXT) {
-		int n, ienc = CE_NATIVE;
-		const wchar_t *wpc = (wchar_t *) pc;
-		n = wcslen(wpc);
-		char text[4*n+1];  
-		R_CheckStack();
-		if (!WideCharToMultiByte(CP_UTF8, 0, wpc, -1, text, sizeof(text),
-					 NULL, NULL))
-		    text[0] = '\0';
-		if(!strIsASCII(text)) ienc = CE_UTF8;
-		ans = splitClipboardText(text, ienc);
+		int ienc = CE_NATIVE;
+		SEXP text = PROTECT(mkCharUTF8((const wchar_t *) pc));
+		if(!strIsASCII(CHAR(text))) ienc = CE_UTF8;
+		ans = splitClipboardText(CHAR(text), ienc);
+		UNPROTECT(1);
 	    } else if (format == CF_TEXT || format == CF_OEMTEXT || format == CF_DIF) {
 		/* can we get the encoding out of a CF_LOCALE entry? */
 		ans = splitClipboardText(pc, 0);
