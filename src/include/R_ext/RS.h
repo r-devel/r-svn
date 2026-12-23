@@ -37,6 +37,7 @@
 #endif
 
 #include <Rconfig.h>		/* for HAVE_F77_UNDERSCORE */
+#include <R_ext/Visibility.h>
 
 #ifdef  __cplusplus
 extern "C" {
@@ -45,11 +46,11 @@ extern "C" {
 /* S Like Memory Management */
 
 /* experimental API */
-extern void *R_chk_calloc(R_SIZE_T, R_SIZE_T);
-extern void *R_chk_realloc(void *, R_SIZE_T);
-extern void R_chk_free(void *);
-extern void *R_chk_memcpy(void *, const void *, R_SIZE_T);
-extern void *R_chk_memset(void *, int, R_SIZE_T);
+R_DLL_EXPORT extern void *R_chk_calloc(R_SIZE_T, R_SIZE_T);
+R_DLL_EXPORT extern void *R_chk_realloc(void *, R_SIZE_T);
+R_DLL_EXPORT extern void R_chk_free(void *);
+R_DLL_EXPORT extern void *R_chk_memcpy(void *, const void *, R_SIZE_T);
+R_DLL_EXPORT extern void *R_chk_memset(void *, int, R_SIZE_T);
 
 /* API */
 #define R_Calloc(n, t)   (t *) R_chk_calloc( (R_SIZE_T) (n), sizeof(t) )

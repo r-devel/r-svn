@@ -90,7 +90,7 @@ Rboolean AllDevicesKilled = FALSE;
 
 static char oldtitle[512];
 
-Rboolean UserBreak = FALSE;
+R_DLL_EXPORT Rboolean UserBreak = FALSE;
 
 /* callbacks */
 static void R_DoNothing(void) {}
@@ -102,7 +102,7 @@ static void R_DoNothing(void) {}
 typedef void (*DO_FUNC)(void);
 static void (* R_Tcl_do)(void) = NULL; /* Initialized to be sure */
 
-void set_R_Tcldo(DO_FUNC ptr)
+R_DLL_EXPORT void set_R_Tcldo(DO_FUNC ptr)
 {
     if (R_Tcl_do)
 	error("Thief about! Something other than package tcltk has set or is attempting to set R_Tcl_do");
@@ -110,7 +110,7 @@ void set_R_Tcldo(DO_FUNC ptr)
     return;
 }
 
-void unset_R_Tcldo(DO_FUNC ptr)
+R_DLL_EXPORT void unset_R_Tcldo(DO_FUNC ptr)
 {
     /* This needs to be a warning not an error, or tcltk will not be able
        to be detached. */
@@ -1104,7 +1104,7 @@ static Rboolean use_workspace(Rstart Rp, char *name, Rboolean usedRdata)
     return FALSE;
 }
 
-int cmdlineoptions(int ac, char **av)
+R_DLL_EXPORT int cmdlineoptions(int ac, char **av)
 {
     int   i;
     char  s[1024], cmdlines[10000], *RUser, *RHome;
@@ -1411,13 +1411,13 @@ int cmdlineoptions(int ac, char **av)
 }
 
 /* only for back-compatibility: used by Rserve */
-void setup_term_ui(void)
+R_DLL_EXPORT void setup_term_ui(void)
 {
     initapp(0, 0);
     readconsolecfg();
 }
 
-void saveConsoleTitle(void)
+R_DLL_EXPORT void saveConsoleTitle(void)
 {
     GetConsoleTitle(oldtitle, 512);
 }

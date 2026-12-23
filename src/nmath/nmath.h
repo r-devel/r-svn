@@ -80,7 +80,7 @@ double	Rf_gamma_cody(double);
 #define ML_NAN		R_NaN
 
 
-void R_CheckUserInterrupt(void);
+R_DLL_EXPORT void R_CheckUserInterrupt(void);
 /* Ei-ji Nakama reported that AIX 5.2 has calloc as a macro and objected
    to redefining it.  Tests added for 2.2.1 */
 #ifdef calloc

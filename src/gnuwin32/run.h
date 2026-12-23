@@ -21,6 +21,7 @@
 
 #define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
+#include <R_ext/Visibility.h>
 
 typedef struct {
     PROCESS_INFORMATION pi;
@@ -43,10 +44,10 @@ typedef struct structRPIPE rpipe;
  * if runcmd return NOLAUNCH, problems in process start
 */
 #define runcmd Rf_runcmd
-int runcmd(const char *cmd, cetype_t enc, int wait, int visible, 
+R_DLL_EXPORT int runcmd(const char *cmd, cetype_t enc, int wait, int visible, 
            const char *fin, const char *fout, const char *ferr);
 
-int runcmd_timeout(const char *cmd, cetype_t enc, int wait, int visible, 
+R_DLL_EXPORT int runcmd_timeout(const char *cmd, cetype_t enc, int wait, int visible, 
                    const char *fin, const char *fout, const char *ferr,
                    int timeout, int *timedout, int consignals);
 

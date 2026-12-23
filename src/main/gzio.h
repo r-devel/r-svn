@@ -181,7 +181,7 @@ static void check_header(gz_stream *s)
     s->z_err = s->z_eof ? Z_DATA_ERROR : Z_OK;
 }
 
-gzFile R_gzopen (const char *path, const char *mode)
+R_DLL_EXPORT gzFile R_gzopen (const char *path, const char *mode)
 {
     int err;
     int level = Z_DEFAULT_COMPRESSION; /* compression level */
@@ -380,7 +380,7 @@ static int R_gzread (gzFile file, voidp buf, unsigned len)
 }
 
 /* for devPS.c */
-char *R_gzgets(gzFile file, char *buf, int len)
+R_DLL_EXPORT char *R_gzgets(gzFile file, char *buf, int len)
 {
     char *b = buf;
     if (buf == Z_NULL || len <= 0) return Z_NULL;
@@ -538,7 +538,7 @@ static int R_gzseek (gzFile file, Rz_off_t offset, int whence)
     return 0;
 }
 
-int R_gzclose (gzFile file)
+R_DLL_EXPORT int R_gzclose (gzFile file)
 {
     gz_stream *s = (gz_stream*) file;
     if (s == NULL) return Z_STREAM_ERROR;

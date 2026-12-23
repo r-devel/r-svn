@@ -31,7 +31,7 @@ SEXP complex_math2(SEXP, SEXP, SEXP, SEXP);
 SEXP complex_unary(ARITHOP_TYPE, SEXP, SEXP);
 SEXP complex_binary(ARITHOP_TYPE, SEXP, SEXP);
 
-double R_pow(double x, double y);
+R_DLL_EXPORT double R_pow(double x, double y);
 static R_INLINE double R_POW(double x, double y) /* handle x ^ 2 inline */
 {
     return y == 2.0 ? x * x : R_pow(x, y);
@@ -97,4 +97,4 @@ static R_INLINE SEXP R_allocOrReuseVector(SEXP s1, SEXP s2,
 
 // we document that tanpi(0.5) is NaN, but TS 18661-4:2015
 // does not require this and the Solaris and macOS versions give Inf.
-double Rtanpi(double);
+R_DLL_EXPORT double Rtanpi(double);

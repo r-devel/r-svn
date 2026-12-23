@@ -1465,7 +1465,7 @@ attribute_hidden SEXP do_tilde(SEXP call, SEXP op, SEXP args, SEXP rho)
 }
 
 /* For use in packages */
-const char *getPRIMNAME(SEXP object)
+R_DLL_EXPORT const char *getPRIMNAME(SEXP object)
 {
     return PRIMNAME(object);
 }

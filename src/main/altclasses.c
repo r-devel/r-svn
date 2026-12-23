@@ -284,7 +284,7 @@ static SEXP compact_intseq_Sum(SEXP x, Rboolean narm)
  * Class Objects and Method Tables
  */
 
-R_altrep_class_t R_compact_intseq_class;
+R_DLL_EXPORT R_altrep_class_t R_compact_intseq_class;
 
 static void InitCompactIntegerClass(void)
 {
@@ -525,7 +525,7 @@ static SEXP compact_realseq_Sum(SEXP x, Rboolean narm)
  */
 
 
-R_altrep_class_t R_compact_realseq_class;
+R_DLL_EXPORT R_altrep_class_t R_compact_realseq_class;
 
 static void InitCompactRealClass(void)
 {

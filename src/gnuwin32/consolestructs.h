@@ -20,6 +20,7 @@
  */
  
 #include "guicolors.h"
+#include <R_ext/Visibility.h>
 
 /* xbuf */
 
@@ -113,11 +114,11 @@ typedef struct structConsoleData *ConsoleData;
 
 #define RSHOW(r) {gbitblt(c, p->bm, topleft(r), r);}
 
-ConsoleData newconsoledata(font f, int rows, int cols,
+R_DLL_EXPORT ConsoleData newconsoledata(font f, int rows, int cols,
     int bufbytes, int buflines,
     rgb *guiColors, int kind, int buffered, int cursor_blink);
 
-void freeConsoleData(ConsoleData p);
+R_DLL_EXPORT void freeConsoleData(ConsoleData p);
 void setfirstvisible(control c, int fv);
 void setfirstcol(control c, int newcol);
 void console_sbf(control c, int pos);
@@ -129,10 +130,10 @@ void console_ctrlkeyin(control c, int key);
 void console_normalkeyin(control c, int k);
 void console_im(control c, font *f, point *pt);
 
-extern font consolefn;
+R_DLL_EXPORT extern font consolefn;
 extern int fontsty, pointsize;
 extern int consoler, consolec;
-extern int pagerrow, pagercol;
+R_DLL_EXPORT extern int pagerrow, pagercol;
 
 #define DIMLBUF 250000          /* console buffer size in chars */
 #define MLBUF   8000            /* console buffer size in lines */

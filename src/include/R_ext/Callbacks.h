@@ -63,9 +63,9 @@ struct _ToplevelCallback {
 extern "C" {
 #endif
 
-Rboolean Rf_removeTaskCallbackByIndex(int id);
-Rboolean Rf_removeTaskCallbackByName(const char *name);
-R_ToplevelCallbackEl* Rf_addTaskCallback(R_ToplevelCallback cb, void *data, void (*finalizer)(void *), const char *name, int *pos);
+R_DLL_EXPORT Rboolean Rf_removeTaskCallbackByIndex(int id);
+R_DLL_EXPORT Rboolean Rf_removeTaskCallbackByName(const char *name);
+R_DLL_EXPORT R_ToplevelCallbackEl* Rf_addTaskCallback(R_ToplevelCallback cb, void *data, void (*finalizer)(void *), const char *name, int *pos);
 
 #ifdef __cplusplus
 }

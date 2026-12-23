@@ -30,7 +30,7 @@ typedef struct {
     Rf_do_lapack do_lapack;
 } R_LapackRoutines;
 
-R_LapackRoutines *R_setLapackRoutines(R_LapackRoutines *routines);
+R_DLL_EXPORT R_LapackRoutines *R_setLapackRoutines(R_LapackRoutines *routines);
 
 
 #endif /* R_LAPACK_MODULE_H */

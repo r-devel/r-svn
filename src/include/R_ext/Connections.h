@@ -24,6 +24,7 @@
 #define R_EXT_CONNECTIONS_H_
 
 #include <R_ext/Boolean.h>
+#include <R_ext/Visibility.h>
 
 #if defined(__cplusplus) && !defined(DO_NOT_USE_CXX_HEADERS)
 # include <cstddef>
@@ -88,10 +89,10 @@ struct Rconn {
 extern "C" {
 #endif
 
-SEXP   R_new_custom_connection(const char *description, const char *mode, const char *class_name, Rconnection *ptr);
-size_t R_ReadConnection(Rconnection con, void *buf, size_t n);
-size_t R_WriteConnection(Rconnection con, void *buf, size_t n);
-Rconnection R_GetConnection(SEXP sConn); // added in R 3.3.0
+R_DLL_EXPORT SEXP   R_new_custom_connection(const char *description, const char *mode, const char *class_name, Rconnection *ptr);
+R_DLL_EXPORT size_t R_ReadConnection(Rconnection con, void *buf, size_t n);
+R_DLL_EXPORT size_t R_WriteConnection(Rconnection con, void *buf, size_t n);
+R_DLL_EXPORT Rconnection R_GetConnection(SEXP sConn); // added in R 3.3.0
 
 #ifdef  __cplusplus
 }

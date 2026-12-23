@@ -162,7 +162,6 @@ it documents those in the first line.
 For 'base' R addition of a new .Call()able Lapack routine,
 all these files must be updated {path relative to R's topdir}:
 
-  src/gnuwin32/Rdll.hide
   src/include/R_ext/Lapack.h
   src/include/Rmodules/Rlapack.h
   src/main/basedecl.h

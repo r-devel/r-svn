@@ -1938,7 +1938,7 @@ void F77_SUB(rwarnc)(char *msg, int *nchar)
     warning("%s", buf);
 }
 
-void F77_SUB(rchkusr)(void)
+R_DLL_EXPORT void F77_SUB(rchkusr)(void)
 {
     R_CheckUserInterrupt();
 }
@@ -2041,7 +2041,7 @@ static int s2unicode[224] = {
     0x23A0, 0x23A4, 0x23A5, 0x23A6, 0x23AB, 0x23AC, 0x23AD, 0x0020
 };
 
-void *Rf_AdobeSymbol2utf8(char *work, const char *c0, size_t nwork,
+R_DLL_EXPORT void *Rf_AdobeSymbol2utf8(char *work, const char *c0, size_t nwork,
 			  Rboolean usePUA)
 {
     const unsigned char *c = (unsigned char *) c0;
@@ -2078,7 +2078,7 @@ void *Rf_AdobeSymbol2utf8(char *work, const char *c0, size_t nwork,
  * (or through Rf_AdobeSymbol2ucs2() then Rf_ucstoutf8())
  * i.e., we are dealing with CE_UTF8 string that has come from CE_SYMBOL string.
 */
-int Rf_utf8toAdobeSymbol(char *out, const char *in) {
+R_DLL_EXPORT int Rf_utf8toAdobeSymbol(char *out, const char *in) {
     int i, j, k, used, tmp, nc = 0, found;
     int *symbolint;
     const char *s = in;
@@ -2108,7 +2108,7 @@ int Rf_utf8toAdobeSymbol(char *out, const char *in) {
     return nc;
 }
 
-const char* Rf_utf8Toutf8NoPUA(const char *in)
+R_DLL_EXPORT const char* Rf_utf8Toutf8NoPUA(const char *in)
 {
     int i, j, used, tmp;
     /* At least enough because assumes each incoming char only one byte */
@@ -2147,7 +2147,7 @@ const char* Rf_utf8Toutf8NoPUA(const char *in)
     return result;
 }
 
-const char* Rf_utf8ToLatin1AdobeSymbol2utf8(const char *in, Rboolean usePUA)
+R_DLL_EXPORT const char* Rf_utf8ToLatin1AdobeSymbol2utf8(const char *in, Rboolean usePUA)
 {
   const char *latinStr;
   char *utf8str;

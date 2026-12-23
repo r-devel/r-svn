@@ -24,13 +24,14 @@
 #define REMBEDDED_H_
 
 #include <R_ext/Boolean.h>
+#include <R_ext/Visibility.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-extern int Rf_initEmbeddedR(int argc, char *argv[]);
-extern void Rf_endEmbeddedR(int fatal);
+R_DLL_EXPORT extern int Rf_initEmbeddedR(int argc, char *argv[]);
+R_DLL_EXPORT extern void Rf_endEmbeddedR(int fatal);
 
 /* From here on down can be helpful in writing tailored startup and
    termination code */
@@ -39,31 +40,31 @@ extern void Rf_endEmbeddedR(int fatal);
 # define LibExtern extern
 #endif
 
-int Rf_initialize_R(int ac, char **av);
-void setup_Rmainloop(void);
-void run_Rmainloop(void);
-extern void R_ReplDLLinit(void);
-extern int R_ReplDLLdo1(void);
+R_DLL_EXPORT int Rf_initialize_R(int ac, char **av);
+R_DLL_EXPORT void setup_Rmainloop(void);
+R_DLL_EXPORT void run_Rmainloop(void);
+R_DLL_EXPORT extern void R_ReplDLLinit(void);
+R_DLL_EXPORT extern int R_ReplDLLdo1(void);
 
-void R_setStartTime(void);
-extern void R_RunExitFinalizers(void);
-extern void CleanEd(void);
-extern void Rf_KillAllDevices(void);
+R_DLL_EXPORT void R_setStartTime(void);
+R_DLL_EXPORT extern void R_RunExitFinalizers(void);
+R_DLL_EXPORT extern void CleanEd(void);
+R_DLL_EXPORT extern void Rf_KillAllDevices(void);
 LibExtern int R_DirtyImage;
-extern void R_CleanTempDir(void);
+R_DLL_EXPORT extern void R_CleanTempDir(void);
 LibExtern char *R_TempDir;    
-extern void R_SaveGlobalEnv(void);
+R_DLL_EXPORT extern void R_SaveGlobalEnv(void);
 
 #ifdef _WIN32
-extern char *getDLLVersion(void), *getRUser(void), *get_R_HOME(void);
-extern void freeRUser(char *), free_R_HOME(char *);
-extern void setup_term_ui(void);
+R_DLL_EXPORT extern char *getDLLVersion(void), *getRUser(void), *get_R_HOME(void);
+R_DLL_EXPORT extern void freeRUser(char *), free_R_HOME(char *);
+R_DLL_EXPORT extern void setup_term_ui(void);
 LibExtern int UserBreak;
-extern Rboolean AllDevicesKilled;
+R_DLL_EXPORT extern Rboolean AllDevicesKilled;
 extern void editorcleanall(void);
 extern int GA_initapp(int, char **);
 extern void GA_appcleanup(void);
-extern void readconsolecfg(void);
+R_DLL_EXPORT extern void readconsolecfg(void);
 #else
 void fpu_setup(Rboolean start);
 #endif

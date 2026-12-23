@@ -94,7 +94,7 @@ struct plHersheyAccentedCharInfoStruct
   unsigned char composite, character, accent;
 };
 
-extern const struct plHersheyAccentedCharInfoStruct _hershey_accented_char_info[];
+R_DLL_EXPORT extern const struct plHersheyAccentedCharInfoStruct _hershey_accented_char_info[];
 
 /* types of accent, for a composite character in a Hershey font */
 #define ACC0 (16384 + 0)	/* superimpose on character */
@@ -127,7 +127,7 @@ struct plTypefaceInfoStruct
   int fonts[FONTS_PER_TYPEFACE];
 };
 
-extern const struct plTypefaceInfoStruct _hershey_typeface_info[];
+R_DLL_EXPORT extern const struct plTypefaceInfoStruct _hershey_typeface_info[];
 
 /* PAUL MURRELL
    Modified this declaration

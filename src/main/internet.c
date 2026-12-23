@@ -69,7 +69,7 @@ static void internet_Init(void)
     return;
 }
 
-SEXP Rdownload(SEXP args)
+R_DLL_EXPORT SEXP Rdownload(SEXP args)
 {
     if(!initialized) internet_Init();
     if(initialized > 0)
@@ -117,7 +117,7 @@ attribute_hidden Rconnection R_newservsock(int port)
     }
 }
 
-int extR_HTTPDCreate(const char *ip, int port)
+R_DLL_EXPORT int extR_HTTPDCreate(const char *ip, int port)
 {
     if(!initialized) internet_Init();
     if(initialized > 0)
@@ -127,7 +127,7 @@ int extR_HTTPDCreate(const char *ip, int port)
     return -1;
 }
 
-void extR_HTTPDStop(void)
+R_DLL_EXPORT void extR_HTTPDStop(void)
 {
     if(!initialized) internet_Init();
     if(initialized > 0)
@@ -137,7 +137,7 @@ void extR_HTTPDStop(void)
 }
 
 
-SEXP Rsockconnect(SEXP sport, SEXP shost)
+R_DLL_EXPORT SEXP Rsockconnect(SEXP sport, SEXP shost)
 {
     if (length(sport) != 1) error("invalid 'socket' argument");
     int port = asInteger(sport);
@@ -151,7 +151,7 @@ SEXP Rsockconnect(SEXP sport, SEXP shost)
     return ScalarInteger(port); // The socket number
 }
 
-SEXP Rsockread(SEXP ssock, SEXP smaxlen)
+R_DLL_EXPORT SEXP Rsockread(SEXP ssock, SEXP smaxlen)
 {
     if (length(ssock) != 1) error("invalid 'socket' argument");
     int sock = asInteger(ssock);
@@ -176,7 +176,7 @@ SEXP Rsockread(SEXP ssock, SEXP smaxlen)
 		       
 }
 
-SEXP Rsockclose(SEXP ssock)
+R_DLL_EXPORT SEXP Rsockclose(SEXP ssock)
 {
     if (length(ssock) != 1) error("invalid 'socket' argument");
     int sock = asInteger(ssock);
@@ -189,7 +189,7 @@ SEXP Rsockclose(SEXP ssock)
     return ScalarLogical(sock);
 }
 
-SEXP Rsockopen(SEXP sport)
+R_DLL_EXPORT SEXP Rsockopen(SEXP sport)
 {
     if (length(sport) != 1) error("invalid 'port' argument");
     int port = asInteger(sport);
@@ -201,7 +201,7 @@ SEXP Rsockopen(SEXP sport)
     return ScalarInteger(port); // The socket number
 }
 
-SEXP Rsocklisten(SEXP ssock)
+R_DLL_EXPORT SEXP Rsocklisten(SEXP ssock)
 {
     if (length(ssock) != 1) error("invalid 'socket' argument");
     int sock = asInteger(ssock), len = 256;
@@ -220,7 +220,7 @@ SEXP Rsocklisten(SEXP ssock)
     return ans;
 }
 
-SEXP Rsockwrite(SEXP ssock, SEXP sstring)
+R_DLL_EXPORT SEXP Rsockwrite(SEXP ssock, SEXP sstring)
 {
     if (length(ssock) != 1) error("invalid 'socket' argument");
     int sock = asInteger(ssock), start = 0, end, len;

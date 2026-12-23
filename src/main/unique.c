@@ -2273,7 +2273,7 @@ static void HashTableSetup1(SEXP x, HashData *d)
 }
 
 /* used in utils */
-SEXP Rf_csduplicated(SEXP x)
+R_DLL_EXPORT SEXP Rf_csduplicated(SEXP x)
 {
     if(TYPEOF(x) != STRSXP)
 	error("C function 'csduplicated' not called on a STRSXP");

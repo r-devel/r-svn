@@ -120,7 +120,7 @@ int R_IsNaN(double x)
    This workaround is called only when ISNAN() is used
    in a user code in a file with __cplusplus defined */
 
-int R_isnancpp(double x)
+R_DLL_EXPORT int R_isnancpp(double x)
 {
    return (isnan(x)!=0);
 }

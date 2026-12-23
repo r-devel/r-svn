@@ -17,8 +17,10 @@
  *  https://www.R-project.org/Licenses/
  */
 
-int optopenfile(const char *fname);
-void optclosefile(void);
-char *optfile(void);
-int optline(void);
-int optread(char *opt[], const char sep);
+#include <R_ext/Visibility.h>
+
+R_DLL_EXPORT int optopenfile(const char *fname);
+R_DLL_EXPORT void optclosefile(void);
+R_DLL_EXPORT char *optfile(void);
+R_DLL_EXPORT int optline(void);
+R_DLL_EXPORT int optread(char *opt[], const char sep);

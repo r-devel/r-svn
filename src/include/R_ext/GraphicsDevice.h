@@ -46,6 +46,7 @@
 
 #include <R_ext/libextern.h>
 #include <R_ext/Boolean.h>
+#include <R_ext/Visibility.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -907,33 +908,33 @@ struct _DevDesc {
 #define utf8ToLatin1AdobeSymbol2utf8 Rf_utf8ToLatin1AdobeSymbol2utf8
 
 /* Properly declared version of devNumber */
-int ndevNumber(pDevDesc );
+R_DLL_EXPORT int ndevNumber(pDevDesc );
 
 /* How many devices exist ? (>= 1) */
-int NumDevices(void);
+R_DLL_EXPORT int NumDevices(void);
 
 /* Check for an available device slot */
-void R_CheckDeviceAvailable(void);
-Rboolean R_CheckDeviceAvailableBool(void);
+R_DLL_EXPORT void R_CheckDeviceAvailable(void);
+R_DLL_EXPORT Rboolean R_CheckDeviceAvailableBool(void);
 
 /* Return the number of the current device. */
-int curDevice(void);
+R_DLL_EXPORT int curDevice(void);
 
 /* Return the number of the next device. */
-int nextDevice(int);
+R_DLL_EXPORT int nextDevice(int);
 
 /* Return the number of the previous device. */
-int prevDevice(int);
+R_DLL_EXPORT int prevDevice(int);
 
 /* Make the specified device (specified by number) the current device */
-int selectDevice(int);
+R_DLL_EXPORT int selectDevice(int);
 
 /* Kill device which is identified by number. */
-void killDevice(int);
+R_DLL_EXPORT void killDevice(int);
 
-int NoDevices(void); /* used in engine, graphics, plot, grid */
+R_DLL_EXPORT int NoDevices(void); /* used in engine, graphics, plot, grid */
 
-void NewFrameConfirm(pDevDesc); /* used in graphics.c, grid */
+R_DLL_EXPORT void NewFrameConfirm(pDevDesc); /* used in graphics.c, grid */
 
 
 /* Graphics events: defined in gevents.c */
@@ -961,12 +962,12 @@ typedef enum {meMouseDown = 0,
 #define doIdle			Rf_doIdle
 #define doesIdle		Rf_doesIdle
 
-void doMouseEvent(pDevDesc dd, R_MouseEvent event,
+R_DLL_EXPORT void doMouseEvent(pDevDesc dd, R_MouseEvent event,
                   int buttons, double x, double y);
-void doKeybd(pDevDesc dd, R_KeyName rkey,
+R_DLL_EXPORT void doKeybd(pDevDesc dd, R_KeyName rkey,
 	     const char *keyname);
-void doIdle(pDevDesc dd);
-Rboolean doesIdle(pDevDesc dd);
+R_DLL_EXPORT void doIdle(pDevDesc dd);
+R_DLL_EXPORT Rboolean doesIdle(pDevDesc dd);
 
 /* For use in third-party devices when setting up a device:
  * duplicates Defn.h which is used internally.
@@ -985,18 +986,18 @@ Rboolean doesIdle(pDevDesc dd);
     
 LibExtern Rboolean R_interrupts_suspended;    
 LibExtern int R_interrupts_pending;
-extern void Rf_onintr(void);
+R_DLL_EXPORT extern void Rf_onintr(void);
 LibExtern Rboolean mbcslocale;
 #endif
 
 /* Useful for devices: translates Adobe symbol encoding to UTF-8 */
-extern void *AdobeSymbol2utf8(char*out, const char *in, size_t nwork,
+R_DLL_EXPORT extern void *AdobeSymbol2utf8(char*out, const char *in, size_t nwork,
                               Rboolean usePUA);
-extern int utf8toAdobeSymbol(char* out, const char *in);
-const char* utf8Toutf8NoPUA(const char *in);
-const char* utf8ToLatin1AdobeSymbol2utf8(const char *in, Rboolean usePUA);
+R_DLL_EXPORT extern int utf8toAdobeSymbol(char* out, const char *in);
+R_DLL_EXPORT const char* utf8Toutf8NoPUA(const char *in);
+R_DLL_EXPORT const char* utf8ToLatin1AdobeSymbol2utf8(const char *in, Rboolean usePUA);
 /* Translates Unicode point to UTF-8 */
-extern size_t Rf_ucstoutf8(char *s, const unsigned int c);
+R_DLL_EXPORT extern size_t Rf_ucstoutf8(char *s, const unsigned int c);
 
 #ifdef __cplusplus
 }

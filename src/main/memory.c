@@ -3923,8 +3923,8 @@ int (REFCNT)(SEXP x) { return REFCNT(CHK(x)); }
 attribute_hidden int (TRACKREFS)(SEXP x) { return TRACKREFS(CHK(x)); }
 int (ALTREP)(SEXP x) { return ALTREP(CHK(x)); }
 void (MARK_NOT_MUTABLE)(SEXP x) { MARK_NOT_MUTABLE(CHK(x)); }
-int (MAYBE_SHARED)(SEXP x) { return MAYBE_SHARED(CHK(x)); }
-int (NO_REFERENCES)(SEXP x) { return NO_REFERENCES(CHK(x)); }
+R_DLL_EXPORT int (MAYBE_SHARED)(SEXP x) { return MAYBE_SHARED(CHK(x)); }
+R_DLL_EXPORT int (NO_REFERENCES)(SEXP x) { return NO_REFERENCES(CHK(x)); }
 
 // this is NOT a function version of the IS_SCALAR macro!
 int (IS_SCALAR)(SEXP x, int type)
@@ -4121,7 +4121,7 @@ attribute_hidden void (SETALTREP)(SEXP x, int v) { SETALTREP(x, v); }
 #endif
 
 /* temporary, to ease transition away from remapping */
-R_xlen_t Rf_XLENGTH(SEXP x) { return XLENGTH(CHK2(x)); }
+R_DLL_EXPORT R_xlen_t Rf_XLENGTH(SEXP x) { return XLENGTH(CHK2(x)); }
 
 const char *(R_CHAR)(SEXP x) {
     if(TYPEOF(x) != CHARSXP) // Han-Tak proposes to prepend  'x && '
@@ -4195,7 +4195,7 @@ void *(STDVEC_DATAPTR)(SEXP x)
 }
 
 /* nedded for implementing Dataptr ALTREP methods */
-void *DATAPTR_RW(SEXP x) { return DATAPTR(x); }
+R_DLL_EXPORT void *DATAPTR_RW(SEXP x) { return DATAPTR(x); }
 
 int *(LOGICAL)(SEXP x) {
     if(TYPEOF(x) != LGLSXP)
@@ -4843,15 +4843,15 @@ attribute_hidden void (SET_PRIMFUN)(SEXP x, CCODE f) { PRIMFUN(CHK(x)) = f; }
 attribute_hidden int (IS_BYTES)(SEXP x) { return IS_BYTES(CHK(x)); }
 attribute_hidden int (IS_LATIN1)(SEXP x) { return IS_LATIN1(CHK(x)); }
 /* Next two are used in package utils */
-int  (IS_ASCII)(SEXP x) { return IS_ASCII(CHK(x)); }
-int  (IS_UTF8)(SEXP x) { return IS_UTF8(CHK(x)); }
+R_DLL_EXPORT int  (IS_ASCII)(SEXP x) { return IS_ASCII(CHK(x)); }
+R_DLL_EXPORT int  (IS_UTF8)(SEXP x) { return IS_UTF8(CHK(x)); }
 attribute_hidden void (SET_BYTES)(SEXP x) { SET_BYTES(CHK(x)); }
 attribute_hidden void (SET_LATIN1)(SEXP x) { SET_LATIN1(CHK(x)); }
 attribute_hidden void (SET_UTF8)(SEXP x) { SET_UTF8(CHK(x)); }
 attribute_hidden void (SET_ASCII)(SEXP x) { SET_ASCII(CHK(x)); }
-/*attribute_hidden*/ int  (ENC_KNOWN)(SEXP x) { return ENC_KNOWN(CHK(x)); }
+R_DLL_EXPORT /*attribute_hidden*/ int  (ENC_KNOWN)(SEXP x) { return ENC_KNOWN(CHK(x)); }
 attribute_hidden void (SET_CACHED)(SEXP x) { SET_CACHED(CHK(x)); }
-/*attribute_hidden*/ int  (IS_CACHED)(SEXP x) { return IS_CACHED(CHK(x)); }
+R_DLL_EXPORT /*attribute_hidden*/ int  (IS_CACHED)(SEXP x) { return IS_CACHED(CHK(x)); }
 
 /*******************************************/
 /* Non-sampling memory use profiler
@@ -4933,7 +4933,7 @@ static void R_InitMemReporting(SEXP filename, int append,
     return;
 }
 
-SEXP do_Rprofmem(SEXP args)
+R_DLL_EXPORT SEXP do_Rprofmem(SEXP args)
 {
     SEXP filename;
     R_size_t threshold = 0;

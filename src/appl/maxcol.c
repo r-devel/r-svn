@@ -39,7 +39,7 @@
 
 #define RELTOL 1e-5
 
-void R_max_col(double *matrix, int *nr, int *nc, int *maxes, int *ties_meth)
+R_DLL_EXPORT void R_max_col(double *matrix, int *nr, int *nc, int *maxes, int *ties_meth)
 {
     int	 c, m;
     size_t  n_r = *nr; // for indexing like r + c * n_r

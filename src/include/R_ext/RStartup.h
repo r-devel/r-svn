@@ -35,6 +35,7 @@
 #endif
 
 //#include <R_ext/Boolean.h>	/* TRUE/FALSE and formerly for Rboolean */
+#include <R_ext/Visibility.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -139,27 +140,27 @@ typedef struct
 
 typedef structRstart *Rstart;
 
-void R_DefParams(Rstart); /* only for RstartVersion 0 */
-int R_DefParamsEx(Rstart, int);
+R_DLL_EXPORT void R_DefParams(Rstart); /* only for RstartVersion 0 */
+R_DLL_EXPORT int R_DefParamsEx(Rstart, int);
     /* New code should always use R_DefParamsEx(Rstart, RSTART_VERSION) to
        inform R about the version of the structure used. R_DefParams(Rstart)
        only supports version 0 of the structure.
     */
-void R_SetParams(Rstart);
+R_DLL_EXPORT void R_SetParams(Rstart);
 #ifdef Win32
 void R_DefCallbacks(Rstart, int);
 #endif
 void R_SetWin32(Rstart);
-void R_SizeFromEnv(Rstart);
-void R_common_command_line(int *, char **, Rstart);
+R_DLL_EXPORT void R_SizeFromEnv(Rstart);
+R_DLL_EXPORT void R_common_command_line(int *, char **, Rstart);
 
-void R_set_command_line_arguments(int argc, char **argv);
+R_DLL_EXPORT void R_set_command_line_arguments(int argc, char **argv);
 
-void setup_Rmainloop(void); // also in Rembedded.h
-void run_Rmainloop(void); // also in Rembedded.h
+R_DLL_EXPORT void setup_Rmainloop(void); // also in Rembedded.h
+R_DLL_EXPORT void run_Rmainloop(void); // also in Rembedded.h
 
-SA_TYPE R_GetSaveAction(void);
-SA_TYPE R_SetSaveAction(SA_TYPE newval);
+R_DLL_EXPORT SA_TYPE R_GetSaveAction(void);
+R_DLL_EXPORT SA_TYPE R_SetSaveAction(SA_TYPE newval);
 
 #ifdef __cplusplus
 }

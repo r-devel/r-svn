@@ -79,6 +79,6 @@ SEXP R_ParseConn(Rconnection con, int n, ParseStatus *status, SEXP srcfile);
 
 	/* Report a parse error */
 
-NORET void parseError(SEXP call, int linenum);
+NORET R_DLL_EXPORT void parseError(SEXP call, int linenum);
 
 #endif /* not R_PARSE_H */

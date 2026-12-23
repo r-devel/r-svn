@@ -70,14 +70,14 @@ typedef struct clpconn {
 #define init_con	Rf_init_con
 #define con_pushback	Rf_con_pushback
 
-int Rconn_fgetc(Rconnection con);
+R_DLL_EXPORT int Rconn_fgetc(Rconnection con);
 int Rconn_ungetc(int c, Rconnection con);
 size_t Rconn_getline(Rconnection con, char *buf, size_t bufsize);
-int Rconn_printf(Rconnection con, const char *format, ...) R_PRINTF_FORMAT(2, 3);
-Rconnection getConnection(int n);
+R_DLL_EXPORT int Rconn_printf(Rconnection con, const char *format, ...) R_PRINTF_FORMAT(2, 3);
+R_DLL_EXPORT Rconnection getConnection(int n);
 Rconnection getConnection_no_err(int n);
 Rboolean switch_stdout(int icon, int closeOnExit);
-void init_con(Rconnection new, const char *description, int enc,
+R_DLL_EXPORT void init_con(Rconnection new, const char *description, int enc,
 	      const char * const mode);
 Rconnection R_newurl(const char *description, const char * const mode,
 		     SEXP headers, int type);
@@ -87,14 +87,14 @@ Rconnection R_newservsock(int port);
 Rconnection in_R_newservsock(int port);
 
 Rconnection R_newunz(const char *description, const char * const mode);
-int dummy_fgetc(Rconnection con);
-int dummy_vfprintf(Rconnection con, const char *format, va_list ap);
+R_DLL_EXPORT int dummy_fgetc(Rconnection con);
+R_DLL_EXPORT int dummy_vfprintf(Rconnection con, const char *format, va_list ap);
 int getActiveSink(int n);
-void con_pushback(Rconnection con, Rboolean newLine, char *line);
+R_DLL_EXPORT void con_pushback(Rconnection con, Rboolean newLine, char *line);
 
 int Rsockselect(int nsock, int *insockfd, int *ready, int *write, double timeout);
 
 #define set_iconv Rf_set_iconv
-void set_iconv(Rconnection con);
+R_DLL_EXPORT void set_iconv(Rconnection con);
 #endif
 

@@ -416,7 +416,7 @@ static SEXP ziplist(const char *zipname)
 
 /* called from a .External in package 'utils', so managing
    the R_alloc stack here is prudence */
-SEXP Runzip(SEXP args)
+R_DLL_EXPORT SEXP Runzip(SEXP args)
 {
     SEXP  fn, ans, names = R_NilValue;
     char  zipname[R_PATH_MAX], dest[R_PATH_MAX];

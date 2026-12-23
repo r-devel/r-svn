@@ -117,7 +117,7 @@ static size_t double_backslashes(char *s, char *out, size_t bufsize)
 }
 
 
-void Rconsolecmd(char *cmd)
+R_DLL_EXPORT void Rconsolecmd(char *cmd)
 {
     consolecmd(RConsole, cmd);
 }
@@ -1094,7 +1094,7 @@ static int RguiWindowMenu(void)
 
 #include <locale.h>
 
-int setupui(void)
+R_DLL_EXPORT int setupui(void)
 {
     char *p, *ctype, Rlocale[1000] = ""; /* Windows' locales can be very long */
 
@@ -1286,7 +1286,7 @@ int setupui(void)
 }
 
 static RECT RframeRect; /* for use by pagercreate */
-RECT *RgetMDIsize(void)
+R_DLL_EXPORT RECT *RgetMDIsize(void)
 {
     GetClientRect(hwndClient, &RframeRect);
     return &RframeRect;

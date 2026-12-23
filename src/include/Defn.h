@@ -107,8 +107,8 @@ Rcomplex Rf_ComplexFromReal(double, int*);
 				  Memory.h, PrtUtil.h, Utils.h */
 #undef CALLED_FROM_DEFN_H
 
-Rboolean Rf_asRbool(SEXP x,SEXP call);
-bool Rf_asBool2(SEXP x,SEXP call);
+R_DLL_EXPORT Rboolean Rf_asRbool(SEXP x,SEXP call);
+R_DLL_EXPORT bool Rf_asBool2(SEXP x,SEXP call);
 
 
 /* UUID identifying the internals version -- packages using compiled
@@ -553,7 +553,7 @@ typedef union {
 #define IS_GETTER_CALL(call) (CADR(call) == R_TmpvalSymbol)
 
 #ifdef LONG_VECTOR_SUPPORT
-    NORET R_len_t R_BadLongVector(SEXP, const char *, int);
+    NORET R_DLL_EXPORT R_len_t R_BadLongVector(SEXP, const char *, int);
 #endif
 
 /* checking for mis-use of multi-threading */
@@ -574,17 +574,17 @@ void R_check_thread(const char *s);
 */
 
 /* General Cons Cell Attributes */
-SEXP (ATTRIB)(SEXP x);
-void SET_ATTRIB(SEXP x, SEXP v);
+R_DLL_EXPORT SEXP (ATTRIB)(SEXP x);
+R_DLL_EXPORT void SET_ATTRIB(SEXP x, SEXP v);
 int  (MARK)(SEXP x);
-int  (OBJECT)(SEXP x);
-int  (NAMED)(SEXP x);
-int  (REFCNT)(SEXP x);
+R_DLL_EXPORT int  (OBJECT)(SEXP x);
+R_DLL_EXPORT int  (NAMED)(SEXP x);
+R_DLL_EXPORT int  (REFCNT)(SEXP x);
 int  (TRACKREFS)(SEXP x);
-void (SET_OBJECT)(SEXP x, int v);
-void (SET_TYPEOF)(SEXP x, int v);
-void (SET_NAMED)(SEXP x, int v);
-void (ENSURE_NAMEDMAX)(SEXP x);
+R_DLL_EXPORT void (SET_OBJECT)(SEXP x, int v);
+R_DLL_EXPORT void (SET_TYPEOF)(SEXP x, int v);
+R_DLL_EXPORT void (SET_NAMED)(SEXP x, int v);
+R_DLL_EXPORT void (ENSURE_NAMEDMAX)(SEXP x);
 void (ENSURE_NAMED)(SEXP x);
 void (SETTER_CLEAR_NAMED)(SEXP x);
 void (RAISE_NAMED)(SEXP x, int n);
@@ -594,11 +594,11 @@ void (DISABLE_REFCNT)(SEXP x);
 void (ENABLE_REFCNT)(SEXP x);
 
 /* S4 object testing */
-int (IS_S4_OBJECT)(SEXP x);
+R_DLL_EXPORT int (IS_S4_OBJECT)(SEXP x);
 
 /* S4 object setting */
-void (SET_S4_OBJECT)(SEXP x);
-void (UNSET_S4_OBJECT)(SEXP x);
+R_DLL_EXPORT void (SET_S4_OBJECT)(SEXP x);
+R_DLL_EXPORT void (UNSET_S4_OBJECT)(SEXP x);
 
 SEXP Rf_S3Class(SEXP);
 int Rf_isBasicClass(const char *);
@@ -629,9 +629,9 @@ void (SET_GROWABLE_BIT)(SEXP x);
 /* Vector Access Functions */
 void (SETLENGTH)(SEXP x, R_xlen_t v);
 void (SET_TRUELENGTH)(SEXP x, R_xlen_t v);
-int  (LEVELS)(SEXP x);
-int  (SETLEVELS)(SEXP x, int v);
-SEXP *(STRING_PTR)(SEXP x);
+R_DLL_EXPORT int  (LEVELS)(SEXP x);
+R_DLL_EXPORT int  (SETLEVELS)(SEXP x, int v);
+R_DLL_EXPORT SEXP *(STRING_PTR)(SEXP x);
 #ifdef TESTING_WRITE_BARRIER
 R_xlen_t (STDVEC_LENGTH)(SEXP);
 R_xlen_t (STDVEC_TRUELENGTH)(SEXP);
@@ -670,51 +670,51 @@ SEXP CONS_NR(SEXP a, SEXP b);
 int  (MISSING)(SEXP x);
 
 /* Closure Access Functions */
-SEXP (BODY)(SEXP x);
-SEXP (CLOENV)(SEXP x);
-int  (RDEBUG)(SEXP x);
+R_DLL_EXPORT SEXP (BODY)(SEXP x);
+R_DLL_EXPORT SEXP (CLOENV)(SEXP x);
+R_DLL_EXPORT int  (RDEBUG)(SEXP x);
 int  (RSTEP)(SEXP x);
 int  (RTRACE)(SEXP x);
-void (SET_RDEBUG)(SEXP x, int v);
+R_DLL_EXPORT void (SET_RDEBUG)(SEXP x, int v);
 void (SET_RSTEP)(SEXP x, int v);
 void (SET_RTRACE)(SEXP x, int v);
-SEXP (FORMALS)(SEXP x);
+R_DLL_EXPORT SEXP (FORMALS)(SEXP x);
 void SET_FORMALS(SEXP x, SEXP v);
 void SET_BODY(SEXP x, SEXP v);
 void SET_CLOENV(SEXP x, SEXP v);
 SEXP R_body_no_src(SEXP x); // body(x) without "srcref" etc, ../main/utils.c
 
 /* Symbol Access Functions */
-SEXP (SYMVALUE)(SEXP x);
-SEXP (INTERNAL)(SEXP x);
-int  (DDVAL)(SEXP x);
+R_DLL_EXPORT SEXP (SYMVALUE)(SEXP x);
+R_DLL_EXPORT SEXP (INTERNAL)(SEXP x);
+R_DLL_EXPORT int  (DDVAL)(SEXP x);
 void (SET_DDVAL)(SEXP x, int v);
 void SET_PRINTNAME(SEXP x, SEXP v);
 void SET_SYMVALUE(SEXP x, SEXP v);
 void SET_INTERNAL(SEXP x, SEXP v);
 
 /* Environment Access Functions */
-SEXP (FRAME)(SEXP x);
-SEXP (ENCLOS)(SEXP x);
-SEXP (HASHTAB)(SEXP x);
-int  (ENVFLAGS)(SEXP x);
-void (SET_ENVFLAGS)(SEXP x, int v);
+R_DLL_EXPORT SEXP (FRAME)(SEXP x);
+R_DLL_EXPORT SEXP (ENCLOS)(SEXP x);
+R_DLL_EXPORT SEXP (HASHTAB)(SEXP x);
+R_DLL_EXPORT int  (ENVFLAGS)(SEXP x);
+R_DLL_EXPORT void (SET_ENVFLAGS)(SEXP x, int v);
 void SET_FRAME(SEXP x, SEXP v);
-void SET_ENCLOS(SEXP x, SEXP v);
+R_DLL_EXPORT void SET_ENCLOS(SEXP x, SEXP v);
 void SET_HASHTAB(SEXP x, SEXP v);
 
 /* Promise Access Functions */
 int  (PRSEEN)(SEXP x);
-SEXP (PRCODE)(SEXP x);
-SEXP (PRENV)(SEXP x);
-SEXP (PRVALUE)(SEXP x);
+R_DLL_EXPORT SEXP (PRCODE)(SEXP x);
+R_DLL_EXPORT SEXP (PRENV)(SEXP x);
+R_DLL_EXPORT SEXP (PRVALUE)(SEXP x);
 void (SET_PRSEEN)(SEXP x, int v);
-void SET_PRENV(SEXP x, SEXP v);
-void SET_PRVALUE(SEXP x, SEXP v);
-void SET_PRCODE(SEXP x, SEXP v);
+R_DLL_EXPORT void SET_PRENV(SEXP x, SEXP v);
+R_DLL_EXPORT void SET_PRVALUE(SEXP x, SEXP v);
+R_DLL_EXPORT void SET_PRCODE(SEXP x, SEXP v);
 void IF_PROMSXP_SET_PRVALUE(SEXP x, SEXP v);
 int  (PROMISE_IS_EVALUATED)(SEXP x);
-SEXP R_PromiseExpr(SEXP);
+R_DLL_EXPORT SEXP R_PromiseExpr(SEXP);
 #ifndef PREXPR
 #define PREXPR(e) R_PromiseExpr(e)
 #endif
@@ -738,17 +738,17 @@ void (SET_HASHVALUE)(SEXP x, int v);
 #define isByteCode(x)	(TYPEOF(x)==BCODESXP)
 
 /* ALTREP internal support */
-int (IS_SCALAR)(SEXP x, int type);
+R_DLL_EXPORT int (IS_SCALAR)(SEXP x, int type);
 SEXP ALTREP_DUPLICATE_EX(SEXP x, Rboolean deep);
 SEXP ALTREP_COERCE(SEXP x, int type);
 Rboolean ALTREP_INSPECT(SEXP, int, int, int, void (*)(SEXP, int, int, int));
 SEXP ALTREP_SERIALIZED_CLASS(SEXP);
 SEXP ALTREP_SERIALIZED_STATE(SEXP);
 SEXP ALTREP_UNSERIALIZE_EX(SEXP, SEXP, SEXP, int, int);
-R_xlen_t ALTREP_LENGTH(SEXP x);
+R_DLL_EXPORT R_xlen_t ALTREP_LENGTH(SEXP x);
 R_xlen_t ALTREP_TRUELENGTH(SEXP x);
-void *ALTVEC_DATAPTR(SEXP x);
-const void *ALTVEC_DATAPTR_RO(SEXP x);
+R_DLL_EXPORT void *ALTVEC_DATAPTR(SEXP x);
+R_DLL_EXPORT const void *ALTVEC_DATAPTR_RO(SEXP x);
 const void *ALTVEC_DATAPTR_OR_NULL(SEXP x);
 SEXP ALTVEC_EXTRACT_SUBSET(SEXP x, SEXP indx, SEXP call);
 Rboolean R_is_compact_intseq(SEXP x);
@@ -761,7 +761,7 @@ int ALTLOGICAL_ELT(SEXP x, R_xlen_t i);
 void ALTLOGICAL_SET_ELT(SEXP x, R_xlen_t i, int v);
 double ALTREAL_ELT(SEXP x, R_xlen_t i);
 void ALTREAL_SET_ELT(SEXP x, R_xlen_t i, double v);
-SEXP ALTSTRING_ELT(SEXP, R_xlen_t);
+R_DLL_EXPORT SEXP ALTSTRING_ELT(SEXP, R_xlen_t);
 void ALTSTRING_SET_ELT(SEXP, R_xlen_t, SEXP);
 Rcomplex ALTCOMPLEX_ELT(SEXP x, R_xlen_t i);
 void ALTCOMPLEX_SET_ELT(SEXP x, R_xlen_t i, Rcomplex v);
@@ -790,24 +790,24 @@ SEXP R_virtrep_vec(SEXP, SEXP);
 //SEXP R_tryWrap(SEXP); // now marked as @eapifun
 SEXP R_tryUnwrap(SEXP);
 
-Rboolean Rf_pmatch(SEXP, SEXP, Rboolean);
-Rboolean Rf_psmatch(const char *, const char *, Rboolean);
+R_DLL_EXPORT Rboolean Rf_pmatch(SEXP, SEXP, Rboolean);
+R_DLL_EXPORT Rboolean Rf_psmatch(const char *, const char *, Rboolean);
 void Rf_printwhere(void);
 void Rf_readS3VarsFromFrame(SEXP, SEXP*, SEXP*, SEXP*, SEXP*, SEXP*, SEXP*);
 
-NORET void R_signal_protect_error(void);
-NORET void R_signal_unprotect_error(void);
-NORET void R_signal_reprotect_error(PROTECT_INDEX i);
+NORET R_DLL_EXPORT void R_signal_protect_error(void);
+NORET R_DLL_EXPORT void R_signal_unprotect_error(void);
+NORET R_DLL_EXPORT void R_signal_reprotect_error(PROTECT_INDEX i);
 
-const char *R_curErrorBuf(void);
+R_DLL_EXPORT const char *R_curErrorBuf(void);
 Rboolean R_cycle_detected(SEXP s, SEXP child);
 
 void R_init_altrep(void);
 void R_reinit_altrep_classes(DllInfo *);
 
 
-SEXP Rf_allocVector3(SEXPTYPE, R_xlen_t, R_allocator_t*);
-const char * R_typeToChar(SEXP);
+R_DLL_EXPORT SEXP Rf_allocVector3(SEXPTYPE, R_xlen_t, R_allocator_t*);
+R_DLL_EXPORT const char * R_typeToChar(SEXP);
 #ifdef USE_TYPE2CHAR_2
 const char * R_typeToChar2(SEXP, SEXPTYPE);
 #endif
@@ -825,30 +825,30 @@ const char * R_typeToChar2(SEXP, SEXPTYPE);
    other header file, with or without the Rf_ prefix.
 */
 
-SEXP R_FixupRHS(SEXP x, SEXP y);
-double SCALAR_DVAL(SEXP x);
-int SCALAR_LVAL(SEXP x);
-int SCALAR_IVAL(SEXP x);
-void SET_SCALAR_DVAL(SEXP x, double v);
-void SET_SCALAR_LVAL(SEXP x, int v);
-void SET_SCALAR_IVAL(SEXP x, int v);
-void SET_SCALAR_CVAL(SEXP x, Rcomplex v);
-void SET_SCALAR_BVAL(SEXP x, Rbyte v);
+R_DLL_EXPORT SEXP R_FixupRHS(SEXP x, SEXP y);
+R_DLL_EXPORT double SCALAR_DVAL(SEXP x);
+R_DLL_EXPORT int SCALAR_LVAL(SEXP x);
+R_DLL_EXPORT int SCALAR_IVAL(SEXP x);
+R_DLL_EXPORT void SET_SCALAR_DVAL(SEXP x, double v);
+R_DLL_EXPORT void SET_SCALAR_LVAL(SEXP x, int v);
+R_DLL_EXPORT void SET_SCALAR_IVAL(SEXP x, int v);
+R_DLL_EXPORT void SET_SCALAR_CVAL(SEXP x, Rcomplex v);
+R_DLL_EXPORT void SET_SCALAR_BVAL(SEXP x, Rbyte v);
 
-void *(DATAPTR)(SEXP x);
-int *LOGICAL0(SEXP x);
-int *INTEGER0(SEXP x);
-double *REAL0(SEXP x);
-Rcomplex *COMPLEX0(SEXP x);
-Rbyte *RAW0(SEXP x);
+R_DLL_EXPORT void *(DATAPTR)(SEXP x);
+R_DLL_EXPORT int *LOGICAL0(SEXP x);
+R_DLL_EXPORT int *INTEGER0(SEXP x);
+R_DLL_EXPORT double *REAL0(SEXP x);
+R_DLL_EXPORT Rcomplex *COMPLEX0(SEXP x);
+R_DLL_EXPORT Rbyte *RAW0(SEXP x);
 
-Rboolean Rf_conformable(SEXP, SEXP);
-Rboolean Rf_isUserBinop(SEXP);
-int	 Rf_stringPositionTr(SEXP, const char *);
-int LENGTH_EX(SEXP x, const char *file, int line);
-Rboolean Rf_isValidString(SEXP);
-Rboolean Rf_isValidStringF(SEXP);
-R_xlen_t XLENGTH_EX(SEXP x);
+R_DLL_EXPORT Rboolean Rf_conformable(SEXP, SEXP);
+R_DLL_EXPORT Rboolean Rf_isUserBinop(SEXP);
+R_DLL_EXPORT int	 Rf_stringPositionTr(SEXP, const char *);
+R_DLL_EXPORT int LENGTH_EX(SEXP x, const char *file, int line);
+R_DLL_EXPORT Rboolean Rf_isValidString(SEXP);
+R_DLL_EXPORT Rboolean Rf_isValidStringF(SEXP);
+R_DLL_EXPORT R_xlen_t XLENGTH_EX(SEXP x);
 R_xlen_t  (XTRUELENGTH)(SEXP x);
 #endif
 
@@ -897,7 +897,7 @@ R_xlen_t  (XTRUELENGTH)(SEXP x);
 
 #endif /* USE_RINTERNALS */
 
-const char * Rf_translateCharFP(SEXP);
+R_DLL_EXPORT const char * Rf_translateCharFP(SEXP);
 const char * Rf_translateCharFP2(SEXP);
 const char * Rf_trCharUTF8(SEXP);
 const char * Rf_trCharUTF82(SEXP);
@@ -956,13 +956,13 @@ int IS_BYTES(SEXP x);
 void SET_BYTES(SEXP x);
 int IS_LATIN1(SEXP x);
 void SET_LATIN1(SEXP x);
-int IS_ASCII(SEXP x);
+R_DLL_EXPORT int IS_ASCII(SEXP x);
 void SET_ASCII(SEXP x);
-int IS_UTF8(SEXP x);
+R_DLL_EXPORT int IS_UTF8(SEXP x);
 void SET_UTF8(SEXP x);
-int ENC_KNOWN(SEXP x);
+R_DLL_EXPORT int ENC_KNOWN(SEXP x);
 int SET_CACHED(SEXP x);
-int IS_CACHED(SEXP x);
+R_DLL_EXPORT int IS_CACHED(SEXP x);
 #endif /* USE_RINTERNALS */
 
 /* macros and declarations for managing CHARSXP cache */
@@ -972,9 +972,9 @@ SEXP (SET_CXTAIL)(SEXP x, SEXP y);
 
 #include "Errormsg.h"
 
-extern void R_ProcessEvents(void);
+R_DLL_EXPORT extern void R_ProcessEvents(void);
 #ifdef Win32
-extern void R_WaitEvent(void);
+R_DLL_EXPORT extern void R_WaitEvent(void);
 #endif
 
 #ifdef R_USE_SIGNALS
@@ -1078,7 +1078,7 @@ extern int strncasecmp(const char *s1, const char *s2, size_t n);
 #endif
 
 /* safer alternative */
-extern char *Rstrdup(const char *s);
+R_DLL_EXPORT extern char *Rstrdup(const char *s);
 
 
 /* Glibc manages to not define this in -pedantic -ansi */
@@ -1533,9 +1533,9 @@ typedef enum {
 
 /* Defined and initialized in names.c (not main.c) :*/
 #ifndef __R_Names__
-extern
+R_DLL_EXPORT extern
 #endif
-FUNTAB	R_FunTab[];	    /* Built in functions */
+R_DLL_EXPORT FUNTAB	R_FunTab[];	    /* Built in functions */
 
 
 #include <R_ext/libextern.h>
@@ -1598,7 +1598,7 @@ LibExtern RCNTXT* R_GlobalContext;    /* The global context */
 extern0 RCNTXT* R_SessionContext;   /* The session toplevel context */
 extern0 RCNTXT* R_ExitContext;      /* The active context for on.exit processing */
 #endif
-extern Rboolean R_Visible;	    /* Value visibility flag */
+R_DLL_EXPORT extern Rboolean R_Visible;	    /* Value visibility flag */
 extern0 int	R_EvalDepth	INI_as(0);	/* Evaluation recursion depth */
 extern0 int	R_BrowseLines	INI_as(0);	/* lines/per call in browser :
 						 * options(deparse.max.lines) */
@@ -1611,12 +1611,12 @@ extern0 int	R_WarnLength	INI_as(1000);	/* Error/warning max length */
 extern0 int	R_nwarnings	INI_as(50);
 
 /* C stack checking */
-extern uintptr_t R_CStackLimit	INI_as((uintptr_t)-1);	/* C stack limit */
-extern uintptr_t R_OldCStackLimit INI_as((uintptr_t)0); /* Old value while
+R_DLL_EXPORT extern uintptr_t R_CStackLimit	INI_as((uintptr_t)-1);	/* C stack limit */
+R_DLL_EXPORT extern uintptr_t R_OldCStackLimit INI_as((uintptr_t)0); /* Old value while
 							   handling overflow */
-extern uintptr_t R_CStackStart	INI_as((uintptr_t)-1);	/* Initial stack address */
+R_DLL_EXPORT extern uintptr_t R_CStackStart	INI_as((uintptr_t)-1);	/* Initial stack address */
 /* Default here is for Windows: set from configure in src/unix/system.c */
-extern int	R_CStackDir	INI_as(1);	/* C stack direction */
+R_DLL_EXPORT extern int	R_CStackDir	INI_as(1);	/* C stack direction */
 
 #ifdef R_USE_SIGNALS
 extern0 struct RPRSTACK *R_PendingPromises INI_as(NULL); /* Pending promise stack */
@@ -1628,12 +1628,12 @@ extern0 bool R_Verbose	INI_as(false);	/* Be verbose */
 // Next two are duplicated in Rinterface.h
 // R_Interactive is accessed in parallel's fork.c and on Windows in util's stubs.c
 LibExtern Rboolean R_Interactive INI_as(TRUE);	/* TRUE during interactive use*/
-extern Rboolean  R_NoEcho	INI_as(FALSE);	/* do not echo R code */
+R_DLL_EXPORT extern Rboolean  R_NoEcho	INI_as(FALSE);	/* do not echo R code */
 /* extern int	R_Console; */	    /* Console active flag */
 /* IoBuffer R_ConsoleIob; : --> ./IOStuff.h */
 /* R_Consolefile is used in the internet module */
-extern FILE*	R_Consolefile	INI_as(NULL);	/* Console output file */
-extern FILE*	R_Outputfile	INI_as(NULL);	/* Output file */
+R_DLL_EXPORT extern FILE*	R_Consolefile	INI_as(NULL);	/* Console output file */
+R_DLL_EXPORT extern FILE*	R_Outputfile	INI_as(NULL);	/* Output file */
 extern0 int	R_ErrorCon	INI_as(2);	/* Error connection */
 LibExtern char *R_TempDir	INI_as(NULL);	/* Name of per-session dir */
 extern0 char   *Sys_TempDir	INI_as(NULL);	/* Name of per-session dir
@@ -1653,13 +1653,13 @@ LibExtern int	R_ParseContextLast INI_as(0); /* last character in context buffer 
 LibExtern int	R_ParseContextLine; /* Line in file of the above */
 
 /* Image Dump/Restore */
-extern int	R_DirtyImage	INI_as(0);	/* Current image dirty */
+R_DLL_EXPORT extern int	R_DirtyImage	INI_as(0);	/* Current image dirty */
 
 /* History */
 LibExtern char *R_HistoryFile;	/* Name of the history file */
 LibExtern int	R_HistorySize;	/* Size of the history file */
 LibExtern int	R_RestoreHistory;	/* restore the history file? */
-extern void 	R_setupHistory(void);
+R_DLL_EXPORT extern void 	R_setupHistory(void);
 
 /* Warnings/Errors */
 extern0 int	R_CollectWarnings INI_as(0);	/* the number of warnings */
@@ -1685,17 +1685,17 @@ extern0   Rboolean WinUTF8out  INI_as(FALSE);  /* Use UTF-8 for output */
 extern0   void WinCheckUTF8(void);
 #endif
 
-extern char* OutDec	INI_as(".");  /* decimal point used for output */
+R_DLL_EXPORT extern char* OutDec	INI_as(".");  /* decimal point used for output */
 extern0 Rboolean R_DisableNLinBrowser	INI_as(FALSE);
 extern0 char R_BrowserLastCommand	INI_as('n');
 
 /* Initialization of the R environment when it is embedded */
-extern int Rf_initEmbeddedR(int argc, char **argv);
+R_DLL_EXPORT extern int Rf_initEmbeddedR(int argc, char **argv);
 
 /* GUI type */
 
-extern char	*R_GUIType	INI_as("unknown");
-extern Rboolean R_isForkedChild		INI_as(FALSE); /* was this forked? */
+R_DLL_EXPORT extern char	*R_GUIType	INI_as("unknown");
+R_DLL_EXPORT extern Rboolean R_isForkedChild		INI_as(FALSE); /* was this forked? */
 
 extern0 double cpuLimit			INI_as(-1.0);
 extern0 double cpuLimit2	       	INI_as(-1.0);
@@ -1733,16 +1733,16 @@ LibExtern int R_max_num_math_threads INI_as(1);
 /* Pointer  type and utilities for dispatch in the methods package */
 typedef SEXP (*R_stdGen_ptr_t)(SEXP, SEXP, SEXP); /* typedef */
 //R_stdGen_ptr_t R_get_standardGeneric_ptr(void); /* get method */
-R_stdGen_ptr_t R_set_standardGeneric_ptr(R_stdGen_ptr_t, SEXP); /* set method */
+R_DLL_EXPORT R_stdGen_ptr_t R_set_standardGeneric_ptr(R_stdGen_ptr_t, SEXP); /* set method */
 LibExtern SEXP R_MethodsNamespace;
-SEXP R_deferred_default_method(void);
-SEXP R_set_prim_method(SEXP fname, SEXP op, SEXP code_vec, SEXP fundef,
+R_DLL_EXPORT SEXP R_deferred_default_method(void);
+R_DLL_EXPORT SEXP R_set_prim_method(SEXP fname, SEXP op, SEXP code_vec, SEXP fundef,
 		       SEXP mlist);
-SEXP do_set_prim_method(SEXP op, const char *code_string, SEXP fundef,
+R_DLL_EXPORT SEXP do_set_prim_method(SEXP op, const char *code_string, SEXP fundef,
 			SEXP mlist);
-void R_set_quick_method_check(R_stdGen_ptr_t);
-SEXP R_primitive_methods(SEXP op);
-SEXP R_primitive_generic(SEXP op);
+R_DLL_EXPORT void R_set_quick_method_check(R_stdGen_ptr_t);
+R_DLL_EXPORT SEXP R_primitive_methods(SEXP op);
+R_DLL_EXPORT SEXP R_primitive_generic(SEXP op);
 
 /* smallest decimal exponent, needed in format.c, set in Init_R_Machine */
 extern0 int R_dec_min_exponent		INI_as(-308);
@@ -1755,10 +1755,10 @@ typedef struct {
 
 LibExtern AccuracyInfo R_AccuracyInfo;
 
-extern unsigned int max_contour_segments INI_as(25000);
+R_DLL_EXPORT extern unsigned int max_contour_segments INI_as(25000);
 
 /* used in package utils */
-extern Rboolean known_to_be_latin1 INI_as(FALSE);
+R_DLL_EXPORT extern Rboolean known_to_be_latin1 INI_as(FALSE);
 extern0 Rboolean known_to_be_utf8 INI_as(FALSE);
 
 /* pre-allocated boolean values */
@@ -1802,7 +1802,7 @@ SEXP Rf_allocFormalsList4(SEXP sym1, SEXP sym2, SEXP sym3, SEXP sym4);
 SEXP Rf_allocFormalsList5(SEXP sym1, SEXP sym2, SEXP sym3, SEXP sym4, SEXP sym5);
 SEXP Rf_allocFormalsList6(SEXP sym1, SEXP sym2, SEXP sym3, SEXP sym4, SEXP sym5, SEXP sym6);
 SEXP R_allocObject(void);
-SEXP Rf_allocSExp(SEXPTYPE);
+R_DLL_EXPORT SEXP Rf_allocSExp(SEXPTYPE);
 SEXP Rf_arraySubscript(int, SEXP, SEXP, SEXP (*)(SEXP,SEXP),
                        SEXP (*)(SEXP, int), SEXP);
 SEXP Rf_fixSubset3Args(SEXP, SEXP, SEXP, SEXP*);
@@ -1815,12 +1815,12 @@ SEXP Rf_findFun3(SEXP, SEXP, SEXP);
 void Rf_findFunctionForBody(SEXP);
 int Rf_FixupDigits(SEXP, warn_type);
 int Rf_FixupWidth (SEXP, warn_type);
-void Rf_gsetVar(SEXP, SEXP, SEXP);
+R_DLL_EXPORT void Rf_gsetVar(SEXP, SEXP, SEXP);
 SEXP Rf_installDDVAL(int i);
 SEXP Rf_installS3Signature(const char *, const char *);
 bool Rf_isFree(SEXP);
 Rboolean Rf_isUnmodifiedSpecSym(SEXP sym, SEXP env);
-SEXP Rf_matchE(SEXP, SEXP, int, SEXP);
+R_DLL_EXPORT SEXP Rf_matchE(SEXP, SEXP, int, SEXP);
 // void Rf_setSVector(SEXP*, int, SEXP);
 SEXP Rf_stringSuffix(SEXP, int);
 const char * Rf_translateChar0(SEXP);
@@ -1838,16 +1838,16 @@ int R_NaN_is_R_NA(double);
 # ifdef __cplusplus
 std::FILE *R_popen(const char *, const char *);
 # else
-FILE *R_popen(const char *, const char *);
+R_DLL_EXPORT FILE *R_popen(const char *, const char *);
 # endif
 #endif
-int R_system(const char *);
+R_DLL_EXPORT int R_system(const char *);
 
 /* Environment and Binding Features */
 SEXP R_FindPackageEnv(SEXP info);
 Rboolean R_HasFancyBindings(SEXP rho); // envir.c
 void R_RestoreHashCount(SEXP rho); // envir.c
-SEXP R_lsInternal(SEXP, Rboolean); // envir.c
+R_DLL_EXPORT SEXP R_lsInternal(SEXP, Rboolean); // envir.c
 
 # define allocCharsxp		Rf_allocCharsxp
 # define asBool2	       	Rf_asBool2
@@ -2022,19 +2022,19 @@ SEXP R_lsInternal(SEXP, Rboolean); // envir.c
 /* The maximum length of input line which will be asked for,
    in bytes, including the terminator */
 #define CONSOLE_BUFFER_SIZE 4096
-int	R_ReadConsole(const char *, unsigned char *, int, int);
-void	R_WriteConsole(const char *, int); /* equivalent to R_WriteConsoleEx(a, b, 0) */
-void	R_WriteConsoleEx(const char *, int, int);
-void	R_ResetConsole(void);
-void	R_FlushConsole(void);
-void	R_ClearerrConsole(void);
-void	R_Busy(int);
+R_DLL_EXPORT int	R_ReadConsole(const char *, unsigned char *, int, int);
+R_DLL_EXPORT void	R_WriteConsole(const char *, int); /* equivalent to R_WriteConsoleEx(a, b, 0) */
+R_DLL_EXPORT void	R_WriteConsoleEx(const char *, int, int);
+R_DLL_EXPORT void	R_ResetConsole(void);
+R_DLL_EXPORT void	R_FlushConsole(void);
+R_DLL_EXPORT void	R_ClearerrConsole(void);
+R_DLL_EXPORT void	R_Busy(int);
 int	R_ShowFiles(int, const char **, const char **, const char *,
 		    Rboolean, const char *);
-int     R_EditFiles(int, const char **, const char **, const char *);
+R_DLL_EXPORT int     R_EditFiles(int, const char **, const char **, const char *);
 int	R_ChooseFile(int, char *, int);
-char	*R_HomeDir(void);
-bool    R_FileExists(const char *);
+R_DLL_EXPORT char	*R_HomeDir(void);
+R_DLL_EXPORT bool    R_FileExists(const char *);
 bool    R_HiddenFile(const char *);
 double	R_FileMtime(const char *);
 int	R_GetFDLimit(void);
@@ -2044,17 +2044,17 @@ Rboolean R_IsDirPath(const char *);
 /* environment cell access */
 typedef struct { SEXP cell; } R_varloc_t; /* use struct to prevent casting */
 #define R_VARLOC_IS_NULL(loc) ((loc).cell == NULL)
-R_varloc_t R_findVarLocInFrame(SEXP, SEXP);
-R_varloc_t R_findVarLoc(SEXP, SEXP);
+R_DLL_EXPORT R_varloc_t R_findVarLocInFrame(SEXP, SEXP);
+R_DLL_EXPORT R_varloc_t R_findVarLoc(SEXP, SEXP);
 SEXP R_GetVarLocValue(R_varloc_t);
 SEXP R_GetVarLocSymbol(R_varloc_t);
-Rboolean R_GetVarLocMISSING(R_varloc_t);
+R_DLL_EXPORT Rboolean R_GetVarLocMISSING(R_varloc_t);
 void R_SetVarLocValue(R_varloc_t, SEXP);
 SEXP R_findVar(SEXP, SEXP);
 SEXP R_findVarInFrame(SEXP, SEXP);
-SEXP Rf_findVar(SEXP, SEXP);
-SEXP Rf_findVarInFrame(SEXP, SEXP);
-SEXP Rf_findVarInFrame3(SEXP, SEXP, Rboolean); // envir.c
+R_DLL_EXPORT SEXP Rf_findVar(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_findVarInFrame(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_findVarInFrame3(SEXP, SEXP, Rboolean); // envir.c
 
 /* deparse option bits: change do_dump if more are added */
 
@@ -2112,9 +2112,9 @@ struct R_dirent {
 
 typedef struct R_DIR_INTERNAL R_DIR;
 
-R_DIR *R_opendir(const char *name);
-struct R_dirent *R_readdir(R_DIR *rdir);
-int R_closedir(R_DIR *rdir);
+R_DLL_EXPORT R_DIR *R_opendir(const char *name);
+R_DLL_EXPORT struct R_dirent *R_readdir(R_DIR *rdir);
+R_DLL_EXPORT int R_closedir(R_DIR *rdir);
 
 #ifdef Win32
 struct R_wdirent {
@@ -2135,22 +2135,22 @@ SEXP Rf_append(SEXP, SEXP); /* apparently unused now */
 R_xlen_t asVecSize(SEXP x);
 R_xlen_t asXLength(SEXP x);
 void check1arg(SEXP, SEXP, const char *);
-void Rf_checkArityCall(SEXP, SEXP, SEXP);
+R_DLL_EXPORT void Rf_checkArityCall(SEXP, SEXP, SEXP);
 void CheckFormals(SEXP, const char*);
 void R_check_locale(void);
 void check_stack_balance(SEXP op, int save);
-void CleanEd(void);
-void copyMostAttribNoTs(SEXP, SEXP);
+R_DLL_EXPORT void CleanEd(void);
+R_DLL_EXPORT void copyMostAttribNoTs(SEXP, SEXP);
 SEXP createS3Vars(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP createS4Vars(SEXP, SEXP);
 void CustomPrintValue(SEXP, SEXP);
-double currentTime(void);
+R_DLL_EXPORT double currentTime(void);
 void DataFrameClass(SEXP);
 SEXP ddfindVar(SEXP, SEXP);
-SEXP deparse1(SEXP,bool,int);
+R_DLL_EXPORT SEXP deparse1(SEXP,bool,int);
 SEXP deparse1m(SEXP call, bool abbrev, int opts);
 SEXP deparse1w(SEXP,bool,int);
-SEXP deparse1line (SEXP, bool);
+R_DLL_EXPORT SEXP deparse1line (SEXP, bool);
 SEXP deparse1line_ex(SEXP, bool, int);
 SEXP deparse1s(SEXP call);
 R_xlen_t dim2total(SEXP, bool *err);
@@ -2161,12 +2161,12 @@ int DispatchGroup(const char *, SEXP,SEXP,SEXP,SEXP,SEXP*);
 R_xlen_t dispatch_xlength(SEXP, SEXP, SEXP);
 R_len_t dispatch_length(SEXP, SEXP, SEXP);
 SEXP dispatch_subset2(SEXP, R_xlen_t, SEXP, SEXP);
-SEXP duplicated(SEXP, Rboolean);
-SEXP R_duplicate_attr(SEXP);
+R_DLL_EXPORT SEXP duplicated(SEXP, Rboolean);
+R_DLL_EXPORT SEXP R_duplicate_attr(SEXP);
 SEXP R_shallow_duplicate_attr(SEXP);
 SEXP Rf_lazy_duplicate(SEXP);
-R_xlen_t any_duplicated(SEXP, Rboolean);
-R_xlen_t any_duplicated3(SEXP, SEXP, Rboolean);
+R_DLL_EXPORT R_xlen_t any_duplicated(SEXP, Rboolean);
+R_DLL_EXPORT R_xlen_t any_duplicated3(SEXP, SEXP, Rboolean);
 SEXP evalList(SEXP, SEXP, SEXP, int);
 SEXP evalListKeepMissing(SEXP, SEXP);
 int factorsConform(SEXP, SEXP);
@@ -2206,20 +2206,20 @@ void InitS3DefaultTypes(void);
 void internalTypeCheck(SEXP, SEXP, SEXPTYPE);
 Rboolean isMethodsDispatchOn(void);
 int isValidName(const char *);
-NORET void jump_to_toplevel(void);
-void KillAllDevices(void);
+NORET R_DLL_EXPORT void jump_to_toplevel(void);
+R_DLL_EXPORT void KillAllDevices(void);
 SEXP levelsgets(SEXP, SEXP);
-void mainloop(void);
+R_DLL_EXPORT void mainloop(void);
 SEXP makeSubscript(SEXP, SEXP, R_xlen_t *, SEXP);
 SEXP markKnown(const char *, SEXP);
 SEXP mat2indsub(SEXP, SEXP, SEXP, SEXP);
 SEXP matchArgExact(SEXP, SEXP*);
 SEXP matchArgs_NR(SEXP, SEXP, SEXP);
 SEXP matchArgs_RC(SEXP, SEXP, SEXP);
-void memtrace_report(void *, void *);
+R_DLL_EXPORT void memtrace_report(void *, void *);
 SEXP mkCharWUTF8(const wchar_t *);
 SEXP mkCLOSXP(SEXP, SEXP, SEXP);
-SEXP mkFalse(void);
+R_DLL_EXPORT SEXP mkFalse(void);
 SEXP mkPRIMSXP (int, int);
 SEXP mkPROMISE(SEXP, SEXP);
 SEXP R_mkEVPROMISE(SEXP, SEXP);
@@ -2228,31 +2228,31 @@ SEXP mkQUOTE(SEXP);
 SEXP mkSYMSXP(SEXP, SEXP);
 SEXP mkTrue(void);
 const char *R_nativeEncoding(void);
-SEXP NewEnvironment(SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP NewEnvironment(SEXP, SEXP, SEXP);
 Rboolean Rf_NonNullStringMatch(SEXP, SEXP); // match.c
-void onintr(void);
-void onintrNoResume(void);
+R_DLL_EXPORT void onintr(void);
+R_DLL_EXPORT void onintrNoResume(void);
 void onsigusr1(int);
 void onsigusr2(int);
 R_xlen_t OneIndex(SEXP, SEXP, R_xlen_t, int, SEXP*, int, SEXP);
 SEXP parse(FILE*, int);
 SEXP patchArgsByActuals(SEXP, SEXP, SEXP);
 void PrintInit(R_PrintData *, SEXP);
-void PrintDefaults(void);
+R_DLL_EXPORT void PrintDefaults(void);
 void PrintGreeting(void);
 void PrintValueEnv(SEXP, SEXP);
 void PrintValueRec(SEXP, R_PrintData *);
 void PrintVersion(char *, size_t len);
 void PrintVersion_part_1(char *, size_t len);
 void PrintVersionString(char *, size_t len);
-void PrintWarnings(void);
+R_DLL_EXPORT void PrintWarnings(void);
 void process_site_Renviron(void);
 void process_system_Renviron(void);
 void process_user_Renviron(void);
 SEXP promiseArgs(SEXP, SEXP);
 int Rcons_vprintf(const char *, va_list);
 int REvprintf_internal(const char *, va_list);
-SEXP R_data_class(SEXP , Rboolean);
+R_DLL_EXPORT SEXP R_data_class(SEXP , Rboolean);
 SEXP R_data_class2(SEXP);
 char *R_LibraryFileName(const char *, char *, size_t);
 SEXP R_LoadFromFile(FILE*);
@@ -2260,28 +2260,28 @@ SEXP R_LoadFromFile(FILE*);
 typedef enum {Bytes, Chars, Width} nchar_type;
 int R_nchar(SEXP string, nchar_type type_,
 	    Rboolean allowNA, Rboolean keepNA, const char* msg_name);
-SEXP R_NewHashedEnv(SEXP, int);
+R_DLL_EXPORT SEXP R_NewHashedEnv(SEXP, int);
 extern int R_Newhashpjw(const char *);
 FILE* R_OpenLibraryFile(const char *);
 SEXP R_Primitive(const char *);
-void R_RestoreGlobalEnv(void);
-void R_RestoreGlobalEnvFromFile(const char *, Rboolean);
-void R_SaveGlobalEnv(void);
-void R_SaveGlobalEnvToFile(const char *);
+R_DLL_EXPORT void R_RestoreGlobalEnv(void);
+R_DLL_EXPORT void R_RestoreGlobalEnvFromFile(const char *, Rboolean);
+R_DLL_EXPORT void R_SaveGlobalEnv(void);
+R_DLL_EXPORT void R_SaveGlobalEnvToFile(const char *);
 void R_SaveToFile(SEXP, FILE*, int);
 void R_SaveToFileV(SEXP, FILE*, int, int);
 Rboolean R_seemsOldStyleS4Object(SEXP object);
 int R_SetOptionWarn(int);
 int R_SetOptionWidth(int);
 SEXP R_SetOption(SEXP, SEXP);
-SEXP Rf_substitute(SEXP,SEXP);
-void R_Suicide(const char *);
+R_DLL_EXPORT SEXP Rf_substitute(SEXP,SEXP);
+R_DLL_EXPORT void R_Suicide(const char *);
 SEXP R_flexiblas_info(void);
 void R_getProcTime(double *data);
 Rboolean R_isMissing(SEXP symbol, SEXP rho);
 Rboolean R_missing(SEXP symbol, SEXP rho);
 const char *sexptype2char(SEXPTYPE type);
-void sortVector(SEXP, bool);
+R_DLL_EXPORT void sortVector(SEXP, bool);
 void SrcrefPrompt(const char *, SEXP);
 void ssort(SEXP*,int);
 int StrToInternal(const char *);
@@ -2289,7 +2289,7 @@ SEXP strmat2intmat(SEXP, SEXP, SEXP, SEXP);
 SEXP substituteList(SEXP, SEXP);
 unsigned int TimeToSeed(void);
 SEXP tspgets(SEXP, SEXP);
-SEXP Rf_type2rstr(SEXPTYPE);
+R_DLL_EXPORT SEXP Rf_type2rstr(SEXPTYPE);
 SEXP type2symbol(SEXPTYPE);
 void unbindVar(SEXP, SEXP);
 #ifdef ALLOW_OLD_SAVE
@@ -2300,9 +2300,9 @@ int usemethod(const char *, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP*);
 SEXP vectorIndex(SEXP, SEXP, int, int, int, SEXP, Rboolean);
 
 #ifdef R_USE_SIGNALS
-void begincontext(RCNTXT*, int, SEXP, SEXP, SEXP, SEXP, SEXP);
+R_DLL_EXPORT void begincontext(RCNTXT*, int, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP dynamicfindVar(SEXP, RCNTXT*);
-void endcontext(RCNTXT*);
+R_DLL_EXPORT void endcontext(RCNTXT*);
 int framedepth(RCNTXT*);
 void R_InsertRestartHandlers(RCNTXT *, const char *);
 NORET void R_JumpToContext(RCNTXT *, int, SEXP);
@@ -2343,13 +2343,13 @@ SEXP R_makeWarningCondition(SEXP call,
 			  int nextra, const char *format, ...)
      R_PRINTF_FORMAT(5,0);
 
-NORET void R_MissingArgError     (SEXP symbol,     SEXP call, const char* subclass);
-NORET void R_MissingArgError_c   (const char *arg, SEXP call, const char* subclass);
+NORET R_DLL_EXPORT void R_MissingArgError     (SEXP symbol,     SEXP call, const char* subclass);
+NORET R_DLL_EXPORT void R_MissingArgError_c   (const char *arg, SEXP call, const char* subclass);
 NORET void R_ObjectNotFoundError(SEXP sym, SEXP call, const char *mode);
 NORET void R_FunctionNotFoundError(SEXP sym, SEXP call);
 
-SEXP R_makePartialMatchWarningCondition(SEXP call, SEXP argument, SEXP formal);
-SEXP R_makePartialArgumentMatchWarningCondition(SEXP call, SEXP argument, SEXP formal);
+R_DLL_EXPORT SEXP R_makePartialMatchWarningCondition(SEXP call, SEXP argument, SEXP formal);
+R_DLL_EXPORT SEXP R_makePartialArgumentMatchWarningCondition(SEXP call, SEXP argument, SEXP formal);
 
 void R_setConditionField(SEXP cond, R_xlen_t idx, const char *name, SEXP val);
 SEXP R_makeNotSubsettableError(SEXP x, SEXP call);
@@ -2398,61 +2398,61 @@ int	Rstrlen(SEXP, int);
 const char *EncodeRaw(Rbyte, const char *);
 const char *EncodeString(SEXP, int, int, Rprt_adj);
 const char *EncodeReal2(double, int, int, int);
-const char *EncodeChar(SEXP);
+R_DLL_EXPORT const char *EncodeChar(SEXP);
 
 /* main/raw.c */
 int mbrtoint(int *w, const char *s);
 
 /* main/sort.c */
-void orderVector1(int *indx, int n, SEXP key, bool nalast,
+R_DLL_EXPORT void orderVector1(int *indx, int n, SEXP key, bool nalast,
 		  bool decreasing, SEXP rho);
 
 /* main/subset.c */
 SEXP R_subset3_dflt(SEXP, SEXP, SEXP);
 
 /* main/subassign.c */
-SEXP R_subassign3_dflt(SEXP, SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP R_subassign3_dflt(SEXP, SEXP, SEXP, SEXP);
 
 #include <wchar.h>
 
 /* main/util.c */
-NORET void UNIMPLEMENTED_TYPE(const char *s, SEXP x);
+NORET R_DLL_EXPORT void UNIMPLEMENTED_TYPE(const char *s, SEXP x);
 NORET void UNIMPLEMENTED_TYPEt(const char *s, SEXPTYPE t);
-Rboolean Rf_strIsASCII(const char *str);
-int utf8clen(char c);
+R_DLL_EXPORT Rboolean Rf_strIsASCII(const char *str);
+R_DLL_EXPORT int utf8clen(char c);
 int Rf_AdobeSymbol2ucs2(int n);
-double R_strtod5(const char *str, char **endptr, char dec,
+R_DLL_EXPORT double R_strtod5(const char *str, char **endptr, char dec,
 		 Rboolean NA, int exact);
 SEXP R_listCompact(SEXP s, bool keep_initial);
 
 typedef unsigned short R_ucs2_t;
-size_t mbcsToUcs2(const char *in, R_ucs2_t *out, int nout, int enc);
+R_DLL_EXPORT size_t mbcsToUcs2(const char *in, R_ucs2_t *out, int nout, int enc);
 /* size_t mbcsMblen(char *in);
 size_t ucs2ToMbcs(R_ucs2_t *in, char *out);
 size_t ucs2Mblen(R_ucs2_t *in); */
-size_t utf8toucs(wchar_t *wc, const char *s);
-size_t utf8towcs(wchar_t *wc, const char *s, size_t n);
+R_DLL_EXPORT size_t utf8toucs(wchar_t *wc, const char *s);
+R_DLL_EXPORT size_t utf8towcs(wchar_t *wc, const char *s, size_t n);
 size_t ucstomb(char *s, const unsigned int wc);
-size_t ucstoutf8(char *s, const unsigned int wc);
+R_DLL_EXPORT size_t ucstoutf8(char *s, const unsigned int wc);
 size_t mbtoucs(unsigned int *wc, const char *s, size_t n);
-size_t wcstoutf8(char *s, const wchar_t *wc, size_t n);
+R_DLL_EXPORT size_t wcstoutf8(char *s, const wchar_t *wc, size_t n);
 
-SEXP Rf_installTrChar(SEXP);
+R_DLL_EXPORT SEXP Rf_installTrChar(SEXP);
 
-const wchar_t *wtransChar(SEXP x); /* from sysutils.c */
+R_DLL_EXPORT const wchar_t *wtransChar(SEXP x); /* from sysutils.c */
 const char *Rf_reEnc3(const char *x, const char *fromcode, const char *tocode, int subst);
 const char *Rf_reEnc4(const char *x, size_t length, const char *fromcode,
 		      const char *tocode, int subst);
 
 #define mbs_init(x) memset(x, 0, sizeof(mbstate_t))
-size_t Mbrtowc(wchar_t *wc, const char *s, size_t n, mbstate_t *ps);
-Rboolean mbcsValid(const char *str);
+R_DLL_EXPORT size_t Mbrtowc(wchar_t *wc, const char *s, size_t n, mbstate_t *ps);
+R_DLL_EXPORT Rboolean mbcsValid(const char *str);
 char *mbcsTruncateToValid(char *s);
-Rboolean utf8Valid(const char *str);
+R_DLL_EXPORT Rboolean utf8Valid(const char *str);
 int utf8ValidClen(const char *);
-char *Rf_strchr(char *s, int c);
+R_DLL_EXPORT char *Rf_strchr(char *s, int c);
 char *Rf_strrchr(char *s, int c);
-const char *Rf_strchr_const(const char *s, int c);
+R_DLL_EXPORT const char *Rf_strchr_const(const char *s, int c);
 const char *Rf_strrchr_const(const char *s, int c);
 int Rvsnprintf_mbcs(char *buf, size_t size, const char *format, va_list ap)
     R_PRINTF_FORMAT(3,0);
@@ -2482,23 +2482,23 @@ extern bool LoadInitFile;  /* from startup.c, uses in sys-*.c */
 double R_getClockIncrement(void);
 void R_getProcTime(double *data);
 void InitDynload(void);
-void R_CleanTempDir(void);
+R_DLL_EXPORT void R_CleanTempDir(void);
 
 #ifdef Win32
 void R_fixslash(char *s);
-void R_fixbackslash(char *s);
+R_DLL_EXPORT void R_fixbackslash(char *s);
 void R_wfixbackslash(wchar_t *s);
 void R_wfixslash(wchar_t *s);
-wchar_t *filenameToWchar(const SEXP fn, const Rboolean expand);
+R_DLL_EXPORT wchar_t *filenameToWchar(const SEXP fn, const Rboolean expand);
 #endif
 
-FILE *RC_fopen(const SEXP fn, const char *mode, const Rboolean expand);
+R_DLL_EXPORT FILE *RC_fopen(const SEXP fn, const char *mode, const Rboolean expand);
 int Seql(SEXP a, SEXP b);
 int Scollate(SEXP a, SEXP b);
 
 double R_strtod4(const char *str, char **endptr, char dec, Rboolean NA);
-double R_strtod(const char *str, char **endptr);
-double R_atof(const char *str);
+R_DLL_EXPORT double R_strtod(const char *str, char **endptr);
+R_DLL_EXPORT double R_atof(const char *str);
 
 /* unix/sys-std.c, main/options.c */
 void set_rl_word_breaks(const char *str);
@@ -2508,7 +2508,7 @@ FILE *R_popen_pg(const char *cmd, const char *type);
 int R_pclose_pg(FILE *fp);
 
 /* From localecharset.c */
-extern const char *locale2charset(const char *);
+R_DLL_EXPORT extern const char *locale2charset(const char *);
 
 /* Localization */
 

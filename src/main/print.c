@@ -1198,7 +1198,7 @@ void F77_SUB(realp0) (const char *label, int *nchar, float *data, int *ndata)
 /* Fortran-callable error routine for lapack */
 
 #ifdef FC_LEN_T
-NORET void F77_SUB(xerbla)(const char *srname, int *info,
+NORET R_DLL_EXPORT void F77_SUB(xerbla)(const char *srname, int *info,
 			    const FC_LEN_T srname_len)
 #else
 NORET void F77_SUB(xerbla)(const char *srname, int *info)

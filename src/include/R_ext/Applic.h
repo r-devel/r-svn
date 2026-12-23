@@ -38,6 +38,7 @@
 
 #include <R_ext/Boolean.h>
 #include <R_ext/RS.h>		/* F77_... */
+#include <R_ext/Visibility.h>
 
 #ifdef  __cplusplus
 extern "C" {
@@ -49,12 +50,12 @@ extern "C" {
 typedef void integr_fn(double *x, int n, void *ex);
 /* vectorizing function   f(x[1:n], ...) -> x[]  {overwriting x[]}. */
 
-void Rdqags(integr_fn f, void *ex, double *a, double *b,
+R_DLL_EXPORT void Rdqags(integr_fn f, void *ex, double *a, double *b,
 	    double *epsabs, double *epsrel,
 	    double *result, double *abserr, int *neval, int *ier,
 	    int *limit, int *lenw, int *last, int *iwork, double *work);
 
-void Rdqagi(integr_fn f, void *ex, double *bound, int *inf,
+R_DLL_EXPORT void Rdqagi(integr_fn f, void *ex, double *bound, int *inf,
 	    double *epsabs, double *epsrel,
 	    double *result, double *abserr, int *neval, int *ier,
 	    int *limit, int *lenw, int *last,
@@ -64,27 +65,27 @@ void Rdqagi(integr_fn f, void *ex, double *bound, int *inf,
 typedef double optimfn(int, double *, void *);
 typedef void optimgr(int, double *, double *, void *);
 
-void vmmin(int n, double *b, double *Fmin,
+R_DLL_EXPORT void vmmin(int n, double *b, double *Fmin,
 	   optimfn fn, optimgr gr, int maxit, int trace,
 	   int *mask, double abstol, double reltol, int nREPORT,
 	   void *ex, int *fncount, int *grcount, int *fail);
-void nmmin(int n, double *Bvec, double *X, double *Fmin, optimfn fn,
+R_DLL_EXPORT void nmmin(int n, double *Bvec, double *X, double *Fmin, optimfn fn,
 	   int *fail, double abstol, double intol, void *ex,
 	   double alpha, double bet, double gamm, int trace,
 	   int *fncount, int maxit);
-void cgmin(int n, double *Bvec, double *X, double *Fmin,
+R_DLL_EXPORT void cgmin(int n, double *Bvec, double *X, double *Fmin,
 	   optimfn fn, optimgr gr,
 	   int *fail, double abstol, double intol, void *ex,
 	   int type, int trace, int *fncount, int *grcount, int maxit);
-void lbfgsb(int n, int m, double *x, double *l, double *u, int *nbd,
+R_DLL_EXPORT void lbfgsb(int n, int m, double *x, double *l, double *u, int *nbd,
 	    double *Fmin, optimfn fn, optimgr gr, int *fail, void *ex,
 	    double factr, double pgtol, int *fncount, int *grcount,
 	    int maxit, char *msg, int trace, int nREPORT);
-void samin(int n, double *pb, double *yb, optimfn fn, int maxit,
+R_DLL_EXPORT void samin(int n, double *pb, double *yb, optimfn fn, int maxit,
 	   int tmax, double ti, int trace, void *ex);
 
 /* appl/interv.c: Also in Utils.h, used in former package eco */
-int findInterval(double *xt, int n, double x,
+R_DLL_EXPORT int findInterval(double *xt, int n, double x,
 		 Rboolean rightmost_closed,  Rboolean all_inside, int ilo,
 		 int *mflag);
 // findInterval2() is only in Utils.h (and hence Rinternals.h)
@@ -92,23 +93,23 @@ int findInterval(double *xt, int n, double x,
 /* The following are registered for use in .Fortran */
 
 /* ../../appl/dqrutl.f: interfaces to dqrsl */
-void F77_NAME(dqrqty)(double *x, int *n, int *k, double *qraux,
+R_DLL_EXPORT void F77_NAME(dqrqty)(double *x, int *n, int *k, double *qraux,
 		      double *y, int *ny, double *qty);
-void F77_NAME(dqrqy)(double *x, int *n, int *k, double *qraux,
+R_DLL_EXPORT void F77_NAME(dqrqy)(double *x, int *n, int *k, double *qraux,
 		     double *y, int *ny, double *qy);
-void F77_NAME(dqrcf)(double *x, int *n, int *k, double *qraux,
+R_DLL_EXPORT void F77_NAME(dqrcf)(double *x, int *n, int *k, double *qraux,
 		     double *y, int *ny, double *b, int *info);
-void F77_NAME(dqrrsd)(double *x, int *n, int *k, double *qraux,
+R_DLL_EXPORT void F77_NAME(dqrrsd)(double *x, int *n, int *k, double *qraux,
 		     double *y, int *ny, double *rsd);
-void F77_NAME(dqrxb)(double *x, int *n, int *k, double *qraux,
+R_DLL_EXPORT void F77_NAME(dqrxb)(double *x, int *n, int *k, double *qraux,
 		     double *y, int *ny, double *xb);
 /* find qr decomposition, dqrdc2() is basis of R's qr(),
    also used by nlme and many other packages. */
-void F77_NAME(dqrdc2)(double *x, int *ldx, int *n, int *p,
+R_DLL_EXPORT void F77_NAME(dqrdc2)(double *x, int *ldx, int *n, int *p,
 		      double *tol, int *rank,
 		      double *qraux, int *pivot, double *work);
 /* end of registered */
-void F77_NAME(dqrls)(double *x, int *n, int *p, double *y, int *ny,
+R_DLL_EXPORT void F77_NAME(dqrls)(double *x, int *n, int *p, double *y, int *ny,
 		     double *tol, double *b, double *rsd,
 		     double *qty, int *k,
 		     int *jpvt, double *qraux, double *work);
@@ -138,13 +139,13 @@ typedef void (*fcn_p)(int, double *, double *, void *);
 typedef void (*d2fcn_p)(int, int, double *, double *, void *);
 
 #ifdef USE_BASE_R_SUPPORT
-void fdhess(int n, double *x, double fval, fcn_p fun, void *state,
+R_DLL_EXPORT void fdhess(int n, double *x, double fval, fcn_p fun, void *state,
 	    double *h, int nfd, double *step, double *f, int ndigit,
 	    double *typx);
 #endif
 
 /* Also used in packages nlme, pcaPP. Part of the experimental API. */
-void optif9(int nr, int n, double *x,
+R_DLL_EXPORT void optif9(int nr, int n, double *x,
 	    fcn_p fcn, fcn_p d1fcn, d2fcn_p d2fcn,
 	    void *state, double *typsiz, double fscale, int method,
 	    int iexp, int *msg, int ndigit, int itnlim, int iagflg,

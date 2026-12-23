@@ -26,11 +26,8 @@
 
 #include "win-nls.h"
 #include <R_ext/Boolean.h>
-extern Rboolean mbcslocale;
 
 #define USE_MDI 1
-extern void R_ProcessEvents(void);
-extern void R_WaitEvent(void);
 
 #define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
@@ -1794,7 +1791,7 @@ static void wcstobuf(char **buf, const wchar_t *in)
   The code may be simpler if changed to reading lines of arbitrary length,
   but getting there might not be worth the effort. */
 
-int consolereads0(control c, const char *prompt, char **buf, int len,
+R_DLL_EXPORT int consolereads0(control c, const char *prompt, char **buf, int len,
 		 int addtohistory)
 {
     ConsoleData p = getdata(c);

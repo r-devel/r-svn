@@ -116,12 +116,12 @@ attribute_hidden SEXP do_qsort(SEXP call, SEXP op, SEXP args, SEXP rho)
 
 
 /* These are exposed in Utils.h and are misguidedly in the API */
-void F77_SUB(qsort4)(double *v, int *indx, int *ii, int *jj)
+R_DLL_EXPORT void F77_SUB(qsort4)(double *v, int *indx, int *ii, int *jj)
 {
     R_qsort_I(v, indx, *ii, *jj);
 }
 
-void F77_SUB(qsort3)(double *v, int *ii, int *jj)
+R_DLL_EXPORT void F77_SUB(qsort3)(double *v, int *ii, int *jj)
 {
     R_qsort(v, *ii, *jj);
 }

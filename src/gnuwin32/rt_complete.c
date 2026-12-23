@@ -159,7 +159,7 @@ static int rt_completion(char *buf, int offset, int *loc)
 }
 
 
-void R_gl_tab_set(void)
+R_DLL_EXPORT void R_gl_tab_set(void)
 {
     gl_tab_hook = rt_completion;
 }

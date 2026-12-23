@@ -843,7 +843,7 @@ static void R_InitProfiling(SEXP filename, int append, double dinterval,
     R_Profiling = 1;
 }
 
-SEXP do_Rprof(SEXP args)
+R_DLL_EXPORT SEXP do_Rprof(SEXP args)
 {
     SEXP filename;
     int append_mode, mem_profiling, gc_profiling, line_profiling,
@@ -2492,7 +2492,7 @@ attribute_hidden SEXP do_forceAndCall(SEXP call, SEXP op, SEXP args, SEXP rho)
    **** preserves lexical scope. */
 
 /* called from methods_list_dispatch.c */
-SEXP R_execMethod(SEXP op, SEXP rho)
+R_DLL_EXPORT SEXP R_execMethod(SEXP op, SEXP rho)
 {
     SEXP newrho, next, val;
 
@@ -9627,7 +9627,7 @@ would correspond to what the R-level implementation would do.
 This needs a review to make sure it is doing the right thing with
 respect to reference counts. */
 
-void R_UnmatchArgs(SEXP forms, SEXP env)
+R_DLL_EXPORT void R_UnmatchArgs(SEXP forms, SEXP env)
 {
     CHECK_TYPE_OR_NULL(forms, LISTSXP);
     CHECK_TYPE(env, ENVSXP);
@@ -9672,7 +9672,7 @@ void R_UnmatchArgs(SEXP forms, SEXP env)
     }
 }
 
-SEXP R_DispatchClosure(SEXP generic, SEXP mname, SEXP method,
+R_DLL_EXPORT SEXP R_DispatchClosure(SEXP generic, SEXP mname, SEXP method,
 		       SEXP rho, SEXP callrho)
 {
     CHECK_TYPE(generic, CLOSXP);
@@ -9703,7 +9703,7 @@ SEXP R_DispatchClosure(SEXP generic, SEXP mname, SEXP method,
     return val;
 }
 
-SEXP R_TailCall(SEXP call, SEXP fun, SEXP rho, SEXP callrho)
+R_DLL_EXPORT SEXP R_TailCall(SEXP call, SEXP fun, SEXP rho, SEXP callrho)
 {
     CHECK_TYPE(call, LANGSXP);
     CHECK_TYPE(rho, ENVSXP);

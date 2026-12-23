@@ -45,9 +45,10 @@
 */
 
 #ifdef COMPILING_R
-/* defined only in inlined.c: this emits standalone code there */
-# define INLINE_FUN
-# define HIDDEN attribute_hidden
+/* defined only in inlined.c: this emits standalone code there, which
+   R.dll exports unless the function is hidden */
+# define INLINE_FUN R_DLL_EXPORT
+# define HIDDEN_INLINE_FUN attribute_hidden
 #else
 /* This section is normally only used for versions of gcc which do not
    support C99 semantics.  __GNUC_STDC_INLINE__ is defined if
@@ -63,14 +64,16 @@
 # else
 #  define INLINE_FUN extern R_INLINE
 # endif
-# define HIDDEN
+# define HIDDEN_INLINE_FUN INLINE_FUN
 #endif /* ifdef COMPILING_R */
 
 #if C99_INLINE_SEMANTICS
 # undef INLINE_FUN
 # ifdef COMPILING_R
 /* force exported copy (in inlined.c) */
-#  define INLINE_FUN extern inline
+#  define INLINE_FUN R_DLL_EXPORT extern inline
+#  undef HIDDEN_INLINE_FUN
+#  define HIDDEN_INLINE_FUN attribute_hidden extern inline
 # else
 /* either inline or link to extern version at compiler's choice */
 #  define INLINE_FUN inline
@@ -216,7 +219,7 @@ INLINE_FUN R_xlen_t XLENGTH_EX(SEXP x)
     return ALTREP(x) ? ALTREP_LENGTH(x) : STDVEC_LENGTH(x);
 }
 
-HIDDEN INLINE_FUN R_xlen_t XTRUELENGTH(SEXP x)
+HIDDEN_INLINE_FUN R_xlen_t XTRUELENGTH(SEXP x)
 {
     return ALTREP(x) ? ALTREP_TRUELENGTH(x) : STDVEC_TRUELENGTH(x);
 }
@@ -335,12 +338,12 @@ HIDDEN INLINE_FUN R_xlen_t XTRUELENGTH(SEXP x)
     return (int *) STDVEC_DATAPTR(x);
 }
 /* This should not be Rboolean as could be NA_LOGICAL */
-HIDDEN INLINE_FUN int SCALAR_LVAL(SEXP x) {
+HIDDEN_INLINE_FUN int SCALAR_LVAL(SEXP x) {
     CHECK_SCALAR_LGL(x);
     return LOGICAL(x)[0];
 }
 /* ditto */
-HIDDEN INLINE_FUN void SET_SCALAR_LVAL(SEXP x, int v) {
+HIDDEN_INLINE_FUN void SET_SCALAR_LVAL(SEXP x, int v) {
     CHECK_SCALAR_LGL(x);
     LOGICAL(x)[0] = v;
 }
@@ -349,7 +352,7 @@ HIDDEN INLINE_FUN void SET_SCALAR_LVAL(SEXP x, int v) {
     CHECK_STDVEC_INT(x);
     return (int *) STDVEC_DATAPTR(x);
 }
-HIDDEN INLINE_FUN int SCALAR_IVAL(SEXP x) {
+HIDDEN_INLINE_FUN int SCALAR_IVAL(SEXP x) {
     CHECK_SCALAR_INT(x);
     return INTEGER(x)[0];
 }
@@ -362,7 +365,7 @@ HIDDEN INLINE_FUN int SCALAR_IVAL(SEXP x) {
     CHECK_STDVEC_REAL(x);
     return (double *) STDVEC_DATAPTR(x);
 }
-HIDDEN INLINE_FUN double SCALAR_DVAL(SEXP x) {
+HIDDEN_INLINE_FUN double SCALAR_DVAL(SEXP x) {
     CHECK_SCALAR_REAL(x);
     return REAL(x)[0];
 }
@@ -375,7 +378,7 @@ HIDDEN INLINE_FUN double SCALAR_DVAL(SEXP x) {
     CHECK_STDVEC_CPLX(x);
     return (Rcomplex *) STDVEC_DATAPTR(x);
 }
-HIDDEN INLINE_FUN Rcomplex SCALAR_CVAL(SEXP x) {
+HIDDEN_INLINE_FUN Rcomplex SCALAR_CVAL(SEXP x) {
     CHECK_SCALAR_CPLX(x);
     return COMPLEX(x)[0];
 }
@@ -388,7 +391,7 @@ HIDDEN INLINE_FUN Rcomplex SCALAR_CVAL(SEXP x) {
     CHECK_STDVEC_RAW(x);
     return (Rbyte *) STDVEC_DATAPTR(x);
 }
-HIDDEN INLINE_FUN Rbyte SCALAR_BVAL(SEXP x) {
+HIDDEN_INLINE_FUN Rbyte SCALAR_BVAL(SEXP x) {
     CHECK_SCALAR_RAW(x);
     return RAW(x)[0];
 }
@@ -481,7 +484,7 @@ INLINE_FUN SEXP STRING_ELT(SEXP x, R_xlen_t i) {
     }
 }
 #else
-SEXP STRING_ELT(SEXP x, R_xlen_t i);
+R_DLL_EXPORT SEXP STRING_ELT(SEXP x, R_xlen_t i);
 #endif
 
 #ifdef INLINE_PROTECT
@@ -529,7 +532,7 @@ INLINE_FUN void R_Reprotect(SEXP s, PROTECT_INDEX i)
 
 /*  length - length of objects  */
 
-int Rf_envlength(SEXP rho);
+R_DLL_EXPORT int Rf_envlength(SEXP rho);
 
 /* TODO: a  Length(.) {say} which is  length() + dispatch (S3 + S4) if needed
          for one approach, see do_seq_along() in ../main/seq.c
@@ -567,7 +570,7 @@ INLINE_FUN R_len_t length(SEXP s)
     }
 }
 
-R_xlen_t Rf_envxlength(SEXP rho);
+R_DLL_EXPORT R_xlen_t Rf_envxlength(SEXP rho);
 
 INLINE_FUN R_xlen_t xlength(SEXP s)
 {
@@ -768,7 +771,7 @@ INLINE_FUN SEXP lang6(SEXP s, SEXP t, SEXP u, SEXP v, SEXP w, SEXP x)
 
 /* Check to see if the arrays "x" and "y" have the identical extents */
 
-HIDDEN INLINE_FUN Rboolean conformable(SEXP x, SEXP y)
+HIDDEN_INLINE_FUN Rboolean conformable(SEXP x, SEXP y)
 {
     int i, n;
     PROTECT(x = getAttrib(x, R_DimSymbol));
@@ -812,12 +815,12 @@ INLINE_FUN Rboolean isValidString(SEXP x)
 }
 
 /* non-empty ("") valid string :*/
-HIDDEN INLINE_FUN Rboolean isValidStringF(SEXP x)
+HIDDEN_INLINE_FUN Rboolean isValidStringF(SEXP x)
 {
     return isValidString(x) && CHAR(STRING_ELT(x, 0))[0];
 }
 
-HIDDEN INLINE_FUN Rboolean isUserBinop(SEXP s)
+HIDDEN_INLINE_FUN Rboolean isUserBinop(SEXP s)
 {
     if (TYPEOF(s) == SYMSXP) {
 	const char *str = CHAR(PRINTNAME(s));
@@ -1123,7 +1126,7 @@ INLINE_FUN SEXP mkString(const char *s)
 }
 
 /* index of a given C string in (translated) R string vector  */
-HIDDEN INLINE_FUN int
+HIDDEN_INLINE_FUN int
 stringPositionTr(SEXP string, const char *translatedElement) {
 
     int slen = LENGTH(string);
@@ -1141,7 +1144,7 @@ stringPositionTr(SEXP string, const char *translatedElement) {
 }
 
 /* duplicate RHS value of complex assignment if necessary to prevent cycles */
-HIDDEN INLINE_FUN SEXP R_FixupRHS(SEXP x, SEXP y)
+HIDDEN_INLINE_FUN SEXP R_FixupRHS(SEXP x, SEXP y)
 {
     if( y != R_NilValue && MAYBE_REFERENCED(y) ) {
 	if (R_cycle_detected(x, y)) {

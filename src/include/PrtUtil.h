@@ -57,18 +57,18 @@ extern "C" {
 /* Computation of printing formats */
 void formatLogical(const int *, R_xlen_t, int *);
 void formatInteger(const int *, R_xlen_t, int *);
-void formatReal(const double *, R_xlen_t, int *, int *, int *, int);
-void formatComplex(const Rcomplex *, R_xlen_t, int *, int *, int *, int *, int *, int *, int);
+R_DLL_EXPORT void formatReal(const double *, R_xlen_t, int *, int *, int *, int);
+R_DLL_EXPORT void formatComplex(const Rcomplex *, R_xlen_t, int *, int *, int *, int *, int *, int *, int);
 void formatLogicalS(SEXP, R_xlen_t, int *);
 void formatIntegerS(SEXP, R_xlen_t, int *);
 void formatRealS(SEXP, R_xlen_t, int *, int *, int *, int);
 void formatComplexS(SEXP, R_xlen_t, int *, int *, int *, int *, int *, int *, int);
 
 /* Formating of values */
-const char *EncodeLogical(int, int);
-const char *EncodeInteger(int, int);
-const char *EncodeReal0(double, int, int, int, const char *);
-const char *EncodeComplex(Rcomplex, int, int, int, int, int, int, const char *);
+R_DLL_EXPORT const char *EncodeLogical(int, int);
+R_DLL_EXPORT const char *EncodeInteger(int, int);
+R_DLL_EXPORT const char *EncodeReal0(double, int, int, int, const char *);
+R_DLL_EXPORT const char *EncodeComplex(Rcomplex, int, int, int, int, int, int, const char *);
 
 /* Legacy, misused by packages RGtk2 and qtbase */
 const char *EncodeReal(double, int, int, int, char);

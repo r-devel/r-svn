@@ -37,6 +37,7 @@
 #include <wchar.h>
 #include <ctype.h>
 #include <wctype.h>
+#include <R_ext/Visibility.h>
 
 /*
   The R_wchar_t typedef represents a single Unicode code point.  On
@@ -87,7 +88,7 @@ typedef wchar_t R_wchar_t;
  *
  */
  
-extern int Ri18n_wcwidth(R_wchar_t);
+R_DLL_EXPORT extern int Ri18n_wcwidth(R_wchar_t);
 extern int Ri18n_wcswidth (const wchar_t *, size_t);
 #endif
 
@@ -111,9 +112,9 @@ extern int Ri18n_wcswidth (const wchar_t *, size_t);
 
 #ifdef USE_RI18N_FNS
 
-extern wctype_t Ri18n_wctype(const char *);
+R_DLL_EXPORT extern wctype_t Ri18n_wctype(const char *);
 // Apparently wint_t is unsigned short on Windows, unsigned int on Linux
-extern int      Ri18n_iswctype(wint_t, wctype_t);
+R_DLL_EXPORT extern int      Ri18n_iswctype(wint_t, wctype_t);
 
 #ifndef IN_RLOCALE_C
 /* We want to avoid these redefinitions in rlocale.c itself */
@@ -151,8 +152,8 @@ extern int      Ri18n_iswctype(wint_t, wctype_t);
 #endif
 
 #ifdef USE_RI18N_CASE
-R_wchar_t Ri18n_towupper(R_wchar_t wc);
-R_wchar_t Ri18n_towlower(R_wchar_t wc);
+R_DLL_EXPORT R_wchar_t Ri18n_towupper(R_wchar_t wc);
+R_DLL_EXPORT R_wchar_t Ri18n_towlower(R_wchar_t wc);
 #endif
 
 

@@ -528,7 +528,7 @@ static HANDLE getOutputHandle(const char *fout, int type)
     return INVALID_HANDLE_VALUE;
 }
 
-BOOL CALLBACK TerminateWindow(HWND hwnd, LPARAM lParam)
+R_DLL_EXPORT BOOL CALLBACK TerminateWindow(HWND hwnd, LPARAM lParam)
 {
     DWORD ID ;
 

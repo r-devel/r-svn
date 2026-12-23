@@ -170,7 +170,7 @@ static DWORD StartTime;
 
 static FILETIME Create, Exit, Kernel, User;
 
-void R_setStartTime(void)
+R_DLL_EXPORT void R_setStartTime(void)
 {
     StartTime = GetTickCount();
 }

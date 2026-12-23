@@ -70,6 +70,6 @@ typedef struct {
     R_NewUrlRoutine   newcurlurl;
 } R_InternetRoutines;
 
-R_InternetRoutines *R_setInternetRoutines(R_InternetRoutines *routines);
+R_DLL_EXPORT R_InternetRoutines *R_setInternetRoutines(R_InternetRoutines *routines);
 
 #endif /* ifndef R_INTERNET_MODULE_H */

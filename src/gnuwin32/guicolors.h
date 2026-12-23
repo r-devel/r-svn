@@ -23,6 +23,8 @@
 #ifndef _GUICOLORS_H_
 #define	_GUICOLORS_H_
 
+#include <R_ext/Visibility.h>
+
 typedef enum {
   consolebg, consolefg, consoleuser, 
   pagerbg, pagerfg, pagerhighlight,
@@ -32,6 +34,6 @@ typedef enum {
   numGuiColors
 } GuiColorIndex;
 
-extern rgb guiColors[numGuiColors];
+R_DLL_EXPORT extern rgb guiColors[numGuiColors];
 
 #endif

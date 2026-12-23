@@ -26,6 +26,8 @@
 #ifndef R_EXT_PARSE_H_
 #define R_EXT_PARSE_H_
 
+#include <R_ext/Visibility.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -39,7 +41,7 @@ typedef enum {
     PARSE_EOF
 } ParseStatus;
 
-SEXP R_ParseVector(SEXP, int, ParseStatus *, SEXP);
+R_DLL_EXPORT SEXP R_ParseVector(SEXP, int, ParseStatus *, SEXP);
 
 #ifdef __cplusplus
 }

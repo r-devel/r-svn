@@ -40,4 +40,13 @@
 # define attribute_hidden
 #endif
 
+/* On Windows R.dll exports only what is declared with R_DLL_EXPORT (or
+   with LibExtern, for variables): anything else stays private to the
+   DLL.  It expands to nothing in code which is not part of R.dll. */
+#if defined(_WIN32) && defined(R_DLL_BUILD)
+# define R_DLL_EXPORT __declspec(dllexport)
+#else
+# define R_DLL_EXPORT
+#endif
+
 #endif /* R_EXT_VISIBILITY_H_ */

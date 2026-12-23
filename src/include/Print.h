@@ -43,7 +43,7 @@
 /* For backward compatibility */
 #define R_print_par_t R_PrintData
 
-extern R_print_par_t R_print;
+R_DLL_EXPORT extern R_print_par_t R_print;
 
 /* Computation of printing formats */
 void formatRaw(const Rbyte *, R_xlen_t, int *);
@@ -52,11 +52,11 @@ void formatRawS(SEXP, R_xlen_t, int *);
 void formatStringS(SEXP, R_xlen_t, int*, int);
 
 /* Formating of values */
-const char *EncodeElement0(SEXP, R_xlen_t, int, const char *);
+R_DLL_EXPORT const char *EncodeElement0(SEXP, R_xlen_t, int, const char *);
 const char *EncodeEnvironment(SEXP);
 const char *EncodeExtptr(SEXP);
 /* Legacy, for R.app */
-const char *EncodeElement(SEXP, int, int, char);
+R_DLL_EXPORT const char *EncodeElement(SEXP, int, int, char);
 
 /* In Rinternals.h (and MUST be there):
    CustomPrintValue,  PrintValue, PrintValueRec */
@@ -69,7 +69,7 @@ void printVector(SEXP, int, int);
 // void PrintLanguage(SEXP, Rboolean);
 
 /* Utilities for S compatibility and debugging */
-void R_PV(SEXP s);
+R_DLL_EXPORT void R_PV(SEXP s);
 
 /* Offset for rowlabels if there are named dimnames */
 #define R_MIN_LBLOFF 2

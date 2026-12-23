@@ -26,6 +26,8 @@
 #ifndef R_GRAPHICSENGINE_H_
 #define R_GRAPHICSENGINE_H_
 
+#include <R_ext/Visibility.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -99,9 +101,9 @@ extern "C" {
 
 #define R_GE_version R_GE_fontVar
 
-int R_GE_getVersion(void);
+R_DLL_EXPORT int R_GE_getVersion(void);
 
-void R_GE_checkVersionOrDie(int version);
+R_DLL_EXPORT void R_GE_checkVersionOrDie(int version);
 
 /* The graphics engine will only accept locations and dimensions
  * in native device coordinates, but it provides the following functions
@@ -320,23 +322,23 @@ typedef GEDevDesc* pGEDevDesc;
 
 #define desc2GEDesc		Rf_desc2GEDesc
 /* map DevDesc to enclosing GEDevDesc */
-pGEDevDesc desc2GEDesc(pDevDesc dd);
-int GEdeviceNumber(pGEDevDesc);
-pGEDevDesc GEgetDevice(int);
-void GEaddDevice(pGEDevDesc);
-void GEaddDevice2(pGEDevDesc, const char *);
-void GEaddDevice2f(pGEDevDesc, const char *, const char *);
-void GEkillDevice(pGEDevDesc);
-pDevDesc GEcreateDD(void);
-void GEfreeDD(pDevDesc dd);
-pGEDevDesc GEcreateDevDesc(pDevDesc dev);
+R_DLL_EXPORT pGEDevDesc desc2GEDesc(pDevDesc dd);
+R_DLL_EXPORT int GEdeviceNumber(pGEDevDesc);
+R_DLL_EXPORT pGEDevDesc GEgetDevice(int);
+R_DLL_EXPORT void GEaddDevice(pGEDevDesc);
+R_DLL_EXPORT void GEaddDevice2(pGEDevDesc, const char *);
+R_DLL_EXPORT void GEaddDevice2f(pGEDevDesc, const char *, const char *);
+R_DLL_EXPORT void GEkillDevice(pGEDevDesc);
+R_DLL_EXPORT pDevDesc GEcreateDD(void);
+R_DLL_EXPORT void GEfreeDD(pDevDesc dd);
+R_DLL_EXPORT pGEDevDesc GEcreateDevDesc(pDevDesc dev);
 
-void GEdestroyDevDesc(pGEDevDesc dd);
-void *GEsystemState(pGEDevDesc dd, int index);
-void GEregisterWithDevice(pGEDevDesc dd);
-void GEregisterSystem(GEcallback callback, int *systemRegisterIndex);
-void GEunregisterSystem(int registerIndex);
-SEXP GEhandleEvent(GEevent event, pDevDesc dev, SEXP data);
+R_DLL_EXPORT void GEdestroyDevDesc(pGEDevDesc dd);
+R_DLL_EXPORT void *GEsystemState(pGEDevDesc dd, int index);
+R_DLL_EXPORT void GEregisterWithDevice(pGEDevDesc dd);
+R_DLL_EXPORT void GEregisterSystem(GEcallback callback, int *systemRegisterIndex);
+R_DLL_EXPORT void GEunregisterSystem(int registerIndex);
+R_DLL_EXPORT SEXP GEhandleEvent(GEevent event, pDevDesc dev, SEXP data);
 
 #define fromDeviceX		GEfromDeviceX
 #define toDeviceX		GEtoDeviceX
@@ -347,14 +349,14 @@ SEXP GEhandleEvent(GEevent event, pDevDesc dev, SEXP data);
 #define fromDeviceHeight	GEfromDeviceHeight
 #define toDeviceHeight		GEtoDeviceHeight
 
-double fromDeviceX(double value, GEUnit to, pGEDevDesc dd);
-double toDeviceX(double value, GEUnit from, pGEDevDesc dd);
-double fromDeviceY(double value, GEUnit to, pGEDevDesc dd);
-double toDeviceY(double value, GEUnit from, pGEDevDesc dd);
-double fromDeviceWidth(double value, GEUnit to, pGEDevDesc dd);
-double toDeviceWidth(double value, GEUnit from, pGEDevDesc dd);
-double fromDeviceHeight(double value, GEUnit to, pGEDevDesc dd);
-double toDeviceHeight(double value, GEUnit from, pGEDevDesc dd);
+R_DLL_EXPORT double fromDeviceX(double value, GEUnit to, pGEDevDesc dd);
+R_DLL_EXPORT double toDeviceX(double value, GEUnit from, pGEDevDesc dd);
+R_DLL_EXPORT double fromDeviceY(double value, GEUnit to, pGEDevDesc dd);
+R_DLL_EXPORT double toDeviceY(double value, GEUnit from, pGEDevDesc dd);
+R_DLL_EXPORT double fromDeviceWidth(double value, GEUnit to, pGEDevDesc dd);
+R_DLL_EXPORT double toDeviceWidth(double value, GEUnit from, pGEDevDesc dd);
+R_DLL_EXPORT double fromDeviceHeight(double value, GEUnit to, pGEDevDesc dd);
+R_DLL_EXPORT double toDeviceHeight(double value, GEUnit from, pGEDevDesc dd);
 
 /*-------------------------------------------------------------------
  *
@@ -371,17 +373,17 @@ typedef unsigned int rcolor;
 
 /* Convert an element of a R colour specification (which might be a
    number or a string) into an internal colour specification. */
-rcolor RGBpar(SEXP, int);
-rcolor RGBpar3(SEXP, int, rcolor);
+R_DLL_EXPORT rcolor RGBpar(SEXP, int);
+R_DLL_EXPORT rcolor RGBpar3(SEXP, int, rcolor);
 
 /* Convert an internal colour specification to/from a colour name */
-const char *col2name(rcolor col); /* used in par.c, grid */
+R_DLL_EXPORT const char *col2name(rcolor col); /* used in par.c, grid */
 
 /* Convert either a name or a #RRGGBB[AA] string to internal.
    Because people were using it, it also converts "1", "2" ...
    to a colour in the palette, and "0" to transparent white.
 */
-rcolor R_GE_str2col(const char *s);
+R_DLL_EXPORT rcolor R_GE_str2col(const char *s);
 
 
 
@@ -428,79 +430,79 @@ rcolor R_GE_str2col(const char *s);
 #define LTY_LONGDASH	7 + (3<<4)
 #define LTY_TWODASH	2 + (2<<4) + (6<<8) + (2<<12)
 
-R_GE_lineend GE_LENDpar(SEXP value, int ind);
-SEXP GE_LENDget(R_GE_lineend lend);
-R_GE_linejoin GE_LJOINpar(SEXP value, int ind);
-SEXP GE_LJOINget(R_GE_linejoin ljoin);
+R_DLL_EXPORT R_GE_lineend GE_LENDpar(SEXP value, int ind);
+R_DLL_EXPORT SEXP GE_LENDget(R_GE_lineend lend);
+R_DLL_EXPORT R_GE_linejoin GE_LJOINpar(SEXP value, int ind);
+R_DLL_EXPORT SEXP GE_LJOINget(R_GE_linejoin ljoin);
 
-void GESetClip(double x1, double y1, double x2, double y2, pGEDevDesc dd);
-void GENewPage(const pGEcontext gc, pGEDevDesc dd);
-void GELine(double x1, double y1, double x2, double y2,
+R_DLL_EXPORT void GESetClip(double x1, double y1, double x2, double y2, pGEDevDesc dd);
+R_DLL_EXPORT void GENewPage(const pGEcontext gc, pGEDevDesc dd);
+R_DLL_EXPORT void GELine(double x1, double y1, double x2, double y2,
 	    const pGEcontext gc, pGEDevDesc dd);
-void GEPolyline(int n, double *x, double *y,
+R_DLL_EXPORT void GEPolyline(int n, double *x, double *y,
 		const pGEcontext gc, pGEDevDesc dd);
-void GEPolygon(int n, double *x, double *y,
+R_DLL_EXPORT void GEPolygon(int n, double *x, double *y,
 	       const pGEcontext gc, pGEDevDesc dd);
-SEXP GEXspline(int n, double *x, double *y, double *s, Rboolean open,
+R_DLL_EXPORT SEXP GEXspline(int n, double *x, double *y, double *s, Rboolean open,
 	       Rboolean repEnds, Rboolean draw,
 	       const pGEcontext gc, pGEDevDesc dd);
-void GECircle(double x, double y, double radius,
+R_DLL_EXPORT void GECircle(double x, double y, double radius,
 	      const pGEcontext gc, pGEDevDesc dd);
-void GERect(double x0, double y0, double x1, double y1,
+R_DLL_EXPORT void GERect(double x0, double y0, double x1, double y1,
 	    const pGEcontext gc, pGEDevDesc dd);
-void GEPath(double *x, double *y,
+R_DLL_EXPORT void GEPath(double *x, double *y,
             int npoly, int *nper,
             Rboolean winding,
             const pGEcontext gc, pGEDevDesc dd);
-void GERaster(unsigned int *raster, int w, int h,
+R_DLL_EXPORT void GERaster(unsigned int *raster, int w, int h,
               double x, double y, double width, double height,
               double angle, Rboolean interpolate,
               const pGEcontext gc, pGEDevDesc dd);
-SEXP GECap(pGEDevDesc dd);
-void GEText(double x, double y, const char * const str, cetype_t enc,
+R_DLL_EXPORT SEXP GECap(pGEDevDesc dd);
+R_DLL_EXPORT void GEText(double x, double y, const char * const str, cetype_t enc,
 	    double xc, double yc, double rot,
 	    const pGEcontext gc, pGEDevDesc dd);
-void GEMode(int mode, pGEDevDesc dd);
-void GESymbol(double x, double y, int pch, double size,
+R_DLL_EXPORT void GEMode(int mode, pGEDevDesc dd);
+R_DLL_EXPORT void GESymbol(double x, double y, int pch, double size,
 	      const pGEcontext gc, pGEDevDesc dd);
-void GEPretty(double *lo, double *up, int *ndiv);
-void GEMetricInfo(int c, const pGEcontext gc,
+R_DLL_EXPORT void GEPretty(double *lo, double *up, int *ndiv);
+R_DLL_EXPORT void GEMetricInfo(int c, const pGEcontext gc,
 		  double *ascent, double *descent, double *width,
 		  pGEDevDesc dd);
-double GEStrWidth(const char *str, cetype_t enc,
+R_DLL_EXPORT double GEStrWidth(const char *str, cetype_t enc,
 		  const pGEcontext gc, pGEDevDesc dd);
-double GEStrHeight(const char *str, cetype_t enc,
+R_DLL_EXPORT double GEStrHeight(const char *str, cetype_t enc,
 		  const pGEcontext gc, pGEDevDesc dd);
-void GEStrMetric(const char *str, cetype_t enc, const pGEcontext gc,
+R_DLL_EXPORT void GEStrMetric(const char *str, cetype_t enc, const pGEcontext gc,
                  double *ascent, double *descent, double *width,
                  pGEDevDesc dd);
-int GEstring_to_pch(SEXP pch);
+R_DLL_EXPORT int GEstring_to_pch(SEXP pch);
 
 /*-------------------------------------------------------------------
  *
  *  LINE TEXTURE CODE is concerned with the internals of R
  *  line texture representation.
  */
-unsigned int GE_LTYpar(SEXP, int);
-SEXP GE_LTYget(unsigned int);
+R_DLL_EXPORT unsigned int GE_LTYpar(SEXP, int);
+R_DLL_EXPORT SEXP GE_LTYget(unsigned int);
 
 /*
  * Raster operations
  */
-void R_GE_rasterScale(unsigned int *sraster, int sw, int sh,
+R_DLL_EXPORT void R_GE_rasterScale(unsigned int *sraster, int sw, int sh,
                       unsigned int *draster, int dw, int dh);
-void R_GE_rasterInterpolate(unsigned int *sraster, int sw, int sh,
+R_DLL_EXPORT void R_GE_rasterInterpolate(unsigned int *sraster, int sw, int sh,
                             unsigned int *draster, int dw, int dh);
-void R_GE_rasterRotatedSize(int w, int h, double angle,
+R_DLL_EXPORT void R_GE_rasterRotatedSize(int w, int h, double angle,
                             int *wnew, int *hnew);
-void R_GE_rasterRotatedOffset(int w, int h, double angle, int botleft,
+R_DLL_EXPORT void R_GE_rasterRotatedOffset(int w, int h, double angle, int botleft,
                               double *xoff, double *yoff);
-void R_GE_rasterResizeForRotation(unsigned int *sraster,
+R_DLL_EXPORT void R_GE_rasterResizeForRotation(unsigned int *sraster,
                                   int w, int h,
                                   unsigned int *newRaster,
                                   int wnew, int hnew,
                                   const pGEcontext gc);
-void R_GE_rasterRotate(unsigned int *sraster, int w, int h, double angle,
+R_DLL_EXPORT void R_GE_rasterRotate(unsigned int *sraster, int w, int h, double angle,
                        unsigned int *draster, const pGEcontext gc,
                        Rboolean perPixelAlpha);
 
@@ -508,14 +510,14 @@ void R_GE_rasterRotate(unsigned int *sraster, int w, int h, double angle,
 /*
  * From plotmath.c
  */
-double GEExpressionWidth(SEXP expr,
+R_DLL_EXPORT double GEExpressionWidth(SEXP expr,
 			 const pGEcontext gc, pGEDevDesc dd);
-double GEExpressionHeight(SEXP expr,
+R_DLL_EXPORT double GEExpressionHeight(SEXP expr,
 			  const pGEcontext gc, pGEDevDesc dd);
-void GEExpressionMetric(SEXP expr, const pGEcontext gc,
+R_DLL_EXPORT void GEExpressionMetric(SEXP expr, const pGEcontext gc,
                         double *ascent, double *descent, double *width,
                         pGEDevDesc dd);
-void GEMathText(double x, double y, SEXP expr,
+R_DLL_EXPORT void GEMathText(double x, double y, SEXP expr,
 		double xc, double yc, double rot,
 		const pGEcontext gc, pGEDevDesc dd);
 /*
@@ -525,7 +527,7 @@ void GEMathText(double x, double y, SEXP expr,
 /*
  * From plot3d.c : used in package clines
  */
-SEXP GEcontourLines(double *x, int nx, double *y, int ny,
+R_DLL_EXPORT SEXP GEcontourLines(double *x, int nx, double *y, int ny,
 		    double *z, double *levels, int nl);
 /*
  * (End from plot3d.c)
@@ -534,68 +536,68 @@ SEXP GEcontourLines(double *x, int nx, double *y, int ny,
 /* Also in Graphics.h */
 #define	DEG2RAD 0.01745329251994329576
 
-pGEDevDesc GEcurrentDevice(void);
-Rboolean GEdeviceDirty(pGEDevDesc dd);
-void GEdirtyDevice(pGEDevDesc dd);
-Rboolean GEcheckState(pGEDevDesc dd);
-Rboolean GErecording(SEXP call, pGEDevDesc dd);
-void GErecordGraphicOperation(SEXP op, SEXP args, pGEDevDesc dd);
-void GEinitDisplayList(pGEDevDesc dd);
-void GEplayDisplayList(pGEDevDesc dd);
-void GEcopyDisplayList(int fromDevice);
-SEXP GEcreateSnapshot(pGEDevDesc dd);
-void GEplaySnapshot(SEXP snapshot, pGEDevDesc dd);
-void GEonExit(void);
+R_DLL_EXPORT pGEDevDesc GEcurrentDevice(void);
+R_DLL_EXPORT Rboolean GEdeviceDirty(pGEDevDesc dd);
+R_DLL_EXPORT void GEdirtyDevice(pGEDevDesc dd);
+R_DLL_EXPORT Rboolean GEcheckState(pGEDevDesc dd);
+R_DLL_EXPORT Rboolean GErecording(SEXP call, pGEDevDesc dd);
+R_DLL_EXPORT void GErecordGraphicOperation(SEXP op, SEXP args, pGEDevDesc dd);
+R_DLL_EXPORT void GEinitDisplayList(pGEDevDesc dd);
+R_DLL_EXPORT void GEplayDisplayList(pGEDevDesc dd);
+R_DLL_EXPORT void GEcopyDisplayList(int fromDevice);
+R_DLL_EXPORT SEXP GEcreateSnapshot(pGEDevDesc dd);
+R_DLL_EXPORT void GEplaySnapshot(SEXP snapshot, pGEDevDesc dd);
+R_DLL_EXPORT void GEonExit(void);
 
 
 /* From ../../main/plot.c, used by ../../library/grid/src/grid.c : */
 #define CreateAtVector		Rf_CreateAtVector
-SEXP CreateAtVector(double axp[], const double usr[], int nint, Rboolean logflag);
+R_DLL_EXPORT SEXP CreateAtVector(double axp[], const double usr[], int nint, Rboolean logflag);
 /* From ../../main/graphics.c, used by ../../library/grDevices/src/axis_scales.c : */
 #define GAxisPars 		Rf_GAxisPars
-void GAxisPars(double *min, double *max, int *n, Rboolean log, int axis);
+R_DLL_EXPORT void GAxisPars(double *min, double *max, int *n, Rboolean log, int axis);
 
-SEXP Rf_eval_with_gd(SEXP, SEXP, pGEDevDesc);
+R_DLL_EXPORT SEXP Rf_eval_with_gd(SEXP, SEXP, pGEDevDesc);
 #define eval_with_gd Rf_eval_with_gd
 
 /* Patterns - from ../../main/patterns.c */
-Rboolean R_GE_isPattern(SEXP x);
+R_DLL_EXPORT Rboolean R_GE_isPattern(SEXP x);
 #define R_GE_linearGradientPattern 1
 #define R_GE_radialGradientPattern 2
 #define R_GE_tilingPattern         3
-int R_GE_patternType(SEXP pattern);
+R_DLL_EXPORT int R_GE_patternType(SEXP pattern);
 
-double R_GE_linearGradientX1(SEXP pattern);
-double R_GE_linearGradientY1(SEXP pattern);
-double R_GE_linearGradientX2(SEXP pattern);
-double R_GE_linearGradientY2(SEXP pattern);
-int R_GE_linearGradientNumStops(SEXP pattern);
-double R_GE_linearGradientStop(SEXP pattern, int i);
-rcolor R_GE_linearGradientColour(SEXP pattern, int i);
+R_DLL_EXPORT double R_GE_linearGradientX1(SEXP pattern);
+R_DLL_EXPORT double R_GE_linearGradientY1(SEXP pattern);
+R_DLL_EXPORT double R_GE_linearGradientX2(SEXP pattern);
+R_DLL_EXPORT double R_GE_linearGradientY2(SEXP pattern);
+R_DLL_EXPORT int R_GE_linearGradientNumStops(SEXP pattern);
+R_DLL_EXPORT double R_GE_linearGradientStop(SEXP pattern, int i);
+R_DLL_EXPORT rcolor R_GE_linearGradientColour(SEXP pattern, int i);
 /* Must match order in ../library/grDevices/R/patterns.R */
 #define R_GE_patternExtendPad 1
 #define R_GE_patternExtendRepeat 2
 #define R_GE_patternExtendReflect 3
 #define R_GE_patternExtendNone 4
-int R_GE_linearGradientExtend(SEXP pattern);
+R_DLL_EXPORT int R_GE_linearGradientExtend(SEXP pattern);
 
-double R_GE_radialGradientCX1(SEXP pattern);
-double R_GE_radialGradientCY1(SEXP pattern);
-double R_GE_radialGradientR1(SEXP pattern);
-double R_GE_radialGradientCX2(SEXP pattern);
-double R_GE_radialGradientCY2(SEXP pattern);
-double R_GE_radialGradientR2(SEXP pattern);
-int R_GE_radialGradientNumStops(SEXP pattern);
-double R_GE_radialGradientStop(SEXP pattern, int i);
-rcolor R_GE_radialGradientColour(SEXP pattern, int i);
-int R_GE_radialGradientExtend(SEXP pattern);
+R_DLL_EXPORT double R_GE_radialGradientCX1(SEXP pattern);
+R_DLL_EXPORT double R_GE_radialGradientCY1(SEXP pattern);
+R_DLL_EXPORT double R_GE_radialGradientR1(SEXP pattern);
+R_DLL_EXPORT double R_GE_radialGradientCX2(SEXP pattern);
+R_DLL_EXPORT double R_GE_radialGradientCY2(SEXP pattern);
+R_DLL_EXPORT double R_GE_radialGradientR2(SEXP pattern);
+R_DLL_EXPORT int R_GE_radialGradientNumStops(SEXP pattern);
+R_DLL_EXPORT double R_GE_radialGradientStop(SEXP pattern, int i);
+R_DLL_EXPORT rcolor R_GE_radialGradientColour(SEXP pattern, int i);
+R_DLL_EXPORT int R_GE_radialGradientExtend(SEXP pattern);
 
-SEXP R_GE_tilingPatternFunction(SEXP pattern);
-double R_GE_tilingPatternX(SEXP pattern);
-double R_GE_tilingPatternY(SEXP pattern);
-double R_GE_tilingPatternWidth(SEXP pattern);
-double R_GE_tilingPatternHeight(SEXP pattern);
-int R_GE_tilingPatternExtend(SEXP pattern);
+R_DLL_EXPORT SEXP R_GE_tilingPatternFunction(SEXP pattern);
+R_DLL_EXPORT double R_GE_tilingPatternX(SEXP pattern);
+R_DLL_EXPORT double R_GE_tilingPatternY(SEXP pattern);
+R_DLL_EXPORT double R_GE_tilingPatternWidth(SEXP pattern);
+R_DLL_EXPORT double R_GE_tilingPatternHeight(SEXP pattern);
+R_DLL_EXPORT int R_GE_tilingPatternExtend(SEXP pattern);
 
 /* Composition operators */
 /* Must match order in ../library/grDevices/R/group.R */
@@ -633,18 +635,18 @@ int R_GE_tilingPatternExtend(SEXP pattern);
 #define R_GE_nonZeroWindingRule 1
 #define R_GE_evenOddRule        2
 
-int R_GE_clipPathFillRule(SEXP path);
+R_DLL_EXPORT int R_GE_clipPathFillRule(SEXP path);
 
-void GEStroke(SEXP path, const pGEcontext gc, pGEDevDesc dd);
-void GEFill(SEXP path, int rule, const pGEcontext gc, pGEDevDesc dd);
-void GEFillStroke(SEXP path, int rule, const pGEcontext gc, pGEDevDesc dd);
+R_DLL_EXPORT void GEStroke(SEXP path, const pGEcontext gc, pGEDevDesc dd);
+R_DLL_EXPORT void GEFill(SEXP path, int rule, const pGEcontext gc, pGEDevDesc dd);
+R_DLL_EXPORT void GEFillStroke(SEXP path, int rule, const pGEcontext gc, pGEDevDesc dd);
 
 /* Mask types */
 /* Must match order in ../library/grDevices/R/mask.R */
 #define R_GE_alphaMask     1
 #define R_GE_luminanceMask 2
 
-int R_GE_maskType(SEXP mask);
+R_DLL_EXPORT int R_GE_maskType(SEXP mask);
 
 /* Device capabilities */
 /* Must match order in ../library/grDevices/R/device.R */
@@ -668,30 +670,30 @@ int R_GE_maskType(SEXP mask);
 #define R_GE_text_style_italic  2
 #define R_GE_text_style_oblique 3
 
-SEXP R_GE_glyphInfoGlyphs(SEXP glyphInfo);
-SEXP R_GE_glyphInfoFonts(SEXP glyphInfo);
+R_DLL_EXPORT SEXP R_GE_glyphInfoGlyphs(SEXP glyphInfo);
+R_DLL_EXPORT SEXP R_GE_glyphInfoFonts(SEXP glyphInfo);
 
-SEXP R_GE_glyphID(SEXP glyphs);
-SEXP R_GE_glyphX(SEXP glyphs);
-SEXP R_GE_glyphY(SEXP glyphs);
-SEXP R_GE_glyphFont(SEXP glyphs);
-SEXP R_GE_glyphSize(SEXP glyphs);
-SEXP R_GE_glyphColour(SEXP glyphs);
-SEXP R_GE_glyphRotation(SEXP glyphs);
-Rboolean R_GE_hasGlyphRotation(SEXP glyphs);
+R_DLL_EXPORT SEXP R_GE_glyphID(SEXP glyphs);
+R_DLL_EXPORT SEXP R_GE_glyphX(SEXP glyphs);
+R_DLL_EXPORT SEXP R_GE_glyphY(SEXP glyphs);
+R_DLL_EXPORT SEXP R_GE_glyphFont(SEXP glyphs);
+R_DLL_EXPORT SEXP R_GE_glyphSize(SEXP glyphs);
+R_DLL_EXPORT SEXP R_GE_glyphColour(SEXP glyphs);
+R_DLL_EXPORT SEXP R_GE_glyphRotation(SEXP glyphs);
+R_DLL_EXPORT Rboolean R_GE_hasGlyphRotation(SEXP glyphs);
 
-const char* R_GE_glyphFontFile(SEXP glyphFont);
-int R_GE_glyphFontIndex(SEXP glyphFont);
-const char* R_GE_glyphFontFamily(SEXP glyphFont);
-double R_GE_glyphFontWeight(SEXP glyphFont);
-int R_GE_glyphFontStyle(SEXP glyphFont);
-const char* R_GE_glyphFontPSname(SEXP glyphFont);
-int R_GE_glyphFontNumVar(SEXP glyphFont);
-const char* R_GE_glyphFontVarAxis(SEXP glyphFont, int index);
-double R_GE_glyphFontVarValue(SEXP glyphFont, int index);
-const char* R_GE_glyphFontVarFormatted(SEXP glyphFont, int index);
+R_DLL_EXPORT const char* R_GE_glyphFontFile(SEXP glyphFont);
+R_DLL_EXPORT int R_GE_glyphFontIndex(SEXP glyphFont);
+R_DLL_EXPORT const char* R_GE_glyphFontFamily(SEXP glyphFont);
+R_DLL_EXPORT double R_GE_glyphFontWeight(SEXP glyphFont);
+R_DLL_EXPORT int R_GE_glyphFontStyle(SEXP glyphFont);
+R_DLL_EXPORT const char* R_GE_glyphFontPSname(SEXP glyphFont);
+R_DLL_EXPORT int R_GE_glyphFontNumVar(SEXP glyphFont);
+R_DLL_EXPORT const char* R_GE_glyphFontVarAxis(SEXP glyphFont, int index);
+R_DLL_EXPORT double R_GE_glyphFontVarValue(SEXP glyphFont, int index);
+R_DLL_EXPORT const char* R_GE_glyphFontVarFormatted(SEXP glyphFont, int index);
 
-void GEGlyph(int n, int *glyphs, double *x, double *y, 
+R_DLL_EXPORT void GEGlyph(int n, int *glyphs, double *x, double *y, 
              SEXP font, double size, 
              int colour, double rot, pGEDevDesc dd);
     

@@ -33,6 +33,7 @@
 #define  R_EXT_DYNLOAD_H_
 
 #include <R_ext/Boolean.h>
+#include <R_ext/Visibility.h>
 
 /* Called with a variable argument set after casting to a compatible
    function pointer.  */
@@ -77,13 +78,13 @@ typedef struct _DllInfo DllInfo;
 #ifdef __cplusplus
 extern "C" {
 #endif
-int R_registerRoutines(DllInfo *info, const R_CMethodDef * const croutines,
+R_DLL_EXPORT int R_registerRoutines(DllInfo *info, const R_CMethodDef * const croutines,
 		       const R_CallMethodDef * const callRoutines,
 		       const R_FortranMethodDef * const fortranRoutines,
 		       const R_ExternalMethodDef * const externalRoutines);
 
-Rboolean R_useDynamicSymbols(DllInfo *info, Rboolean value);
-Rboolean R_forceSymbols(DllInfo *info, Rboolean value);
+R_DLL_EXPORT Rboolean R_useDynamicSymbols(DllInfo *info, Rboolean value);
+R_DLL_EXPORT Rboolean R_forceSymbols(DllInfo *info, Rboolean value);
 
 /* Not API */
 #ifdef USE_BASE_R_SUPPORT
@@ -95,14 +96,14 @@ DllInfo *R_getDllInfo(const char *name);
 
    Not API
 */
-DllInfo *R_getEmbeddingDllInfo(void);
+R_DLL_EXPORT DllInfo *R_getEmbeddingDllInfo(void);
 
 typedef struct Rf_RegisteredNativeSymbol R_RegisteredNativeSymbol;
 typedef enum {R_ANY_SYM=0, R_C_SYM, R_CALL_SYM, R_FORTRAN_SYM, R_EXTERNAL_SYM} NativeSymbolType;
 
 
 /* Not API */
-DL_FUNC R_FindSymbol(char const *, char const *,
+R_DLL_EXPORT DL_FUNC R_FindSymbol(char const *, char const *,
 		       R_RegisteredNativeSymbol *symbol);
 
 
@@ -114,8 +115,8 @@ DL_FUNC R_FindSymbol(char const *, char const *,
    Declarations in the manual, so API
 */
 
-void R_RegisterCCallable(const char *package, const char *name, DL_FUNC fptr);
-DL_FUNC R_GetCCallable(const char *package, const char *name);
+R_DLL_EXPORT void R_RegisterCCallable(const char *package, const char *name, DL_FUNC fptr);
+R_DLL_EXPORT DL_FUNC R_GetCCallable(const char *package, const char *name);
 
 #ifdef __cplusplus
 }

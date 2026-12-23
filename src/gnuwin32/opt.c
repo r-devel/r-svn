@@ -31,7 +31,7 @@ static FILE *ff = NULL;
 static char *optfl = NULL;
 static int optln;
 
-void optclosefile(void)
+R_DLL_EXPORT void optclosefile(void)
 {
     if (!ff) return;
     fclose(ff);
@@ -43,7 +43,7 @@ void optclosefile(void)
 }
 
 
-int optopenfile(const char *fname)
+R_DLL_EXPORT int optopenfile(const char *fname)
 {
     optclosefile();
     if (!fname || !(ff = R_fopen(fname,"r"))) return 0;
@@ -54,13 +54,13 @@ int optopenfile(const char *fname)
     return 1;
 }
 
-char *
+R_DLL_EXPORT char *
 optfile(void)
 {
     return optfl;
 }
 
-int
+R_DLL_EXPORT int
 optline(void)
 {
     return optln;
@@ -78,7 +78,7 @@ static char *rmspace(char *s)
 }
 
 
-int optread(char *opt[], const char sep)
+R_DLL_EXPORT int optread(char *opt[], const char sep)
 {
     static char sm[120];
     char *p, *s;

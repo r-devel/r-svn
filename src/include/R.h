@@ -83,11 +83,11 @@
 extern "C" {
 #endif
 
-void R_FlushConsole(void);
+R_DLL_EXPORT void R_FlushConsole(void);
 /* always declared, but only usable under Win32 and Aqua */
-void R_ProcessEvents(void);
+R_DLL_EXPORT void R_ProcessEvents(void);
 #ifdef Win32
-void R_WaitEvent(void);
+R_DLL_EXPORT void R_WaitEvent(void);
 #endif
 
 #ifdef __cplusplus

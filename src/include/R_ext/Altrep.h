@@ -27,6 +27,7 @@
 #define R_EXT_ALTREP_H_
 
 #include <R_ext/Complex.h>
+#include <R_ext/Visibility.h>
 
 #ifdef  __cplusplus
 extern "C" {
@@ -43,25 +44,25 @@ extern "C" {
   typedef struct R_altcls *R_altrep_class_t;
 #endif
 
-SEXP
+R_DLL_EXPORT SEXP
 R_new_altrep(R_altrep_class_t aclass, SEXP data1, SEXP data2);
 
-R_altrep_class_t
+R_DLL_EXPORT R_altrep_class_t
 R_make_altstring_class(const char *cname, const char *pname, DllInfo *info);
-R_altrep_class_t
+R_DLL_EXPORT R_altrep_class_t
 R_make_altinteger_class(const char *cname, const char *pname, DllInfo *info);
-R_altrep_class_t
+R_DLL_EXPORT R_altrep_class_t
 R_make_altreal_class(const char *cname, const char *pname, DllInfo *info);
-R_altrep_class_t
+R_DLL_EXPORT R_altrep_class_t
 R_make_altlogical_class(const char *cname, const char *pname, DllInfo *info);
-R_altrep_class_t
+R_DLL_EXPORT R_altrep_class_t
 R_make_altraw_class(const char *cname, const char *pname, DllInfo *info);
-R_altrep_class_t
+R_DLL_EXPORT R_altrep_class_t
 R_make_altcomplex_class(const char *cname, const char *pname, DllInfo *info);
-R_altrep_class_t
+R_DLL_EXPORT R_altrep_class_t
 R_make_altlist_class(const char *cname, const char *pname, DllInfo *info);
 
-Rboolean R_altrep_inherits(SEXP x, R_altrep_class_t);
+R_DLL_EXPORT Rboolean R_altrep_inherits(SEXP x, R_altrep_class_t);
 
 typedef SEXP (*R_altrep_UnserializeEX_method_t)(SEXP, SEXP, SEXP, int, int);
 typedef SEXP (*R_altrep_Unserialize_method_t)(SEXP, SEXP);
@@ -119,7 +120,7 @@ typedef SEXP (*R_altlist_Elt_method_t)(SEXP, R_xlen_t);
 typedef void (*R_altlist_Set_elt_method_t)(SEXP, R_xlen_t, SEXP);
 
 #define DECLARE_METHOD_SETTER(CNAME, MNAME)				\
-    void								\
+    R_DLL_EXPORT void							\
     R_set_##CNAME##_##MNAME##_method(R_altrep_class_t cls,		\
 				     R_##CNAME##_##MNAME##_method_t fun);
 
@@ -174,7 +175,7 @@ DECLARE_METHOD_SETTER(altlist, Set_elt)
 
 /* DATAPTR_RW is declared here since it should only be used to
    implement Dataptr methods. */
-void *DATAPTR_RW(SEXP);
+R_DLL_EXPORT void *DATAPTR_RW(SEXP);
 
 #ifdef  __cplusplus
 }

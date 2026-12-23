@@ -67,31 +67,32 @@ struct structPkgMenuItems {
 typedef struct structPkgMenuItems *PkgMenuItems;
 
 #include <R_ext/Error.h> /* for R_ShowMessage */
+#include <R_ext/Visibility.h>
 int check_doc_file(const char *);
 void internal_shellexec(const char *);
 
-int winaddmenu(const char * name, char *errmsg);
-int winaddmenuitem(const char * item, const char * menu, const char * action, char *errmsg);
-int windelmenu(const char * menu, char *errmsg); /* delete one menu and its items and submenus */
-void windelmenus(const char * prefix); /* delete all menus which start with a certain prefix */
-int windelmenuitem(const char * item,const  char * menu, char *errmsg);
+R_DLL_EXPORT int winaddmenu(const char * name, char *errmsg);
+R_DLL_EXPORT int winaddmenuitem(const char * item, const char * menu, const char * action, char *errmsg);
+R_DLL_EXPORT int windelmenu(const char * menu, char *errmsg); /* delete one menu and its items and submenus */
+R_DLL_EXPORT void windelmenus(const char * prefix); /* delete all menus which start with a certain prefix */
+R_DLL_EXPORT int windelmenuitem(const char * item,const  char * menu, char *errmsg);
 
-int numwinmenus(void);
-char *getusermenuname(int pos);
-menuItems *wingetmenuitems(const char *mname, char *errmsg);
-void freemenuitems(menuItems *items);
+R_DLL_EXPORT int numwinmenus(void);
+R_DLL_EXPORT char *getusermenuname(int pos);
+R_DLL_EXPORT menuItems *wingetmenuitems(const char *mname, char *errmsg);
+R_DLL_EXPORT void freemenuitems(menuItems *items);
 
-void Rwin_fpset(void);
+R_DLL_EXPORT void Rwin_fpset(void);
 
 void Rgui_configure(void);
-void readconsolecfg(void);
+R_DLL_EXPORT void readconsolecfg(void);
 void breaktodebugger(void);
 
 #define USE_MDI 1
 
 #ifdef USE_MDI
-int RgetMDIwidth(void);
-int RgetMDIheight(void);
+R_DLL_EXPORT int RgetMDIwidth(void);
+R_DLL_EXPORT int RgetMDIheight(void);
 #endif
 
 void menuconfig(control m);
@@ -100,6 +101,6 @@ int RguiPackageMenu(PkgMenuItems pmenu);
 void pkgmenuact(PkgMenuItems pmenu);
 int RguiCommonHelp(menu m, HelpMenuItems hmenu);
 void helpmenuact(HelpMenuItems hmenu);
-void showstatusbar(void);
+R_DLL_EXPORT void showstatusbar(void);
 
 menu getGraphMenu(const char *); /* from extra.c */

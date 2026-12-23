@@ -22,9 +22,9 @@
 #define MATHLIB_PRIVATE2_H
 
 
-extern N01type N01_kind;
+R_DLL_EXPORT extern N01type N01_kind;
 extern double BM_norm_keep;
-extern Binomtype Binom_kind;
+R_DLL_EXPORT extern Binomtype Binom_kind;
 
 
 #endif /* MATHLIB_PRIVATE2_H */

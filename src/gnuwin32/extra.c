@@ -154,7 +154,7 @@ void Rwin_fpset(void)
 #include <preferences.h>
 
 /* utils::loadRconsole */
-SEXP in_loadRconsole(SEXP sfile)
+R_DLL_EXPORT SEXP in_loadRconsole(SEXP sfile)
 {
     struct structGUI gui;
     const void *vmax = vmaxget();
@@ -355,7 +355,7 @@ SEXP do_sysinfo(SEXP call, SEXP op, SEXP args, SEXP rho)
     return ans;
 }
 
-void Rsleep(double timeint)
+R_DLL_EXPORT void Rsleep(double timeint)
 {
     int ntime = 1000*timeint + 0.5;
     DWORD mtime;
@@ -865,7 +865,7 @@ SEXP do_normalizepath(SEXP call, SEXP op, SEXP args, SEXP rho)
 }
 
 /* utils::shortPathName */
-SEXP in_shortpath(SEXP paths)
+R_DLL_EXPORT SEXP in_shortpath(SEXP paths)
 {
     SEXP ans, el;
     int i, n = LENGTH(paths);
@@ -924,7 +924,7 @@ SEXP in_shortpath(SEXP paths)
 #include <R_ext/GraphicsEngine.h> /* GEgetDevice */
 
 /* grDevices::bringToTop */
-SEXP bringtotop(SEXP sdev, SEXP sstay)
+R_DLL_EXPORT SEXP bringtotop(SEXP sdev, SEXP sstay)
 {
     int dev, stay;
     pGEDevDesc gdd;
@@ -949,7 +949,7 @@ SEXP bringtotop(SEXP sdev, SEXP sstay)
 }
 
 /* grDevices::msgWindow */
-SEXP msgwindow(SEXP sdev, SEXP stype)
+R_DLL_EXPORT SEXP msgwindow(SEXP sdev, SEXP stype)
 {
     int dev, type;
     pGEDevDesc gdd;
@@ -1108,7 +1108,7 @@ int winAccessW(const wchar_t *path, int mode)
 }
 
 #include <Rversion.h>
-char *getDLLVersion(void)
+R_DLL_EXPORT char *getDLLVersion(void)
 {
     static char DLLversion[25];
     OSVERSIONINFO osvi;

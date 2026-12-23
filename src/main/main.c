@@ -352,7 +352,7 @@ static void check_session_exit(void)
     }
 }
 
-void R_ReplDLLinit(void)
+R_DLL_EXPORT void R_ReplDLLinit(void)
 {
     if (SETJMP(R_Toplevel.cjmpbuf))
 	check_session_exit();
@@ -365,7 +365,7 @@ void R_ReplDLLinit(void)
 
 /* FIXME: this should be re-written to use Rf_ReplIteration
    since it gets out of sync with it over time */
-int R_ReplDLLdo1(void)
+R_DLL_EXPORT int R_ReplDLLdo1(void)
 {
     int c;
     ParseStatus status;

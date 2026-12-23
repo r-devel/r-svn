@@ -27,6 +27,7 @@
 #define R_ERROR_H_
 
 #include <R_ext/Print.h> // for R_PRINTF_FORMAT
+#include <R_ext/Visibility.h>
 
 #ifdef  __cplusplus
 extern "C" {
@@ -62,17 +63,17 @@ extern "C" {
 [[noreturn]] void WrongArgCount(const char *);
 #endif
 #else
-NORET void Rf_error(const char *, ...) R_PRINTF_FORMAT(1, 2);
+NORET R_DLL_EXPORT void Rf_error(const char *, ...) R_PRINTF_FORMAT(1, 2);
 
-NORET void UNIMPLEMENTED(const char *);
+NORET R_DLL_EXPORT void UNIMPLEMENTED(const char *);
 #ifdef USE_BASE_R_SUPPORT
 NORET void WrongArgCount(const char *);
 #endif
 #endif
 
-void Rf_warning(const char *, ...) R_PRINTF_FORMAT(1,2);
+R_DLL_EXPORT void Rf_warning(const char *, ...) R_PRINTF_FORMAT(1,2);
 
-void R_ShowMessage(const char *s);
+R_DLL_EXPORT void R_ShowMessage(const char *s);
 
 /* xerbla is a C function intended to be called from Fortran.
  * which forerly had a C declaration here.

@@ -25,8 +25,8 @@
 #include <R_ext/RStartup.h>	/* The meat here */
 #ifdef _WIN32
 # include <R_ext/Boolean.h>     /* Rboolean */
-extern UImode  CharacterMode;
-extern int EmitEmbeddedUTF8; // was Rboolean, but int in structRstart
+R_DLL_EXPORT extern UImode  CharacterMode;
+R_DLL_EXPORT extern int EmitEmbeddedUTF8; // was Rboolean, but int in structRstart
 #endif
 
 
@@ -34,7 +34,7 @@ extern int EmitEmbeddedUTF8; // was Rboolean, but int in structRstart
 
 #include <R_ext/Error.h>  // includes NORET macro
 
-NORET void R_CleanUp(SA_TYPE, int, int);
+NORET R_DLL_EXPORT void R_CleanUp(SA_TYPE, int, int);
 void R_StartUp(void);
 
 FILE *R_OpenInitFile(void);

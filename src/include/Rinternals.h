@@ -48,6 +48,7 @@
 #include <R_ext/Utils.h>
 #include <R_ext/Print.h>
 #include <R_ext/Rdynload.h> // for DL_FUNC
+#include <R_ext/Visibility.h>
 
 #include <R_ext/libextern.h>
 
@@ -201,18 +202,18 @@ typedef struct SEXPREC *SEXP;
 
 
 #define CHAR(x) R_CHAR(x)
-const char *(R_CHAR)(SEXP x);
+R_DLL_EXPORT const char *(R_CHAR)(SEXP x);
 
 /* Various tests with macro versions in the internal headers such as Defn.h */
-Rboolean (Rf_isNull)(SEXP s);
-Rboolean (Rf_isSymbol)(SEXP s);
-Rboolean (Rf_isLogical)(SEXP s);
-Rboolean (Rf_isReal)(SEXP s);
-Rboolean (Rf_isComplex)(SEXP s);
-Rboolean (Rf_isExpression)(SEXP s);
-Rboolean (Rf_isEnvironment)(SEXP s);
-Rboolean (Rf_isString)(SEXP s);
-Rboolean (Rf_isObject)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isNull)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isSymbol)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isLogical)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isReal)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isComplex)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isExpression)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isEnvironment)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isString)(SEXP s);
+R_DLL_EXPORT Rboolean (Rf_isObject)(SEXP s);
 
 #define IS_SIMPLE_SCALAR(x, type) \
     (IS_SCALAR(x, type) && ATTRIB(x) == R_NilValue)
@@ -245,8 +246,8 @@ Rboolean (Rf_isObject)(SEXP s);
 #  define NO_REFERENCES(x) (NAMED(x) == 0)
 # endif
 #else
-int (MAYBE_SHARED)(SEXP x);
-int (NO_REFERENCES)(SEXP x);
+R_DLL_EXPORT int (MAYBE_SHARED)(SEXP x);
+R_DLL_EXPORT int (NO_REFERENCES)(SEXP x);
 #endif
 #define MAYBE_REFERENCED(x) (! NO_REFERENCES(x))
 #define NOT_SHARED(x) (! MAYBE_SHARED(x))
@@ -258,76 +259,76 @@ int (NO_REFERENCES)(SEXP x);
 */
 
 /* General Cons Cell Attributes */
-int  (TYPEOF)(SEXP x);
-void DUPLICATE_ATTRIB(SEXP to, SEXP from);
-void SHALLOW_DUPLICATE_ATTRIB(SEXP to, SEXP from);
-void (MARK_NOT_MUTABLE)(SEXP x);
-void CLEAR_ATTRIB(SEXP x);
-int  (ANY_ATTRIB)(SEXP x);
+R_DLL_EXPORT int  (TYPEOF)(SEXP x);
+R_DLL_EXPORT void DUPLICATE_ATTRIB(SEXP to, SEXP from);
+R_DLL_EXPORT void SHALLOW_DUPLICATE_ATTRIB(SEXP to, SEXP from);
+R_DLL_EXPORT void (MARK_NOT_MUTABLE)(SEXP x);
+R_DLL_EXPORT void CLEAR_ATTRIB(SEXP x);
+R_DLL_EXPORT int  (ANY_ATTRIB)(SEXP x);
 #define NO_ATTRIB(x) (! ANY_ATTRIB(x))
 
 /* Vector Access Functions */
-int  (LENGTH)(SEXP x);
-R_xlen_t (XLENGTH)(SEXP x);
-int  (IS_LONG_VEC)(SEXP x);
+R_DLL_EXPORT int  (LENGTH)(SEXP x);
+R_DLL_EXPORT R_xlen_t (XLENGTH)(SEXP x);
+R_DLL_EXPORT int  (IS_LONG_VEC)(SEXP x);
 
-int  *(LOGICAL)(SEXP x);
-int  *(INTEGER)(SEXP x);
-Rbyte *(RAW)(SEXP x);
-double *(REAL)(SEXP x);
-Rcomplex *(COMPLEX)(SEXP x);
-const int  *(LOGICAL_RO)(SEXP x);
-const int  *(INTEGER_RO)(SEXP x);
-const Rbyte *(RAW_RO)(SEXP x);
-const double *(REAL_RO)(SEXP x);
-const Rcomplex *(COMPLEX_RO)(SEXP x);
+R_DLL_EXPORT int  *(LOGICAL)(SEXP x);
+R_DLL_EXPORT int  *(INTEGER)(SEXP x);
+R_DLL_EXPORT Rbyte *(RAW)(SEXP x);
+R_DLL_EXPORT double *(REAL)(SEXP x);
+R_DLL_EXPORT Rcomplex *(COMPLEX)(SEXP x);
+R_DLL_EXPORT const int  *(LOGICAL_RO)(SEXP x);
+R_DLL_EXPORT const int  *(INTEGER_RO)(SEXP x);
+R_DLL_EXPORT const Rbyte *(RAW_RO)(SEXP x);
+R_DLL_EXPORT const double *(REAL_RO)(SEXP x);
+R_DLL_EXPORT const Rcomplex *(COMPLEX_RO)(SEXP x);
 //SEXP (STRING_ELT)(SEXP x, R_xlen_t i);
-SEXP (VECTOR_ELT)(SEXP x, R_xlen_t i);
-void SET_STRING_ELT(SEXP x, R_xlen_t i, SEXP v);
-SEXP SET_VECTOR_ELT(SEXP x, R_xlen_t i, SEXP v);
-const SEXP *(STRING_PTR_RO)(SEXP x);
-const SEXP *(VECTOR_PTR_RO)(SEXP x);
+R_DLL_EXPORT SEXP (VECTOR_ELT)(SEXP x, R_xlen_t i);
+R_DLL_EXPORT void SET_STRING_ELT(SEXP x, R_xlen_t i, SEXP v);
+R_DLL_EXPORT SEXP SET_VECTOR_ELT(SEXP x, R_xlen_t i, SEXP v);
+R_DLL_EXPORT const SEXP *(STRING_PTR_RO)(SEXP x);
+R_DLL_EXPORT const SEXP *(VECTOR_PTR_RO)(SEXP x);
 
-R_xlen_t INTEGER_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, int *buf);
-R_xlen_t REAL_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, double *buf);
-R_xlen_t LOGICAL_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, int *buf);
-R_xlen_t COMPLEX_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, Rcomplex *buf);
-R_xlen_t RAW_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, Rbyte *buf);
+R_DLL_EXPORT R_xlen_t INTEGER_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, int *buf);
+R_DLL_EXPORT R_xlen_t REAL_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, double *buf);
+R_DLL_EXPORT R_xlen_t LOGICAL_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, int *buf);
+R_DLL_EXPORT R_xlen_t COMPLEX_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, Rcomplex *buf);
+R_DLL_EXPORT R_xlen_t RAW_GET_REGION(SEXP sx, R_xlen_t i, R_xlen_t n, Rbyte *buf);
 
 /* metadata access */
-int INTEGER_IS_SORTED(SEXP x);
-int INTEGER_NO_NA(SEXP x);
-int REAL_IS_SORTED(SEXP x);
-int REAL_NO_NA(SEXP x);
+R_DLL_EXPORT int INTEGER_IS_SORTED(SEXP x);
+R_DLL_EXPORT int INTEGER_NO_NA(SEXP x);
+R_DLL_EXPORT int REAL_IS_SORTED(SEXP x);
+R_DLL_EXPORT int REAL_NO_NA(SEXP x);
 //int LOGICAL_IS_SORTED(SEXP x);
-int LOGICAL_NO_NA(SEXP x);
-int STRING_IS_SORTED(SEXP x);
-int STRING_NO_NA(SEXP x);
+R_DLL_EXPORT int LOGICAL_NO_NA(SEXP x);
+R_DLL_EXPORT int STRING_IS_SORTED(SEXP x);
+R_DLL_EXPORT int STRING_NO_NA(SEXP x);
 
 /* List Access Functions */
 /* These also work for ... objects */
 #define CONS(a, b)	Rf_cons((a), (b))		/* data lists */
 #define LCONS(a, b)	Rf_lcons((a), (b))		/* language lists */
 
-SEXP (TAG)(SEXP e);
-SEXP (CDR)(SEXP e);
-SEXP (CAAR)(SEXP e);
-SEXP (CDAR)(SEXP e);
-SEXP (CADR)(SEXP e);
-SEXP (CDDR)(SEXP e);
-SEXP (CDDDR)(SEXP e);
-SEXP (CADDR)(SEXP e);
-SEXP (CADDDR)(SEXP e);
-SEXP (CAD4R)(SEXP e);
-SEXP (CAD5R)(SEXP e);
+R_DLL_EXPORT SEXP (TAG)(SEXP e);
+R_DLL_EXPORT SEXP (CDR)(SEXP e);
+R_DLL_EXPORT SEXP (CAAR)(SEXP e);
+R_DLL_EXPORT SEXP (CDAR)(SEXP e);
+R_DLL_EXPORT SEXP (CADR)(SEXP e);
+R_DLL_EXPORT SEXP (CDDR)(SEXP e);
+R_DLL_EXPORT SEXP (CDDDR)(SEXP e);
+R_DLL_EXPORT SEXP (CADDR)(SEXP e);
+R_DLL_EXPORT SEXP (CADDDR)(SEXP e);
+R_DLL_EXPORT SEXP (CAD4R)(SEXP e);
+R_DLL_EXPORT SEXP (CAD5R)(SEXP e);
 //int  (MISSING)(SEXP x);
-void SET_TAG(SEXP x, SEXP y);
-SEXP SETCAR(SEXP x, SEXP y);
-SEXP SETCDR(SEXP x, SEXP y);
-SEXP SETCADR(SEXP x, SEXP y);
-SEXP SETCADDR(SEXP x, SEXP y);
-SEXP SETCADDDR(SEXP x, SEXP y);
-SEXP SETCAD4R(SEXP e, SEXP y);
+R_DLL_EXPORT void SET_TAG(SEXP x, SEXP y);
+R_DLL_EXPORT SEXP SETCAR(SEXP x, SEXP y);
+R_DLL_EXPORT SEXP SETCDR(SEXP x, SEXP y);
+R_DLL_EXPORT SEXP SETCADR(SEXP x, SEXP y);
+R_DLL_EXPORT SEXP SETCADDR(SEXP x, SEXP y);
+R_DLL_EXPORT SEXP SETCADDDR(SEXP x, SEXP y);
+R_DLL_EXPORT SEXP SETCAD4R(SEXP e, SEXP y);
 
 /* Closure Access Functions */
 //SEXP (FORMALS)(SEXP x);
@@ -339,19 +340,19 @@ SEXP SETCAD4R(SEXP e, SEXP y);
 //void (SET_RDEBUG)(SEXP x, int v);
 //void (SET_RSTEP)(SEXP x, int v);
 //void (SET_RTRACE)(SEXP x, int v);
-SEXP R_mkClosure(SEXP, SEXP, SEXP);
-SEXP R_ClosureFormals(SEXP);
-SEXP R_ClosureBody(SEXP);
-SEXP R_ClosureEnv(SEXP);
+R_DLL_EXPORT SEXP R_mkClosure(SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP R_ClosureFormals(SEXP);
+R_DLL_EXPORT SEXP R_ClosureBody(SEXP);
+R_DLL_EXPORT SEXP R_ClosureEnv(SEXP);
 
 /* Symbol Access Functions */
-SEXP (PRINTNAME)(SEXP x);
+R_DLL_EXPORT SEXP (PRINTNAME)(SEXP x);
 //SEXP (SYMVALUE)(SEXP x);
 //SEXP (INTERNAL)(SEXP x);
 //int  (DDVAL)(SEXP x);
 
 /* Environment Access Functions */
-SEXP R_ParentEnv(SEXP);
+R_DLL_EXPORT SEXP R_ParentEnv(SEXP);
 
 /* Pointer Protection and Unprotection */
 #define PROTECT(s)	Rf_protect(s)
@@ -436,24 +437,24 @@ LibExtern SEXP	R_BlankString;	    /* "" as a CHARSXP */
 LibExtern SEXP	R_BlankScalarString;/* "" as a STRSXP */
 
 /* srcref related functions */
-SEXP R_GetCurrentSrcref(int);
-SEXP R_GetSrcFilename(SEXP);
+R_DLL_EXPORT SEXP R_GetCurrentSrcref(int);
+R_DLL_EXPORT SEXP R_GetSrcFilename(SEXP);
 
 /*--- FUNCTIONS ------------------------------------------------------ */
 
 /* Type Coercions of all kinds */
 
-SEXP Rf_asChar(SEXP);
-SEXP Rf_coerceVector(SEXP, SEXPTYPE);
-SEXP Rf_PairToVectorList(SEXP x);
-SEXP Rf_VectorToPairList(SEXP x);
-SEXP Rf_asCharacterFactor(SEXP x);
-int Rf_asLogical(SEXP x);
-int Rf_asInteger(SEXP x);
-double Rf_asReal(SEXP x);
-Rcomplex Rf_asComplex(SEXP x);
-Rboolean Rf_asRboolean(SEXP x);
-bool Rf_asBool(SEXP x);
+R_DLL_EXPORT SEXP Rf_asChar(SEXP);
+R_DLL_EXPORT SEXP Rf_coerceVector(SEXP, SEXPTYPE);
+R_DLL_EXPORT SEXP Rf_PairToVectorList(SEXP x);
+R_DLL_EXPORT SEXP Rf_VectorToPairList(SEXP x);
+R_DLL_EXPORT SEXP Rf_asCharacterFactor(SEXP x);
+R_DLL_EXPORT int Rf_asLogical(SEXP x);
+R_DLL_EXPORT int Rf_asInteger(SEXP x);
+R_DLL_EXPORT double Rf_asReal(SEXP x);
+R_DLL_EXPORT Rcomplex Rf_asComplex(SEXP x);
+R_DLL_EXPORT Rboolean Rf_asRboolean(SEXP x);
+R_DLL_EXPORT bool Rf_asBool(SEXP x);
 
 
 // also included in R_ext/Rallocators.h
@@ -465,105 +466,105 @@ typedef struct R_allocator R_allocator_t;
 
 /* Other Internally Used Functions, excluding those which are inline-able*/
 
-char * Rf_acopy_string(const char *);
-SEXP Rf_alloc3DArray(SEXPTYPE, int, int, int);
-SEXP Rf_allocArray(SEXPTYPE, SEXP);
-SEXP Rf_allocMatrix(SEXPTYPE, int, int);
-SEXP Rf_allocLang(int);
-SEXP Rf_allocList(int);
-SEXP Rf_allocS4Object(void);
+R_DLL_EXPORT char * Rf_acopy_string(const char *);
+R_DLL_EXPORT SEXP Rf_alloc3DArray(SEXPTYPE, int, int, int);
+R_DLL_EXPORT SEXP Rf_allocArray(SEXPTYPE, SEXP);
+R_DLL_EXPORT SEXP Rf_allocMatrix(SEXPTYPE, int, int);
+R_DLL_EXPORT SEXP Rf_allocLang(int);
+R_DLL_EXPORT SEXP Rf_allocList(int);
+R_DLL_EXPORT SEXP Rf_allocS4Object(void);
 // next is not documented but generated by inlined calls to Rf_allocVector
 //SEXP Rf_allocVector3(SEXPTYPE, R_xlen_t, R_allocator_t*);
-R_xlen_t Rf_any_duplicated(SEXP x, Rboolean from_last); // unique.c
-R_xlen_t Rf_any_duplicated3(SEXP x, SEXP incomp, Rboolean from_last); // unique.c
-SEXP R_class(SEXP);
-SEXP Rf_classgets(SEXP, SEXP);
-SEXP Rf_cons(SEXP, SEXP);
-void Rf_copyMatrix(SEXP, SEXP, Rboolean); // duplicate.c
-void Rf_copyListMatrix(SEXP, SEXP, Rboolean); // duplicate.c
-void Rf_copyMostAttrib(SEXP, SEXP);
-void Rf_copyVector(SEXP, SEXP);
-void Rf_defineVar(SEXP, SEXP, SEXP);
-SEXP Rf_dimgets(SEXP, SEXP);
-SEXP Rf_dimnamesgets(SEXP, SEXP);
-SEXP Rf_duplicate(SEXP);
-SEXP Rf_shallow_duplicate(SEXP);
+R_DLL_EXPORT R_xlen_t Rf_any_duplicated(SEXP x, Rboolean from_last); // unique.c
+R_DLL_EXPORT R_xlen_t Rf_any_duplicated3(SEXP x, SEXP incomp, Rboolean from_last); // unique.c
+R_DLL_EXPORT SEXP R_class(SEXP);
+R_DLL_EXPORT SEXP Rf_classgets(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_cons(SEXP, SEXP);
+R_DLL_EXPORT void Rf_copyMatrix(SEXP, SEXP, Rboolean); // duplicate.c
+R_DLL_EXPORT void Rf_copyListMatrix(SEXP, SEXP, Rboolean); // duplicate.c
+R_DLL_EXPORT void Rf_copyMostAttrib(SEXP, SEXP);
+R_DLL_EXPORT void Rf_copyVector(SEXP, SEXP);
+R_DLL_EXPORT void Rf_defineVar(SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_dimgets(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_dimnamesgets(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_duplicate(SEXP);
+R_DLL_EXPORT SEXP Rf_shallow_duplicate(SEXP);
 /* the next really should not be here and is also in Defn.h */
-SEXP Rf_duplicated(SEXP, Rboolean); // duplicate.c
-SEXP Rf_eval(SEXP, SEXP);
-SEXP Rf_findFun(SEXP, SEXP);
-Rboolean R_existsVarInFrame(SEXP, SEXP);
-SEXP R_getVar(SEXP, SEXP, Rboolean); // envir.c
-SEXP R_getVarEx(SEXP, SEXP, Rboolean, SEXP); // envir.c
-void R_removeVarFromFrame(SEXP, SEXP);
-SEXP Rf_getAttrib(SEXP, SEXP);
-SEXP Rf_GetArrayDimnames(SEXP);
-SEXP Rf_GetColNames(SEXP);
-void Rf_GetMatrixDimnames(SEXP, SEXP*, SEXP*, const char**, const char**);
-SEXP Rf_GetOption1(SEXP);
+R_DLL_EXPORT SEXP Rf_duplicated(SEXP, Rboolean); // duplicate.c
+R_DLL_EXPORT SEXP Rf_eval(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_findFun(SEXP, SEXP);
+R_DLL_EXPORT Rboolean R_existsVarInFrame(SEXP, SEXP);
+R_DLL_EXPORT SEXP R_getVar(SEXP, SEXP, Rboolean); // envir.c
+R_DLL_EXPORT SEXP R_getVarEx(SEXP, SEXP, Rboolean, SEXP); // envir.c
+R_DLL_EXPORT void R_removeVarFromFrame(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_getAttrib(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_GetArrayDimnames(SEXP);
+R_DLL_EXPORT SEXP Rf_GetColNames(SEXP);
+R_DLL_EXPORT void Rf_GetMatrixDimnames(SEXP, SEXP*, SEXP*, const char**, const char**);
+R_DLL_EXPORT SEXP Rf_GetOption1(SEXP);
 //int Rf_GetOptionDigits(void);
-int Rf_GetOptionWidth(void);
-SEXP Rf_GetRowNames(SEXP);
+R_DLL_EXPORT int Rf_GetOptionWidth(void);
+R_DLL_EXPORT SEXP Rf_GetRowNames(SEXP);
 //void Rf_gsetVar(SEXP, SEXP, SEXP);
-SEXP Rf_install(const char *);
-SEXP Rf_installChar(SEXP);
+R_DLL_EXPORT SEXP Rf_install(const char *);
+R_DLL_EXPORT SEXP Rf_installChar(SEXP);
 //SEXP Rf_installNoTrChar(SEXP);
-SEXP Rf_installTrChar(SEXP);
-Rboolean Rf_isOrdered(SEXP); // util.c
-Rboolean Rf_isUnordered(SEXP); // util.c
-Rboolean Rf_isUnsorted(SEXP, Rboolean); // sort.c
-Rboolean R_isTRUE(SEXP); // util.c
-SEXP Rf_lengthgets(SEXP, R_len_t);
-SEXP Rf_xlengthgets(SEXP, R_xlen_t);
-SEXP R_lsInternal3(SEXP, Rboolean, Rboolean); // envir.c
-SEXP R_envSymbols(SEXP env); // envir.c
-SEXP Rf_match(SEXP, SEXP, int);
-Rboolean Rf_pmatch(SEXP, SEXP, Rboolean);
-Rboolean Rf_psmatch(const char *, const char *, Rboolean);
-SEXP Rf_namesgets(SEXP, SEXP);
-SEXP Rf_mkChar(const char *);
-SEXP Rf_mkCharLen(const char *, int);
-int Rf_ncols(SEXP);
-int Rf_nrows(SEXP);
-SEXP Rf_nthcdr(SEXP, int);
+R_DLL_EXPORT SEXP Rf_installTrChar(SEXP);
+R_DLL_EXPORT Rboolean Rf_isOrdered(SEXP); // util.c
+R_DLL_EXPORT Rboolean Rf_isUnordered(SEXP); // util.c
+R_DLL_EXPORT Rboolean Rf_isUnsorted(SEXP, Rboolean); // sort.c
+R_DLL_EXPORT Rboolean R_isTRUE(SEXP); // util.c
+R_DLL_EXPORT SEXP Rf_lengthgets(SEXP, R_len_t);
+R_DLL_EXPORT SEXP Rf_xlengthgets(SEXP, R_xlen_t);
+R_DLL_EXPORT SEXP R_lsInternal3(SEXP, Rboolean, Rboolean); // envir.c
+R_DLL_EXPORT SEXP R_envSymbols(SEXP env); // envir.c
+R_DLL_EXPORT SEXP Rf_match(SEXP, SEXP, int);
+R_DLL_EXPORT Rboolean Rf_pmatch(SEXP, SEXP, Rboolean);
+R_DLL_EXPORT Rboolean Rf_psmatch(const char *, const char *, Rboolean);
+R_DLL_EXPORT SEXP Rf_namesgets(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_mkChar(const char *);
+R_DLL_EXPORT SEXP Rf_mkCharLen(const char *, int);
+R_DLL_EXPORT int Rf_ncols(SEXP);
+R_DLL_EXPORT int Rf_nrows(SEXP);
+R_DLL_EXPORT SEXP Rf_nthcdr(SEXP, int);
 
-SEXP R_ParseEvalString(const char *, SEXP);
-SEXP R_ParseString(const char *);
-void Rf_PrintValue(SEXP);
+R_DLL_EXPORT SEXP R_ParseEvalString(const char *, SEXP);
+R_DLL_EXPORT SEXP R_ParseString(const char *);
+R_DLL_EXPORT void Rf_PrintValue(SEXP);
 #ifndef INLINE_PROTECT
-SEXP Rf_protect(SEXP);
+R_DLL_EXPORT SEXP Rf_protect(SEXP);
 #endif
-SEXP Rf_setAttrib(SEXP, SEXP, SEXP);
-void Rf_setVar(SEXP, SEXP, SEXP);
-SEXPTYPE Rf_str2type(const char *);
-Rboolean Rf_StringBlank(SEXP); // util.c
+R_DLL_EXPORT SEXP Rf_setAttrib(SEXP, SEXP, SEXP);
+R_DLL_EXPORT void Rf_setVar(SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXPTYPE Rf_str2type(const char *);
+R_DLL_EXPORT Rboolean Rf_StringBlank(SEXP); // util.c
 //SEXP Rf_substitute(SEXP,SEXP);
-SEXP Rf_topenv(SEXP, SEXP);
-const char * Rf_translateChar(SEXP);
-const char * Rf_translateCharUTF8(SEXP);
-const char * Rf_type2char(SEXPTYPE);
+R_DLL_EXPORT SEXP Rf_topenv(SEXP, SEXP);
+R_DLL_EXPORT const char * Rf_translateChar(SEXP);
+R_DLL_EXPORT const char * Rf_translateCharUTF8(SEXP);
+R_DLL_EXPORT const char * Rf_type2char(SEXPTYPE);
 //const char * R_typeToChar(SEXP);
 #ifdef USE_TYPE2CHAR_2
 //const char * R_typeToChar2(SEXP, SEXPTYPE);
 #endif
 //SEXP Rf_type2rstr(SEXPTYPE);
-SEXP Rf_type2str(SEXPTYPE);
-SEXP Rf_type2str_nowarn(SEXPTYPE);
+R_DLL_EXPORT SEXP Rf_type2str(SEXPTYPE);
+R_DLL_EXPORT SEXP Rf_type2str_nowarn(SEXPTYPE);
 #ifndef INLINE_PROTECT
-void Rf_unprotect(int);
+R_DLL_EXPORT void Rf_unprotect(int);
 #endif
-void Rf_unprotect_ptr(SEXP);
+R_DLL_EXPORT void Rf_unprotect_ptr(SEXP);
 
 #ifndef INLINE_PROTECT
-void R_ProtectWithIndex(SEXP, PROTECT_INDEX *);
-void R_Reprotect(SEXP, PROTECT_INDEX);
+R_DLL_EXPORT void R_ProtectWithIndex(SEXP, PROTECT_INDEX *);
+R_DLL_EXPORT void R_Reprotect(SEXP, PROTECT_INDEX);
 #endif
-SEXP R_tryEval(SEXP, SEXP, int *);
-SEXP R_tryEvalSilent(SEXP, SEXP, int *);
-SEXP R_GetCurrentEnv(void);
+R_DLL_EXPORT SEXP R_tryEval(SEXP, SEXP, int *);
+R_DLL_EXPORT SEXP R_tryEvalSilent(SEXP, SEXP, int *);
+R_DLL_EXPORT SEXP R_GetCurrentEnv(void);
 
-Rboolean Rf_isS4(SEXP); // objects.c
-SEXP Rf_asS4(SEXP, Rboolean, int); // objects.c
+R_DLL_EXPORT Rboolean Rf_isS4(SEXP); // objects.c
+R_DLL_EXPORT SEXP Rf_asS4(SEXP, Rboolean, int); // objects.c
 //SEXP Rf_S3Class(SEXP);
 //int Rf_isBasicClass(const char *);
 
@@ -578,13 +579,13 @@ typedef enum {
     CE_ANY    =99
 } cetype_t;
 
-cetype_t Rf_getCharCE(SEXP);
-Rboolean Rf_charIsASCII(SEXP); // sysutils.c
-Rboolean Rf_charIsUTF8(SEXP);  // sysutils.c
-Rboolean Rf_charIsLatin1(SEXP); // sysutils.c
-SEXP Rf_mkCharCE(const char *, cetype_t);
-SEXP Rf_mkCharLenCE(const char *, int, cetype_t);
-const char *Rf_reEnc(const char *x, cetype_t ce_in, cetype_t ce_out, int subst);
+R_DLL_EXPORT cetype_t Rf_getCharCE(SEXP);
+R_DLL_EXPORT Rboolean Rf_charIsASCII(SEXP); // sysutils.c
+R_DLL_EXPORT Rboolean Rf_charIsUTF8(SEXP);  // sysutils.c
+R_DLL_EXPORT Rboolean Rf_charIsLatin1(SEXP); // sysutils.c
+R_DLL_EXPORT SEXP Rf_mkCharCE(const char *, cetype_t);
+R_DLL_EXPORT SEXP Rf_mkCharLenCE(const char *, int, cetype_t);
+R_DLL_EXPORT const char *Rf_reEnc(const char *x, cetype_t ce_in, cetype_t ce_out, int subst);
 
 #ifdef __MAIN__
 #undef extern
@@ -592,54 +593,54 @@ const char *Rf_reEnc(const char *x, cetype_t ce_in, cetype_t ce_out, int subst);
 #endif
 
 /* Calling a function with arguments evaluated */
-SEXP R_forceAndCall(SEXP e, int n, SEXP rho);
+R_DLL_EXPORT SEXP R_forceAndCall(SEXP e, int n, SEXP rho);
 
 /* External pointer interface */
-SEXP R_MakeExternalPtr(void *p, SEXP tag, SEXP prot);
-void *R_ExternalPtrAddr(SEXP s);
-SEXP R_ExternalPtrTag(SEXP s);
-SEXP R_ExternalPtrProtected(SEXP s);
-void R_ClearExternalPtr(SEXP s);
-void R_SetExternalPtrAddr(SEXP s, void *p);
-void R_SetExternalPtrTag(SEXP s, SEXP tag);
-void R_SetExternalPtrProtected(SEXP s, SEXP p);
+R_DLL_EXPORT SEXP R_MakeExternalPtr(void *p, SEXP tag, SEXP prot);
+R_DLL_EXPORT void *R_ExternalPtrAddr(SEXP s);
+R_DLL_EXPORT SEXP R_ExternalPtrTag(SEXP s);
+R_DLL_EXPORT SEXP R_ExternalPtrProtected(SEXP s);
+R_DLL_EXPORT void R_ClearExternalPtr(SEXP s);
+R_DLL_EXPORT void R_SetExternalPtrAddr(SEXP s, void *p);
+R_DLL_EXPORT void R_SetExternalPtrTag(SEXP s, SEXP tag);
+R_DLL_EXPORT void R_SetExternalPtrProtected(SEXP s, SEXP p);
 // Added in R 3.4.0
-SEXP R_MakeExternalPtrFn(DL_FUNC p, SEXP tag, SEXP prot);
-DL_FUNC R_ExternalPtrAddrFn(SEXP s);
+R_DLL_EXPORT SEXP R_MakeExternalPtrFn(DL_FUNC p, SEXP tag, SEXP prot);
+R_DLL_EXPORT DL_FUNC R_ExternalPtrAddrFn(SEXP s);
 
 /* Finalization interface */
 typedef void (*R_CFinalizer_t)(SEXP);
-void R_RegisterFinalizer(SEXP s, SEXP fun); 
-void R_RegisterCFinalizer(SEXP s, R_CFinalizer_t fun); // memory,c
-void R_RegisterFinalizerEx(SEXP s, SEXP fun, Rboolean onexit); // memory,c
-void R_RegisterCFinalizerEx(SEXP s, R_CFinalizer_t fun, Rboolean onexit);  // memory,c
-void R_RunPendingFinalizers(void);
+R_DLL_EXPORT void R_RegisterFinalizer(SEXP s, SEXP fun); 
+R_DLL_EXPORT void R_RegisterCFinalizer(SEXP s, R_CFinalizer_t fun); // memory,c
+R_DLL_EXPORT void R_RegisterFinalizerEx(SEXP s, SEXP fun, Rboolean onexit); // memory,c
+R_DLL_EXPORT void R_RegisterCFinalizerEx(SEXP s, R_CFinalizer_t fun, Rboolean onexit);  // memory,c
+R_DLL_EXPORT void R_RunPendingFinalizers(void);
 
 /* Weak reference interface */
-SEXP R_MakeWeakRef(SEXP key, SEXP val, SEXP fin, Rboolean onexit);  // memory,c
-SEXP R_MakeWeakRefC(SEXP key, SEXP val, R_CFinalizer_t fin, Rboolean onexit);  // memory,c
-SEXP R_WeakRefKey(SEXP w);
-SEXP R_WeakRefValue(SEXP w);
-void R_RunWeakRefFinalizer(SEXP w);
+R_DLL_EXPORT SEXP R_MakeWeakRef(SEXP key, SEXP val, SEXP fin, Rboolean onexit);  // memory,c
+R_DLL_EXPORT SEXP R_MakeWeakRefC(SEXP key, SEXP val, R_CFinalizer_t fin, Rboolean onexit);  // memory,c
+R_DLL_EXPORT SEXP R_WeakRefKey(SEXP w);
+R_DLL_EXPORT SEXP R_WeakRefValue(SEXP w);
+R_DLL_EXPORT void R_RunWeakRefFinalizer(SEXP w);
 
-SEXP R_ClosureExpr(SEXP);
-SEXP R_BytecodeExpr(SEXP e);
+R_DLL_EXPORT SEXP R_ClosureExpr(SEXP);
+R_DLL_EXPORT SEXP R_BytecodeExpr(SEXP e);
 
 /* Protected evaluation */
-Rboolean R_ToplevelExec(void (*fun)(void *), void *data); // context.c
-SEXP R_ExecWithCleanup(SEXP (*fun)(void *), void *data,
+R_DLL_EXPORT Rboolean R_ToplevelExec(void (*fun)(void *), void *data); // context.c
+R_DLL_EXPORT SEXP R_ExecWithCleanup(SEXP (*fun)(void *), void *data,
 		       void (*cleanfun)(void *), void *cleandata);
-SEXP R_tryCatch(SEXP (*)(void *), void *,       /* body closure*/
+R_DLL_EXPORT SEXP R_tryCatch(SEXP (*)(void *), void *,       /* body closure*/
 		SEXP,                           /* condition classes (STRSXP) */
 		SEXP (*)(SEXP, void *), void *, /* handler closure */
 		void (*)(void *), void *);      /* finally closure */
-SEXP R_tryCatchError(SEXP (*)(void *), void *,        /* body closure*/
+R_DLL_EXPORT SEXP R_tryCatchError(SEXP (*)(void *), void *,        /* body closure*/
 		     SEXP (*)(SEXP, void *), void *); /* handler closure */
-SEXP R_withCallingErrorHandler(SEXP (*)(void *), void *, /* body closure*/
+R_DLL_EXPORT SEXP R_withCallingErrorHandler(SEXP (*)(void *), void *, /* body closure*/
 			       SEXP (*)(SEXP, void *), void *); /* handler closure */
-SEXP R_MakeUnwindCont(void);
-NORET void R_ContinueUnwind(SEXP cont);
-SEXP R_UnwindProtect(SEXP (*fun)(void *data), void *data,
+R_DLL_EXPORT SEXP R_MakeUnwindCont(void);
+NORET R_DLL_EXPORT void R_ContinueUnwind(SEXP cont);
+R_DLL_EXPORT SEXP R_UnwindProtect(SEXP (*fun)(void *data), void *data,
                      void (*cleanfun)(void *data, Rboolean jump),
                      void *cleandata, SEXP cont); // context.c
 
@@ -653,30 +654,30 @@ typedef enum {
     R_BindingTypeActive = 5,   // Active binding
 } R_BindingType_t;
 
-R_BindingType_t R_GetBindingType(SEXP sym, SEXP env);
+R_DLL_EXPORT R_BindingType_t R_GetBindingType(SEXP sym, SEXP env);
 
-SEXP R_NewEnv(SEXP, int, int);
-Rboolean R_IsPackageEnv(SEXP rho); // envir.c
-SEXP R_PackageEnvName(SEXP rho);
+R_DLL_EXPORT SEXP R_NewEnv(SEXP, int, int);
+R_DLL_EXPORT Rboolean R_IsPackageEnv(SEXP rho); // envir.c
+R_DLL_EXPORT SEXP R_PackageEnvName(SEXP rho);
 //SEXP R_FindPackageEnv(SEXP info);
-Rboolean R_IsNamespaceEnv(SEXP rho); // envir.c
-SEXP R_NamespaceEnvSpec(SEXP rho);
-SEXP R_FindNamespace(SEXP info);
-SEXP R_getRegisteredNamespace(const char *name);
-void R_LockEnvironment(SEXP env, Rboolean bindings);
-Rboolean R_EnvironmentIsLocked(SEXP env); // envir.c
-void R_LockBinding(SEXP sym, SEXP env);
-void R_unLockBinding(SEXP sym, SEXP env);
-void R_MakeDelayedBinding(SEXP sym, SEXP expr, SEXP evalEnv, SEXP env);
-void R_MakeForcedBinding(SEXP sym, SEXP expr, SEXP value, SEXP env);
-void R_MakeMissingBinding(SEXP sym, SEXP env);
-void R_MakeActiveBinding(SEXP sym, SEXP fun, SEXP env);
-Rboolean R_BindingIsLocked(SEXP sym, SEXP env); // envir.c
-Rboolean R_BindingIsActive(SEXP sym, SEXP env); // envir.c
-SEXP R_ActiveBindingFunction(SEXP sym, SEXP env);
-SEXP R_ForcedBindingExpression(SEXP sym, SEXP env);
-SEXP R_DelayedBindingExpression(SEXP sym, SEXP env);
-SEXP R_DelayedBindingEnvironment(SEXP sym, SEXP env);
+R_DLL_EXPORT Rboolean R_IsNamespaceEnv(SEXP rho); // envir.c
+R_DLL_EXPORT SEXP R_NamespaceEnvSpec(SEXP rho);
+R_DLL_EXPORT SEXP R_FindNamespace(SEXP info);
+R_DLL_EXPORT SEXP R_getRegisteredNamespace(const char *name);
+R_DLL_EXPORT void R_LockEnvironment(SEXP env, Rboolean bindings);
+R_DLL_EXPORT Rboolean R_EnvironmentIsLocked(SEXP env); // envir.c
+R_DLL_EXPORT void R_LockBinding(SEXP sym, SEXP env);
+R_DLL_EXPORT void R_unLockBinding(SEXP sym, SEXP env);
+R_DLL_EXPORT void R_MakeDelayedBinding(SEXP sym, SEXP expr, SEXP evalEnv, SEXP env);
+R_DLL_EXPORT void R_MakeForcedBinding(SEXP sym, SEXP expr, SEXP value, SEXP env);
+R_DLL_EXPORT void R_MakeMissingBinding(SEXP sym, SEXP env);
+R_DLL_EXPORT void R_MakeActiveBinding(SEXP sym, SEXP fun, SEXP env);
+R_DLL_EXPORT Rboolean R_BindingIsLocked(SEXP sym, SEXP env); // envir.c
+R_DLL_EXPORT Rboolean R_BindingIsActive(SEXP sym, SEXP env); // envir.c
+R_DLL_EXPORT SEXP R_ActiveBindingFunction(SEXP sym, SEXP env);
+R_DLL_EXPORT SEXP R_ForcedBindingExpression(SEXP sym, SEXP env);
+R_DLL_EXPORT SEXP R_DelayedBindingExpression(SEXP sym, SEXP env);
+R_DLL_EXPORT SEXP R_DelayedBindingEnvironment(SEXP sym, SEXP env);
 //Rboolean R_HasFancyBindings(SEXP rho); // envir.c
 
 /* Dots interface */
@@ -687,22 +688,22 @@ typedef enum {
     R_DotTypeForced = 3
 } R_DotType_t;
 
-SEXP R_findDotsEnv(SEXP env);
-Rboolean R_DotsExist(SEXP env);
-int R_DotsLength(SEXP env);
-SEXP R_DotsNames(SEXP env);
-SEXP R_DotsElt(int i, SEXP env);
+R_DLL_EXPORT SEXP R_findDotsEnv(SEXP env);
+R_DLL_EXPORT Rboolean R_DotsExist(SEXP env);
+R_DLL_EXPORT int R_DotsLength(SEXP env);
+R_DLL_EXPORT SEXP R_DotsNames(SEXP env);
+R_DLL_EXPORT SEXP R_DotsElt(int i, SEXP env);
 
-R_DotType_t R_GetDotType(int i, SEXP env);
-SEXP R_DotDelayedExpression(int i, SEXP env);
-SEXP R_DotDelayedEnvironment(int i, SEXP env);
-SEXP R_DotForcedExpression(int i, SEXP env);
+R_DLL_EXPORT R_DotType_t R_GetDotType(int i, SEXP env);
+R_DLL_EXPORT SEXP R_DotDelayedExpression(int i, SEXP env);
+R_DLL_EXPORT SEXP R_DotDelayedEnvironment(int i, SEXP env);
+R_DLL_EXPORT SEXP R_DotForcedExpression(int i, SEXP env);
 
 /* ../main/errors.c : */
 /* needed for R_load/savehistory handling in front ends */
-NORET void Rf_errorcall(SEXP, const char *, ...) R_PRINTF_FORMAT(2, 3);
-void Rf_warningcall(SEXP, const char *, ...) R_PRINTF_FORMAT(2, 3);
-void Rf_warningcall_immediate(SEXP, const char *, ...) R_PRINTF_FORMAT(2, 3);
+NORET R_DLL_EXPORT void Rf_errorcall(SEXP, const char *, ...) R_PRINTF_FORMAT(2, 3);
+R_DLL_EXPORT void Rf_warningcall(SEXP, const char *, ...) R_PRINTF_FORMAT(2, 3);
+R_DLL_EXPORT void Rf_warningcall_immediate(SEXP, const char *, ...) R_PRINTF_FORMAT(2, 3);
 
 /* Save/Load Interface */
 #define R_XDR_DOUBLE_SIZE 8
@@ -743,29 +744,29 @@ struct R_inpstream_st {
     void *nat2utf8_obj;
 };
 
-void R_InitInPStream(R_inpstream_t stream, R_pstream_data_t data,
+R_DLL_EXPORT void R_InitInPStream(R_inpstream_t stream, R_pstream_data_t data,
 		     R_pstream_format_t type,
 		     int (*inchar)(R_inpstream_t),
 		     void (*inbytes)(R_inpstream_t, void *, int),
 		     SEXP (*phook)(SEXP, SEXP), SEXP pdata);
-void R_InitOutPStream(R_outpstream_t stream, R_pstream_data_t data,
+R_DLL_EXPORT void R_InitOutPStream(R_outpstream_t stream, R_pstream_data_t data,
 		      R_pstream_format_t type, int version,
 		      void (*outchar)(R_outpstream_t, int),
 		      void (*outbytes)(R_outpstream_t, void *, int),
 		      SEXP (*phook)(SEXP, SEXP), SEXP pdata);
 
 #ifdef __cplusplus
-void R_InitFileInPStream(R_inpstream_t stream, std::FILE *fp,
+R_DLL_EXPORT void R_InitFileInPStream(R_inpstream_t stream, std::FILE *fp,
 			 R_pstream_format_t type,
 			 SEXP (*phook)(SEXP, SEXP), SEXP pdata);
-void R_InitFileOutPStream(R_outpstream_t stream, std::FILE *fp,
+R_DLL_EXPORT void R_InitFileOutPStream(R_outpstream_t stream, std::FILE *fp,
 			  R_pstream_format_t type, int version,
 			  SEXP (*phook)(SEXP, SEXP), SEXP pdata);
 #else
-void R_InitFileInPStream(R_inpstream_t stream, FILE *fp,
+R_DLL_EXPORT void R_InitFileInPStream(R_inpstream_t stream, FILE *fp,
 			 R_pstream_format_t type,
 			 SEXP (*phook)(SEXP, SEXP), SEXP pdata);
-void R_InitFileOutPStream(R_outpstream_t stream, FILE *fp,
+R_DLL_EXPORT void R_InitFileOutPStream(R_outpstream_t stream, FILE *fp,
 			  R_pstream_format_t type, int version,
 			  SEXP (*phook)(SEXP, SEXP), SEXP pdata);
 #endif
@@ -786,39 +787,39 @@ void R_InitConnInPStream(R_inpstream_t stream,  Rconnection con,
 			 SEXP (*phook)(SEXP, SEXP), SEXP pdata);
 #endif
 
-void R_Serialize(SEXP s, R_outpstream_t ops);
-SEXP R_Unserialize(R_inpstream_t ips);
+R_DLL_EXPORT void R_Serialize(SEXP s, R_outpstream_t ops);
+R_DLL_EXPORT SEXP R_Unserialize(R_inpstream_t ips);
 
 /* slot management (in attrib.c) */
-SEXP R_do_slot(SEXP obj, SEXP name);
-SEXP R_do_slot_assign(SEXP obj, SEXP name, SEXP value);
-int R_has_slot(SEXP obj, SEXP name);
+R_DLL_EXPORT SEXP R_do_slot(SEXP obj, SEXP name);
+R_DLL_EXPORT SEXP R_do_slot_assign(SEXP obj, SEXP name, SEXP value);
+R_DLL_EXPORT int R_has_slot(SEXP obj, SEXP name);
 /* S3-S4 class (inheritance), attrib.c */
 //SEXP R_S4_extends(SEXP klass, SEXP useTable);
 
 /* class definition, new objects (objects.c) */
-SEXP R_do_MAKE_CLASS(const char *what);
-SEXP R_getClassDef  (const char *what);
+R_DLL_EXPORT SEXP R_do_MAKE_CLASS(const char *what);
+R_DLL_EXPORT SEXP R_getClassDef  (const char *what);
 //SEXP R_getClassDef_R(SEXP what);
 //Rboolean R_has_methods_attached(void);
 //Rboolean R_isVirtualClass(SEXP class_def, SEXP env);
 //Rboolean R_extends  (SEXP class1, SEXP class2, SEXP env);
-SEXP R_do_new_object(SEXP class_def);
+R_DLL_EXPORT SEXP R_do_new_object(SEXP class_def);
 /* supporting  a C-level version of  is(., .) : */
 //int R_check_class_and_super(SEXP x, const char **valid, SEXP rho);
-int R_check_class_etc      (SEXP x, const char **valid);
+R_DLL_EXPORT int R_check_class_etc      (SEXP x, const char **valid);
 
 /* preserve objects across GCs */
-void R_PreserveObject(SEXP);
-void R_ReleaseObject(SEXP);
+R_DLL_EXPORT void R_PreserveObject(SEXP);
+R_DLL_EXPORT void R_ReleaseObject(SEXP);
 
-SEXP R_NewPreciousMSet(int);
-void R_PreserveInMSet(SEXP x, SEXP mset);
-void R_ReleaseFromMSet(SEXP x, SEXP mset);
+R_DLL_EXPORT SEXP R_NewPreciousMSet(int);
+R_DLL_EXPORT void R_PreserveInMSet(SEXP x, SEXP mset);
+R_DLL_EXPORT void R_ReleaseFromMSet(SEXP x, SEXP mset);
 
 /* Shutdown actions */
-void R_dot_Last(void);		/* in main.c */
-void R_RunExitFinalizers(void);	/* in memory.c */
+R_DLL_EXPORT void R_dot_Last(void);		/* in main.c */
+R_DLL_EXPORT void R_RunExitFinalizers(void);	/* in memory.c */
 
 /* R_compute_identical:  C version of identical() function
    The third arg to R_compute_identical() consists of bitmapped flags for non-default options:
@@ -839,7 +840,7 @@ void R_RunExitFinalizers(void);	/* in memory.c */
 #define IDENT_USE_CLOENV      16
 #define IDENT_USE_SRCREF      32
 #define IDENT_EXTPTR_AS_REF   64
-Rboolean R_compute_identical(SEXP, SEXP, int); // identical.c
+R_DLL_EXPORT Rboolean R_compute_identical(SEXP, SEXP, int); // identical.c
 
 //SEXP R_body_no_src(SEXP x); // body(x) without "srcref" etc, ../main/utils.c
 
@@ -848,9 +849,9 @@ Rboolean R_compute_identical(SEXP, SEXP, int); // identical.c
 
    In sort.c
 */
-void R_orderVector (int *indx, int n, SEXP arglist, Rboolean nalast, Rboolean decreasing);
+R_DLL_EXPORT void R_orderVector (int *indx, int n, SEXP arglist, Rboolean nalast, Rboolean decreasing);
 // C version of R's  indx <- order(x, na.last, decreasing) :
-void R_orderVector1(int *indx, int n, SEXP x,       Rboolean nalast, Rboolean decreasing);
+R_DLL_EXPORT void R_orderVector1(int *indx, int n, SEXP x,       Rboolean nalast, Rboolean decreasing);
 
 #ifndef R_NO_REMAP
 #define acopy_string		Rf_acopy_string
@@ -1056,96 +1057,96 @@ void R_orderVector1(int *indx, int n, SEXP x,       Rboolean nalast, Rboolean de
    Rinlinedfuns.h It is *essential* that these do not appear in any
    other header file, with or without the Rf_ prefix.
 */
-SEXP     Rf_allocVector(SEXPTYPE, R_xlen_t);
+R_DLL_EXPORT SEXP     Rf_allocVector(SEXPTYPE, R_xlen_t);
 //Rboolean Rf_conformable(SEXP, SEXP);
-SEXP	 Rf_elt(SEXP, int);
-Rboolean Rf_inherits(SEXP, const char *);
-Rboolean Rf_isArray(SEXP);
-Rboolean Rf_isDataFrame(SEXP);
-Rboolean Rf_isFactor(SEXP);
-Rboolean Rf_isFunction(SEXP);
-Rboolean Rf_isInteger(SEXP);
-Rboolean Rf_isLanguage(SEXP);
-Rboolean Rf_isList(SEXP);
-Rboolean Rf_isMatrix(SEXP);
-Rboolean Rf_isNewList(SEXP);
-Rboolean Rf_isNumber(SEXP);
-Rboolean Rf_isNumeric(SEXP);
-Rboolean Rf_isPairList(SEXP);
-Rboolean Rf_isPrimitive(SEXP);
-Rboolean Rf_isScalarString(SEXP);
-Rboolean Rf_isTs(SEXP);
-Rboolean Rf_isVector(SEXP);
-Rboolean Rf_isVectorAtomic(SEXP);
-Rboolean Rf_isVectorList(SEXP);
-Rboolean Rf_isVectorizable(SEXP);
-SEXP	 Rf_lang1(SEXP);
-SEXP	 Rf_lang2(SEXP, SEXP);
-SEXP	 Rf_lang3(SEXP, SEXP, SEXP);
-SEXP	 Rf_lang4(SEXP, SEXP, SEXP, SEXP);
-SEXP	 Rf_lang5(SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP	 Rf_lang6(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP	 Rf_lastElt(SEXP);
-SEXP	 Rf_lcons(SEXP, SEXP);
-R_len_t  Rf_length(SEXP);
-SEXP	 Rf_list1(SEXP);
-SEXP	 Rf_list2(SEXP, SEXP);
-SEXP	 Rf_list3(SEXP, SEXP, SEXP);
-SEXP	 Rf_list4(SEXP, SEXP, SEXP, SEXP);
-SEXP	 Rf_list5(SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP	 Rf_list6(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP	 Rf_listAppend(SEXP, SEXP);
-SEXP	 Rf_mkNamed(SEXPTYPE, const char **);
-SEXP	 Rf_mkString(const char *);
-int	 Rf_nlevels(SEXP);
+R_DLL_EXPORT SEXP	 Rf_elt(SEXP, int);
+R_DLL_EXPORT Rboolean Rf_inherits(SEXP, const char *);
+R_DLL_EXPORT Rboolean Rf_isArray(SEXP);
+R_DLL_EXPORT Rboolean Rf_isDataFrame(SEXP);
+R_DLL_EXPORT Rboolean Rf_isFactor(SEXP);
+R_DLL_EXPORT Rboolean Rf_isFunction(SEXP);
+R_DLL_EXPORT Rboolean Rf_isInteger(SEXP);
+R_DLL_EXPORT Rboolean Rf_isLanguage(SEXP);
+R_DLL_EXPORT Rboolean Rf_isList(SEXP);
+R_DLL_EXPORT Rboolean Rf_isMatrix(SEXP);
+R_DLL_EXPORT Rboolean Rf_isNewList(SEXP);
+R_DLL_EXPORT Rboolean Rf_isNumber(SEXP);
+R_DLL_EXPORT Rboolean Rf_isNumeric(SEXP);
+R_DLL_EXPORT Rboolean Rf_isPairList(SEXP);
+R_DLL_EXPORT Rboolean Rf_isPrimitive(SEXP);
+R_DLL_EXPORT Rboolean Rf_isScalarString(SEXP);
+R_DLL_EXPORT Rboolean Rf_isTs(SEXP);
+R_DLL_EXPORT Rboolean Rf_isVector(SEXP);
+R_DLL_EXPORT Rboolean Rf_isVectorAtomic(SEXP);
+R_DLL_EXPORT Rboolean Rf_isVectorList(SEXP);
+R_DLL_EXPORT Rboolean Rf_isVectorizable(SEXP);
+R_DLL_EXPORT SEXP	 Rf_lang1(SEXP);
+R_DLL_EXPORT SEXP	 Rf_lang2(SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_lang3(SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_lang4(SEXP, SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_lang5(SEXP, SEXP, SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_lang6(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_lastElt(SEXP);
+R_DLL_EXPORT SEXP	 Rf_lcons(SEXP, SEXP);
+R_DLL_EXPORT R_len_t  Rf_length(SEXP);
+R_DLL_EXPORT SEXP	 Rf_list1(SEXP);
+R_DLL_EXPORT SEXP	 Rf_list2(SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_list3(SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_list4(SEXP, SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_list5(SEXP, SEXP, SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_list6(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_listAppend(SEXP, SEXP);
+R_DLL_EXPORT SEXP	 Rf_mkNamed(SEXPTYPE, const char **);
+R_DLL_EXPORT SEXP	 Rf_mkString(const char *);
+R_DLL_EXPORT int	 Rf_nlevels(SEXP);
 //int	 Rf_stringPositionTr(SEXP, const char *);
-SEXP	 Rf_ScalarComplex(Rcomplex);
-SEXP	 Rf_ScalarInteger(int);
-SEXP	 Rf_ScalarLogical(int);
-SEXP	 Rf_ScalarRaw(Rbyte);
-SEXP	 Rf_ScalarReal(double);
-SEXP	 Rf_ScalarString(SEXP);
-R_xlen_t  Rf_xlength(SEXP);
-R_xlen_t  (XLENGTH)(SEXP x);
+R_DLL_EXPORT SEXP	 Rf_ScalarComplex(Rcomplex);
+R_DLL_EXPORT SEXP	 Rf_ScalarInteger(int);
+R_DLL_EXPORT SEXP	 Rf_ScalarLogical(int);
+R_DLL_EXPORT SEXP	 Rf_ScalarRaw(Rbyte);
+R_DLL_EXPORT SEXP	 Rf_ScalarReal(double);
+R_DLL_EXPORT SEXP	 Rf_ScalarString(SEXP);
+R_DLL_EXPORT R_xlen_t  Rf_xlength(SEXP);
+R_DLL_EXPORT R_xlen_t  (XLENGTH)(SEXP x);
 //int LENGTH_EX(SEXP x, const char *file, int line);
 //R_xlen_t XLENGTH_EX(SEXP x);
 # ifdef INLINE_PROTECT
-SEXP Rf_protect(SEXP);
-void Rf_unprotect(int);
-void R_ProtectWithIndex(SEXP, PROTECT_INDEX *);
-void R_Reprotect(SEXP, PROTECT_INDEX);
+R_DLL_EXPORT SEXP Rf_protect(SEXP);
+R_DLL_EXPORT void Rf_unprotect(int);
+R_DLL_EXPORT void R_ProtectWithIndex(SEXP, PROTECT_INDEX *);
+R_DLL_EXPORT void R_Reprotect(SEXP, PROTECT_INDEX);
 # endif
-SEXP (CAR)(SEXP e);
-const void *(DATAPTR_RO)(SEXP x);
-const void *(DATAPTR_OR_NULL)(SEXP x);
-const int *(LOGICAL_OR_NULL)(SEXP x);
-const int *(INTEGER_OR_NULL)(SEXP x);
-const double *(REAL_OR_NULL)(SEXP x);
-const Rcomplex *(COMPLEX_OR_NULL)(SEXP x);
-const Rbyte *(RAW_OR_NULL)(SEXP x);
-int (INTEGER_ELT)(SEXP x, R_xlen_t i);
-double (REAL_ELT)(SEXP x, R_xlen_t i);
-int (LOGICAL_ELT)(SEXP x, R_xlen_t i);
-Rcomplex (COMPLEX_ELT)(SEXP x, R_xlen_t i);
-Rbyte (RAW_ELT)(SEXP x, R_xlen_t i);
-SEXP (STRING_ELT)(SEXP x, R_xlen_t i);
-void SET_LOGICAL_ELT(SEXP x, R_xlen_t i, int v);
-void SET_INTEGER_ELT(SEXP x, R_xlen_t i, int v);
-void SET_REAL_ELT(SEXP x, R_xlen_t i, double v);
-void SET_COMPLEX_ELT(SEXP x, R_xlen_t i, Rcomplex v);
-void SET_RAW_ELT(SEXP x, R_xlen_t i, Rbyte v);
+R_DLL_EXPORT SEXP (CAR)(SEXP e);
+R_DLL_EXPORT const void *(DATAPTR_RO)(SEXP x);
+R_DLL_EXPORT const void *(DATAPTR_OR_NULL)(SEXP x);
+R_DLL_EXPORT const int *(LOGICAL_OR_NULL)(SEXP x);
+R_DLL_EXPORT const int *(INTEGER_OR_NULL)(SEXP x);
+R_DLL_EXPORT const double *(REAL_OR_NULL)(SEXP x);
+R_DLL_EXPORT const Rcomplex *(COMPLEX_OR_NULL)(SEXP x);
+R_DLL_EXPORT const Rbyte *(RAW_OR_NULL)(SEXP x);
+R_DLL_EXPORT int (INTEGER_ELT)(SEXP x, R_xlen_t i);
+R_DLL_EXPORT double (REAL_ELT)(SEXP x, R_xlen_t i);
+R_DLL_EXPORT int (LOGICAL_ELT)(SEXP x, R_xlen_t i);
+R_DLL_EXPORT Rcomplex (COMPLEX_ELT)(SEXP x, R_xlen_t i);
+R_DLL_EXPORT Rbyte (RAW_ELT)(SEXP x, R_xlen_t i);
+R_DLL_EXPORT SEXP (STRING_ELT)(SEXP x, R_xlen_t i);
+R_DLL_EXPORT void SET_LOGICAL_ELT(SEXP x, R_xlen_t i, int v);
+R_DLL_EXPORT void SET_INTEGER_ELT(SEXP x, R_xlen_t i, int v);
+R_DLL_EXPORT void SET_REAL_ELT(SEXP x, R_xlen_t i, double v);
+R_DLL_EXPORT void SET_COMPLEX_ELT(SEXP x, R_xlen_t i, Rcomplex v);
+R_DLL_EXPORT void SET_RAW_ELT(SEXP x, R_xlen_t i, Rbyte v);
 
 /* ALTREP support */
-SEXP ALTREP_CLASS(SEXP x);
-SEXP R_altrep_data1(SEXP x);
-SEXP R_altrep_data2(SEXP x);
-void R_set_altrep_data1(SEXP x, SEXP v);
-void R_set_altrep_data2(SEXP x, SEXP v);
-SEXP R_altrep_class_name(SEXP x);     // CAR(ATTRIB(ALTREP_CLASS(x)))
-SEXP R_altrep_class_package(SEXP x);  // CADR(ATTRIB(ALTREP_CLASS(x)))
+R_DLL_EXPORT SEXP ALTREP_CLASS(SEXP x);
+R_DLL_EXPORT SEXP R_altrep_data1(SEXP x);
+R_DLL_EXPORT SEXP R_altrep_data2(SEXP x);
+R_DLL_EXPORT void R_set_altrep_data1(SEXP x, SEXP v);
+R_DLL_EXPORT void R_set_altrep_data2(SEXP x, SEXP v);
+R_DLL_EXPORT SEXP R_altrep_class_name(SEXP x);     // CAR(ATTRIB(ALTREP_CLASS(x)))
+R_DLL_EXPORT SEXP R_altrep_class_package(SEXP x);  // CADR(ATTRIB(ALTREP_CLASS(x)))
 #endif
 
-int (ALTREP)(SEXP x);
+R_DLL_EXPORT int (ALTREP)(SEXP x);
 
 /* ALTREP sorting support */
 enum {SORTED_DECR_NA_1ST = -2,
@@ -1182,43 +1183,43 @@ typedef struct { SEXP cell; } R_hashtab_type;
 #define HT_TYPE_ADDRESS   1
 
 /* public C interface */
-R_hashtab_type R_asHashtable(SEXP h);
-SEXP R_HashtabSEXP(R_hashtab_type  h);
-int R_isHashtable(SEXP h);
-    R_hashtab_type R_mkhashtab(int type, int /*K*/);
-SEXP R_gethash(R_hashtab_type h, SEXP key, SEXP nomatch);
-SEXP R_sethash(R_hashtab_type h, SEXP key, SEXP value);
-int R_remhash(R_hashtab_type h, SEXP key);
-int R_numhash(R_hashtab_type h);
-int R_typhash(R_hashtab_type h);
-SEXP R_maphash(R_hashtab_type h, SEXP FUN);
-SEXP R_maphashC(R_hashtab_type h, SEXP (*FUN)(SEXP, SEXP, void *), void *data);
-void R_clrhash(R_hashtab_type h);
+R_DLL_EXPORT R_hashtab_type R_asHashtable(SEXP h);
+R_DLL_EXPORT SEXP R_HashtabSEXP(R_hashtab_type  h);
+R_DLL_EXPORT int R_isHashtable(SEXP h);
+    R_DLL_EXPORT R_hashtab_type R_mkhashtab(int type, int /*K*/);
+R_DLL_EXPORT SEXP R_gethash(R_hashtab_type h, SEXP key, SEXP nomatch);
+R_DLL_EXPORT SEXP R_sethash(R_hashtab_type h, SEXP key, SEXP value);
+R_DLL_EXPORT int R_remhash(R_hashtab_type h, SEXP key);
+R_DLL_EXPORT int R_numhash(R_hashtab_type h);
+R_DLL_EXPORT int R_typhash(R_hashtab_type h);
+R_DLL_EXPORT SEXP R_maphash(R_hashtab_type h, SEXP FUN);
+R_DLL_EXPORT SEXP R_maphashC(R_hashtab_type h, SEXP (*FUN)(SEXP, SEXP, void *), void *data);
+R_DLL_EXPORT void R_clrhash(R_hashtab_type h);
 
 /* Highly experimental resizable vector support */
-bool R_isResizable(SEXP x);
-R_xlen_t R_maxLength(SEXP x);
-void R_resizeVector(SEXP x, R_xlen_t newlen);
-SEXP R_allocResizableVector(SEXPTYPE type, R_xlen_t maxlen);
-SEXP R_duplicateAsResizable(SEXP x);
+R_DLL_EXPORT bool R_isResizable(SEXP x);
+R_DLL_EXPORT R_xlen_t R_maxLength(SEXP x);
+R_DLL_EXPORT void R_resizeVector(SEXP x, R_xlen_t newlen);
+R_DLL_EXPORT SEXP R_allocResizableVector(SEXPTYPE type, R_xlen_t maxlen);
+R_DLL_EXPORT SEXP R_duplicateAsResizable(SEXP x);
 
 /* Attribute support */
-SEXP R_mapAttrib(SEXP x, SEXP (*FUN)(SEXP, SEXP, void *), void *data);
-SEXP R_getAttributes(SEXP x);
-R_xlen_t R_getAttribCount(SEXP x);
-SEXP R_getAttribNames(SEXP x);
-bool R_hasAttrib(SEXP x, SEXP name);
-R_xlen_t R_nrow(SEXP x); 
-R_xlen_t R_ncol(SEXP x);
+R_DLL_EXPORT SEXP R_mapAttrib(SEXP x, SEXP (*FUN)(SEXP, SEXP, void *), void *data);
+R_DLL_EXPORT SEXP R_getAttributes(SEXP x);
+R_DLL_EXPORT R_xlen_t R_getAttribCount(SEXP x);
+R_DLL_EXPORT SEXP R_getAttribNames(SEXP x);
+R_DLL_EXPORT bool R_hasAttrib(SEXP x, SEXP name);
+R_DLL_EXPORT R_xlen_t R_nrow(SEXP x); 
+R_DLL_EXPORT R_xlen_t R_ncol(SEXP x);
 
 // formerly used in rlang
 #define BODY_EXPR(e) R_ClosureExpr(e)
 
 // used by BioC::matter; marked as @eapifun for now
-SEXP R_tryWrap(SEXP);
+R_DLL_EXPORT SEXP R_tryWrap(SEXP);
 
-const char *R_curErrorBuf(void); // used by Rserve
-int (IS_SCALAR)(SEXP x, int type);
+R_DLL_EXPORT const char *R_curErrorBuf(void); // used by Rserve
+R_DLL_EXPORT int (IS_SCALAR)(SEXP x, int type);
 
 /* formerly used in a couple of packages but should probably be dropped */
 #define error_return(msg)	{ Rf_error(msg);	   return R_NilValue; }
@@ -1236,33 +1237,33 @@ extern SEXP R_NamespaceRegistry; /* Registry for registered namespaces */
 #endif
 
 #ifdef ENABLE_LEGACY_NONAPI_FUNS
-SEXP (ATTRIB)(SEXP x);
-void SET_ATTRIB(SEXP x, SEXP v);
-SEXP Rf_findVar(SEXP, SEXP);
-SEXP Rf_findVarInFrame(SEXP, SEXP);
+R_DLL_EXPORT SEXP (ATTRIB)(SEXP x);
+R_DLL_EXPORT void SET_ATTRIB(SEXP x, SEXP v);
+R_DLL_EXPORT SEXP Rf_findVar(SEXP, SEXP);
+R_DLL_EXPORT SEXP Rf_findVarInFrame(SEXP, SEXP);
 
-SEXP (PRENV)(SEXP x);
+R_DLL_EXPORT SEXP (PRENV)(SEXP x);
 
-SEXP Rf_allocSExp(SEXPTYPE);
-SEXP R_PromiseExpr(SEXP);
+R_DLL_EXPORT SEXP Rf_allocSExp(SEXPTYPE);
+R_DLL_EXPORT SEXP R_PromiseExpr(SEXP);
 #ifndef PREXPR
 #define PREXPR(e) R_PromiseExpr(e)
 #endif
 
-void (SET_OBJECT)(SEXP x, int v); // used by Rcpp (not?), Matrix and more
+R_DLL_EXPORT void (SET_OBJECT)(SEXP x, int v); // used by Rcpp (not?), Matrix and more
 
 // temporatily add these declarations and unhide until until BioC catches up
-int (IS_S4_OBJECT)(SEXP x); // used in chopsticks, SharedObject
-void (SET_S4_OBJECT)(SEXP x); //used in chopsticks, SharedObject
-void (UNSET_S4_OBJECT)(SEXP x); // used in SharedObject
-SEXP R_data_class(SEXP , Rboolean); // used in chopsticks
-int  (OBJECT)(SEXP x);  // used in dang via tidyCpp, used in SharedObject
-int  (ENVFLAGS)(SEXP x);  // used in GOfuncR
-void (SET_ENVFLAGS)(SEXP x, int v);  // used in GOfuncR
-SEXP *(STRING_PTR)(SEXP x); // used in matter
+R_DLL_EXPORT int (IS_S4_OBJECT)(SEXP x); // used in chopsticks, SharedObject
+R_DLL_EXPORT void (SET_S4_OBJECT)(SEXP x); //used in chopsticks, SharedObject
+R_DLL_EXPORT void (UNSET_S4_OBJECT)(SEXP x); // used in SharedObject
+R_DLL_EXPORT SEXP R_data_class(SEXP , Rboolean); // used in chopsticks
+R_DLL_EXPORT int  (OBJECT)(SEXP x);  // used in dang via tidyCpp, used in SharedObject
+R_DLL_EXPORT int  (ENVFLAGS)(SEXP x);  // used in GOfuncR
+R_DLL_EXPORT void (SET_ENVFLAGS)(SEXP x, int v);  // used in GOfuncR
+R_DLL_EXPORT SEXP *(STRING_PTR)(SEXP x); // used in matter
 
 #if ! (defined(CALLED_FROM_DEFN_H) && !defined(__MAIN__) && (defined(COMPILING_R) || ( __GNUC__ && !defined(__INTEL_COMPILER) )) && (defined(COMPILING_R) || !defined(NO_RINLINEDFUNS)))
-void *(DATAPTR)(SEXP x); // used in COMPASS matter SharedObject
+R_DLL_EXPORT void *(DATAPTR)(SEXP x); // used in COMPASS matter SharedObject
 #endif
 #endif
 

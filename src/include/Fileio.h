@@ -24,9 +24,11 @@
 
 #define RFILEIO_H_
 
+#include <R_ext/Visibility.h>
+
 int	R_fgetc(FILE*);
-FILE *	R_fopen(const char *filename, const char *mode);
+R_DLL_EXPORT FILE *	R_fopen(const char *filename, const char *mode);
 int	R_isatty(int fd);
-int	R_is_redirection_tty(int fd);
+R_DLL_EXPORT int	R_is_redirection_tty(int fd); /* for Rterm.exe */
 
 #endif

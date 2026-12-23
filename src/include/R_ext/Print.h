@@ -26,6 +26,8 @@
 #ifndef R_EXT_PRINT_H_
 #define R_EXT_PRINT_H_
 
+#include <R_ext/Visibility.h>
+
 #ifdef  __cplusplus
 /* If the vprintf interface is defined at all in C++ it may only be
    defined in namespace std.  It is part of the C++11 standard. */
@@ -61,13 +63,13 @@ extern "C" {
 # define R_PRINTF_FORMAT(M,N)
 #endif
 
-void Rprintf(const char *, ...) R_PRINTF_FORMAT(1, 2);
-void REprintf(const char *, ...) R_PRINTF_FORMAT(1, 2);
+R_DLL_EXPORT void Rprintf(const char *, ...) R_PRINTF_FORMAT(1, 2);
+R_DLL_EXPORT void REprintf(const char *, ...) R_PRINTF_FORMAT(1, 2);
 
 #if !defined(__cplusplus) || defined R_USE_C99_IN_CXX
 
-void Rvprintf(const char *, R_VA_LIST) R_PRINTF_FORMAT(1, 0);
-void REvprintf(const char *, R_VA_LIST) R_PRINTF_FORMAT(1, 0);
+R_DLL_EXPORT void Rvprintf(const char *, R_VA_LIST) R_PRINTF_FORMAT(1, 0);
+R_DLL_EXPORT void REvprintf(const char *, R_VA_LIST) R_PRINTF_FORMAT(1, 0);
 
 #endif
 

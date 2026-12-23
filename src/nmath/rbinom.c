@@ -47,7 +47,7 @@
  Binomtype ML_Binom_kind = BTPE; // possibly reset where rbinom() will be used
 # define Binom_kind ML_Binom_kind
 #else
- Binomtype Binom_kind = BTPE;   // set and used in ../main/RNG.c  */
+ R_DLL_EXPORT Binomtype Binom_kind = BTPE;   // set and used in ../main/RNG.c  */
 #endif
 Binomtype R_binom_kind (void) { return Binom_kind; }
 

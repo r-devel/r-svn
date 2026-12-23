@@ -205,8 +205,10 @@ double  Rlog1p(double);
  #endif
 
 # endif
+# define R_DLL_EXPORT
 #else
 # include <R_ext/Boolean.h>
+# include <R_ext/Visibility.h>
 #endif
 
 #if !defined(MATHLIB_STANDALONE)
@@ -365,15 +367,15 @@ extern "C" {
 #endif
 	/* R's versions with !R_FINITE checks */
 
-double R_pow(double x, double y);
-double R_pow_di(double, int);
+R_DLL_EXPORT double R_pow(double x, double y);
+R_DLL_EXPORT double R_pow_di(double, int);
 
 	/* Random Number Generators */
 
-double	norm_rand(void); //not remapped
-double	unif_rand(void); //not remapped
-double  R_unif_index(double);
-double	exp_rand(void); //not remapped
+R_DLL_EXPORT double	norm_rand(void); //not remapped
+R_DLL_EXPORT double	unif_rand(void); //not remapped
+R_DLL_EXPORT double  R_unif_index(double);
+R_DLL_EXPORT double	exp_rand(void); //not remapped
 #ifdef MATHLIB_STANDALONE
 void	set_seed(unsigned int, unsigned int);
 void	get_seed(unsigned int *, unsigned int *);
@@ -381,32 +383,32 @@ void	get_seed(unsigned int *, unsigned int *);
 
 	/* Normal Distribution */
 
-double	dnorm(double, double, double, int);
-double	pnorm(double, double, double, int, int);
-double	qnorm(double, double, double, int, int);
-double	rnorm(double, double);
-void	pnorm_both(double, double *, double *, int, int);/* both tails */
+R_DLL_EXPORT double	dnorm(double, double, double, int);
+R_DLL_EXPORT double	pnorm(double, double, double, int, int);
+R_DLL_EXPORT double	qnorm(double, double, double, int, int);
+R_DLL_EXPORT double	rnorm(double, double);
+R_DLL_EXPORT void	pnorm_both(double, double *, double *, int, int);/* both tails */
 
 	/* Uniform Distribution */
 
-double	dunif(double, double, double, int);
-double	punif(double, double, double, int, int);
-double	qunif(double, double, double, int, int);
-double	runif(double, double);
+R_DLL_EXPORT double	dunif(double, double, double, int);
+R_DLL_EXPORT double	punif(double, double, double, int, int);
+R_DLL_EXPORT double	qunif(double, double, double, int, int);
+R_DLL_EXPORT double	runif(double, double);
 
 	/* Gamma Distribution */
 
-double	dgamma(double, double, double, int);
-double	pgamma(double, double, double, int, int);
-double	qgamma(double, double, double, int, int);
-double	rgamma(double, double);
+R_DLL_EXPORT double	dgamma(double, double, double, int);
+R_DLL_EXPORT double	pgamma(double, double, double, int, int);
+R_DLL_EXPORT double	qgamma(double, double, double, int, int);
+R_DLL_EXPORT double	rgamma(double, double);
 
-double  log1pmx(double); /* Accurate log(1+x) - x, {care for small x} */
-double  log1pexp(double); // <-- ../nmath/plogis.c
-double  log1mexp(double);
-double  lgamma1p(double);/* accurate log(gamma(x+1)), small x (0 < x < 0.5) */
+R_DLL_EXPORT double  log1pmx(double); /* Accurate log(1+x) - x, {care for small x} */
+R_DLL_EXPORT double  log1pexp(double); // <-- ../nmath/plogis.c
+R_DLL_EXPORT double  log1mexp(double);
+R_DLL_EXPORT double  lgamma1p(double);/* accurate log(gamma(x+1)), small x (0 < x < 0.5) */
 
-double  pow1p(double, double); /* pow1p(x, y) := (1+x)^y  accurately also for |x| << 1 */
+R_DLL_EXPORT double  pow1p(double, double); /* pow1p(x, y) := (1+x)^y  accurately also for |x| << 1 */
 
 /* Compute the log of a sum or difference from logs of terms, i.e.,
  *
@@ -415,131 +417,131 @@ double  pow1p(double, double); /* pow1p(x, y) := (1+x)^y  accurately also for |x
  *
  * without causing overflows or throwing away too much accuracy:
  */
-double  logspace_add(double logx, double logy);
-double  logspace_sub(double logx, double logy);
-double  logspace_sum(const double *, int);
+R_DLL_EXPORT double  logspace_add(double logx, double logy);
+R_DLL_EXPORT double  logspace_sub(double logx, double logy);
+R_DLL_EXPORT double  logspace_sum(const double *, int);
 
 	/* Beta Distribution */
 
-double	dbeta(double, double, double, int);
-double	pbeta(double, double, double, int, int);
-double	qbeta(double, double, double, int, int);
-double	rbeta(double, double);
+R_DLL_EXPORT double	dbeta(double, double, double, int);
+R_DLL_EXPORT double	pbeta(double, double, double, int, int);
+R_DLL_EXPORT double	qbeta(double, double, double, int, int);
+R_DLL_EXPORT double	rbeta(double, double);
 
 	/* Lognormal Distribution */
 
-double	dlnorm(double, double, double, int);
-double	plnorm(double, double, double, int, int);
-double	qlnorm(double, double, double, int, int);
-double	rlnorm(double, double);
+R_DLL_EXPORT double	dlnorm(double, double, double, int);
+R_DLL_EXPORT double	plnorm(double, double, double, int, int);
+R_DLL_EXPORT double	qlnorm(double, double, double, int, int);
+R_DLL_EXPORT double	rlnorm(double, double);
 
 	/* Chi-squared Distribution */
 
-double	dchisq(double, double, int);
-double	pchisq(double, double, int, int);
-double	qchisq(double, double, int, int);
-double	rchisq(double);
+R_DLL_EXPORT double	dchisq(double, double, int);
+R_DLL_EXPORT double	pchisq(double, double, int, int);
+R_DLL_EXPORT double	qchisq(double, double, int, int);
+R_DLL_EXPORT double	rchisq(double);
 
 	/* Non-central Chi-squared Distribution */
 
-double	dnchisq(double, double, double, int);
-double	pnchisq(double, double, double, int, int);
-double	qnchisq(double, double, double, int, int);
-double	rnchisq(double, double);
+R_DLL_EXPORT double	dnchisq(double, double, double, int);
+R_DLL_EXPORT double	pnchisq(double, double, double, int, int);
+R_DLL_EXPORT double	qnchisq(double, double, double, int, int);
+R_DLL_EXPORT double	rnchisq(double, double);
 
 	/* F Distribution */
 
-double	df(double, double, double, int);
-double	pf(double, double, double, int, int);
-double	qf(double, double, double, int, int);
-double	rf(double, double);
+R_DLL_EXPORT double	df(double, double, double, int);
+R_DLL_EXPORT double	pf(double, double, double, int, int);
+R_DLL_EXPORT double	qf(double, double, double, int, int);
+R_DLL_EXPORT double	rf(double, double);
 
 	/* Student t Distribution */
 
-double	dt(double, double, int);
-double	pt(double, double, int, int);
-double	qt(double, double, int, int);
-double	rt(double);
+R_DLL_EXPORT double	dt(double, double, int);
+R_DLL_EXPORT double	pt(double, double, int, int);
+R_DLL_EXPORT double	qt(double, double, int, int);
+R_DLL_EXPORT double	rt(double);
 
 	/* Binomial Distribution */
 
-double  dbinom_raw(double x, double n, double p, double q, int give_log);
-double	dbinom(double, double, double, int);
-double	pbinom(double, double, double, int, int);
-double	qbinom(double, double, double, int, int);
-double	rbinom(double, double);
+R_DLL_EXPORT double  dbinom_raw(double x, double n, double p, double q, int give_log);
+R_DLL_EXPORT double	dbinom(double, double, double, int);
+R_DLL_EXPORT double	pbinom(double, double, double, int, int);
+R_DLL_EXPORT double	qbinom(double, double, double, int, int);
+R_DLL_EXPORT double	rbinom(double, double);
 
 	/* Multinomial Distribution */
 
-void	rmultinom(int, double*, int, int*);
+R_DLL_EXPORT void	rmultinom(int, double*, int, int*);
 
 	/* Cauchy Distribution */
 
-double	dcauchy(double, double, double, int);
-double	pcauchy(double, double, double, int, int);
-double	qcauchy(double, double, double, int, int);
-double	rcauchy(double, double);
+R_DLL_EXPORT double	dcauchy(double, double, double, int);
+R_DLL_EXPORT double	pcauchy(double, double, double, int, int);
+R_DLL_EXPORT double	qcauchy(double, double, double, int, int);
+R_DLL_EXPORT double	rcauchy(double, double);
 
 	/* Exponential Distribution */
 
-double	dexp(double, double, int);
-double	pexp(double, double, int, int);
-double	qexp(double, double, int, int);
-double	rexp(double);
+R_DLL_EXPORT double	dexp(double, double, int);
+R_DLL_EXPORT double	pexp(double, double, int, int);
+R_DLL_EXPORT double	qexp(double, double, int, int);
+R_DLL_EXPORT double	rexp(double);
 
 	/* Geometric Distribution */
 
-double	dgeom(double, double, int);
-double	pgeom(double, double, int, int);
-double	qgeom(double, double, int, int);
-double	rgeom(double);
+R_DLL_EXPORT double	dgeom(double, double, int);
+R_DLL_EXPORT double	pgeom(double, double, int, int);
+R_DLL_EXPORT double	qgeom(double, double, int, int);
+R_DLL_EXPORT double	rgeom(double);
 
 	/* Hypergeometric Distribution */
 
-double	dhyper(double, double, double, double, int);
-double	phyper(double, double, double, double, int, int);
-double	qhyper(double, double, double, double, int, int);
-double	rhyper(double, double, double);
+R_DLL_EXPORT double	dhyper(double, double, double, double, int);
+R_DLL_EXPORT double	phyper(double, double, double, double, int, int);
+R_DLL_EXPORT double	qhyper(double, double, double, double, int, int);
+R_DLL_EXPORT double	rhyper(double, double, double);
 
 	/* Negative Binomial Distribution */
 
-double	dnbinom(double, double, double, int);
-double	pnbinom(double, double, double, int, int);
-double	qnbinom(double, double, double, int, int);
-double	rnbinom(double, double);
+R_DLL_EXPORT double	dnbinom(double, double, double, int);
+R_DLL_EXPORT double	pnbinom(double, double, double, int, int);
+R_DLL_EXPORT double	qnbinom(double, double, double, int, int);
+R_DLL_EXPORT double	rnbinom(double, double);
 
-double	dnbinom_mu(double, double, double, int);
-double	pnbinom_mu(double, double, double, int, int);
-double	qnbinom_mu(double, double, double, int, int);
-double	rnbinom_mu(double, double);
+R_DLL_EXPORT double	dnbinom_mu(double, double, double, int);
+R_DLL_EXPORT double	pnbinom_mu(double, double, double, int, int);
+R_DLL_EXPORT double	qnbinom_mu(double, double, double, int, int);
+R_DLL_EXPORT double	rnbinom_mu(double, double);
 
 	/* Poisson Distribution */
 
-double	dpois_raw (double, double, int);
-double	dpois(double, double, int);
-double	ppois(double, double, int, int);
-double	qpois(double, double, int, int);
-double	rpois(double);
+R_DLL_EXPORT double	dpois_raw (double, double, int);
+R_DLL_EXPORT double	dpois(double, double, int);
+R_DLL_EXPORT double	ppois(double, double, int, int);
+R_DLL_EXPORT double	qpois(double, double, int, int);
+R_DLL_EXPORT double	rpois(double);
 
 	/* Weibull Distribution */
 
-double	dweibull(double, double, double, int);
-double	pweibull(double, double, double, int, int);
-double	qweibull(double, double, double, int, int);
-double	rweibull(double, double);
+R_DLL_EXPORT double	dweibull(double, double, double, int);
+R_DLL_EXPORT double	pweibull(double, double, double, int, int);
+R_DLL_EXPORT double	qweibull(double, double, double, int, int);
+R_DLL_EXPORT double	rweibull(double, double);
 
 	/* Logistic Distribution */
 
-double	dlogis(double, double, double, int);
-double	plogis(double, double, double, int, int);
-double	qlogis(double, double, double, int, int);
-double	rlogis(double, double);
+R_DLL_EXPORT double	dlogis(double, double, double, int);
+R_DLL_EXPORT double	plogis(double, double, double, int, int);
+R_DLL_EXPORT double	qlogis(double, double, double, int, int);
+R_DLL_EXPORT double	rlogis(double, double);
 
 	/* Non-central Beta Distribution */
 
-double	dnbeta(double, double, double, double, int);
-double	pnbeta(double, double, double, double, int, int);
-double	qnbeta(double, double, double, double, int, int);
+R_DLL_EXPORT double	dnbeta(double, double, double, double, int);
+R_DLL_EXPORT double	pnbeta(double, double, double, double, int, int);
+R_DLL_EXPORT double	qnbeta(double, double, double, double, int, int);
 #if defined(COMPILING_RCPP)
 # if RCPP_VERSION <= Rcpp_Version(1,1,0)
     // Rcpp 1.1.0 relies on this declaration existing
@@ -552,63 +554,63 @@ double	qnbeta(double, double, double, double, int, int);
 
     /* Non-central F Distribution */
 
-double  dnf(double, double, double, double, int);
-double	pnf(double, double, double, double, int, int);
-double	qnf(double, double, double, double, int, int);
+R_DLL_EXPORT double  dnf(double, double, double, double, int);
+R_DLL_EXPORT double	pnf(double, double, double, double, int, int);
+R_DLL_EXPORT double	qnf(double, double, double, double, int, int);
 
 	/* Non-central Student t Distribution */
 
-double	dnt(double, double, double, int);
-double	pnt(double, double, double, int, int);
-double	qnt(double, double, double, int, int);
+R_DLL_EXPORT double	dnt(double, double, double, int);
+R_DLL_EXPORT double	pnt(double, double, double, int, int);
+R_DLL_EXPORT double	qnt(double, double, double, int, int);
 
 	/* Studentized Range Distribution */
 
-double	ptukey(double, double, double, double, int, int);
-double	qtukey(double, double, double, double, int, int);
+R_DLL_EXPORT double	ptukey(double, double, double, double, int, int);
+R_DLL_EXPORT double	qtukey(double, double, double, double, int, int);
 
 	/* Wilcoxon Rank Sum Distribution */
 
-double dwilcox(double, double, double, int);
-double pwilcox(double, double, double, int, int);
-double qwilcox(double, double, double, int, int);
-double rwilcox(double, double);
-void wilcox_free(void); // not remapped
+R_DLL_EXPORT double dwilcox(double, double, double, int);
+R_DLL_EXPORT double pwilcox(double, double, double, int, int);
+R_DLL_EXPORT double qwilcox(double, double, double, int, int);
+R_DLL_EXPORT double rwilcox(double, double);
+R_DLL_EXPORT void wilcox_free(void); // not remapped
 	/* Wilcoxon Signed Rank Distribution */
 
-double dsignrank(double, double, int);
-double psignrank(double, double, int, int);
-double qsignrank(double, double, int, int);
-double rsignrank(double);
-void signrank_free(void); // not remapped
+R_DLL_EXPORT double dsignrank(double, double, int);
+R_DLL_EXPORT double psignrank(double, double, int, int);
+R_DLL_EXPORT double qsignrank(double, double, int, int);
+R_DLL_EXPORT double rsignrank(double);
+R_DLL_EXPORT void signrank_free(void); // not remapped
 
 	/* Gamma and Related Functions */
-double	gammafn(double);
-double	lgammafn(double);
-double	lgammafn_sign(double, int*);
-void    dpsifn(double, int, int, int, double*, int*, int*);
-double	psigamma(double, double);
-double	digamma(double);
-double	trigamma(double);
-double	tetragamma(double);
-double	pentagamma(double);
+R_DLL_EXPORT double	gammafn(double);
+R_DLL_EXPORT double	lgammafn(double);
+R_DLL_EXPORT double	lgammafn_sign(double, int*);
+R_DLL_EXPORT void    dpsifn(double, int, int, int, double*, int*, int*);
+R_DLL_EXPORT double	psigamma(double, double);
+R_DLL_EXPORT double	digamma(double);
+R_DLL_EXPORT double	trigamma(double);
+R_DLL_EXPORT double	tetragamma(double);
+R_DLL_EXPORT double	pentagamma(double);
 
-double	beta(double, double);
-double	lbeta(double, double);
+R_DLL_EXPORT double	beta(double, double);
+R_DLL_EXPORT double	lbeta(double, double);
 
-double	choose(double, double);
-double	lchoose(double, double);
+R_DLL_EXPORT double	choose(double, double);
+R_DLL_EXPORT double	lchoose(double, double);
 
 	/* Bessel Functions */
 
-double	bessel_i(double, double, double);
-double	bessel_j(double, double);
-double	bessel_k(double, double, double);
-double	bessel_y(double, double);
-double	bessel_i_ex(double, double, double, double *);
-double	bessel_j_ex(double, double, double *);
-double	bessel_k_ex(double, double, double, double *);
-double	bessel_y_ex(double, double, double *);
+R_DLL_EXPORT double	bessel_i(double, double, double);
+R_DLL_EXPORT double	bessel_j(double, double);
+R_DLL_EXPORT double	bessel_k(double, double, double);
+R_DLL_EXPORT double	bessel_y(double, double);
+R_DLL_EXPORT double	bessel_i_ex(double, double, double, double *);
+R_DLL_EXPORT double	bessel_j_ex(double, double, double *);
+R_DLL_EXPORT double	bessel_k_ex(double, double, double, double *);
+R_DLL_EXPORT double	bessel_y_ex(double, double, double *);
 // both for ../main/arithmetic.c _and_ ../nmath/bessel_{i,j,k,y}.c :
 // must be <= INT_MAX - 1 ~= 2.147e9 {allocation of vector of length ~= alpha, for now!}
 // math_2B() -- for J_nu() and Y_nu()
@@ -620,15 +622,15 @@ double	bessel_y_ex(double, double, double *);
 
 	/* General Support Functions */
 
-int	imax2(int, int);
-int	imin2(int, int);
-double	fmax2(double, double);
-double	fmin2(double, double);
-double	sign(double);
-double	fprec(double, double);
-double	fround(double, double);
-double	fsign(double, double);
-double	ftrunc(double);
+R_DLL_EXPORT int	imax2(int, int);
+R_DLL_EXPORT int	imin2(int, int);
+R_DLL_EXPORT double	fmax2(double, double);
+R_DLL_EXPORT double	fmin2(double, double);
+R_DLL_EXPORT double	sign(double);
+R_DLL_EXPORT double	fprec(double, double);
+R_DLL_EXPORT double	fround(double, double);
+R_DLL_EXPORT double	fsign(double, double);
+R_DLL_EXPORT double	ftrunc(double);
 
 /* More accurate cos(pi*x), sin(pi*x), tan(pi*x)
 
@@ -638,11 +640,11 @@ double	ftrunc(double);
    We check for that via the value of __STDC_IEC_60559_FUNCS__
 */
 #if !(defined(__STDC_IEC_60559_FUNCS__) && __STDC_IEC_60559_FUNCS__ >= 201506L)
-double cospi(double);
-double sinpi(double);
-double tanpi(double);
+R_DLL_EXPORT double cospi(double);
+R_DLL_EXPORT double sinpi(double);
+R_DLL_EXPORT double tanpi(double);
 #endif
-double Rtanpi(double); /* our own in any case */
+R_DLL_EXPORT double Rtanpi(double); /* our own in any case */
 
 #if !defined(MATHLIB_STANDALONE) && defined(R_NO_REMAP_RMATH)
 #undef bessel_i

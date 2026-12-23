@@ -80,7 +80,7 @@ endif
 
 dllversion-RESFLAGS = -I../include
 CSOURCES = \
-  console.c dynload.c editor.c embeddedR.c extra.c \
+  console.c dllexports.c dynload.c editor.c embeddedR.c extra.c \
   opt.c pager.c preferences.c psignal.c rhome.c rt_complete.c \
   rui.c run.c shext.c sys-win32.c system.c dos_wglob.c
 OBJS = $(CSOURCES:.c=.o) dllversion.o
@@ -158,23 +158,14 @@ fixed/fixdesc:
 
 dllversion.o: ../include/Rversion.h
 
-## Rdll.hide has decoration which 64-bit builds lack
+## R.dll exports what the sources mark with R_DLL_EXPORT or LibExtern (see
+## R_ext/Visibility.h) plus the entry points listed in dllexports.c.  The
+## static libraries are linked whole: a member that R itself does not use
+## may still define part of the API.
 R.dll: $(OBJS) $(MAINLIBS) $(EXTRALIBS)
-	@$(ECHO) EXPORTS > R.def
-	@$(NM) $^ | $(SED) -n  $(SYMPAT) | LC_COLLATE=C $(SORT) | \
-	  uniq $(NM_FILTER) > R0.def
-	@$(SED) -e's/@.*//' Rdll.hide | LC_COLLATE=C $(SORT) > R1.def
-	@LC_COLLATE=C comm -23 R0.def R1.def >> R.def
-	$(DLL) -shared $(DLLFLAGS) $($*-DLLFLAGS) -o $@ R.def $^ $($*-DLLLIBS) $(DLLLIBS)
-	@$(RM) R.def R0.def R1.def
-
-R.exp: $(OBJS) $(MAINLIBS) $(EXTRALIBS)
-	@$(ECHO) LIBRARY R.dll > R.exp
-	@$(ECHO) EXPORTS >> R.exp
-	@$(NM) $^ | $(SED) -n $(SYMPAT) | LC_COLLATE=C $(SORT) | \
-	  uniq $(NM_FILTER) > R0.def
-	@LC_COLLATE=C comm -23 R0.def Rdll.hide >> R.exp
-	@$(RM) R0.def
+	$(DLL) -shared $(DLLFLAGS) $($*-DLLFLAGS) -o $@ $(OBJS) \
+	  -Wl,--whole-archive $(MAINLIBS) $(EXTRALIBS) -Wl,--no-whole-archive \
+	  -Wl,--out-implib,libR.dll.a $($*-DLLLIBS) $(DLLLIBS)
 
 
 Rdll: makeMakedeps libRblas.dll.a ../../$(BINDIR)/R.dll
@@ -194,9 +185,9 @@ implibs: libR.dll.a libRblas.dll.a
 	@$(MKDIR) -p ../../lib
 	@$(CP) $^ ../../lib
 
-libR.dll.a: R.exp
-	$(DLLTOOL) $(DLLTOOLFLAGS) $(R-DLLTOOLFLAGS) --dllname R.dll \
-	  --input-def $< --output-lib $@
+## written when R.dll is linked
+libR.dll.a: R.dll
+	@:
 
 libRiconv.dll.a: unicode/iconv.def
 	$(DLLTOOL) $(DLLTOOLFLAGS) $(R-DLLTOOLFLAGS) --dllname Riconv.dll \
@@ -286,7 +277,7 @@ distclean: cleaninstaller distcleaninstaller clean0
 	$(RM) ../library/*/tests/*.ps ../library/*/tests/*.pdf
 	$(RM) ../library/tcltk/src/tcl$(TCL_VERSION).def \
 	../library/tcltk//src/tk$(TCL_VERSION).def
-	$(RM) R.exp COPYRIGHTS
+	$(RM) COPYRIGHTS
 	$(RM) ../../doc/html/index.html \
 	../../doc/html/packages.html ../../doc/html/rwin.html \
 	../../doc/html/rw-FAQ.html ../../doc/html/NEWS.html \

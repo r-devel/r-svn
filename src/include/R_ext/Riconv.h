@@ -30,6 +30,8 @@
 #ifndef R_ICONV_H
 #define R_ICONV_H
 
+#include <R_ext/Visibility.h>
+
 #ifdef  __cplusplus
 extern "C" {
 #endif
@@ -38,10 +40,10 @@ extern "C" {
 #undef Riconv_open
 #undef Riconv
 #undef Riconv_close
-void * Riconv_open (const char* tocode, const char* fromcode);
-size_t Riconv (void * cd, const char **inbuf, size_t *inbytesleft,
+R_DLL_EXPORT void * Riconv_open (const char* tocode, const char* fromcode);
+R_DLL_EXPORT size_t Riconv (void * cd, const char **inbuf, size_t *inbytesleft,
 	       char  **outbuf, size_t *outbytesleft);
-int Riconv_close (void * cd);
+R_DLL_EXPORT int Riconv_close (void * cd);
 
 #ifdef  __cplusplus
 }

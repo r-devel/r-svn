@@ -52,6 +52,8 @@
 #include <stdlib.h>
 #include <ctype.h>
 
+#include <R_ext/Visibility.h>
+
 //#include <rlocale.h> /* To get the correct linkage for locale2charset */
 
 /* name_value struct */
@@ -581,7 +583,7 @@ static char* name_value_search(const char *name, const name_value table[],
 }
 #endif
 
-const char *locale2charset(const char *locale)
+R_DLL_EXPORT const char *locale2charset(const char *locale)
 {
     static char charset[128];
 

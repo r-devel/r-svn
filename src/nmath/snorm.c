@@ -41,7 +41,7 @@ attribute_hidden
 #endif
 double BM_norm_keep = 0.0;
 
-N01type N01_kind = INVERSION;
+R_DLL_EXPORT N01type N01_kind = INVERSION;
 
 #ifndef MATHLIB_STANDALONE
 typedef void * (*DL_FUNC)(void);

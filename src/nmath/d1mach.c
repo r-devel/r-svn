@@ -53,7 +53,7 @@ attribute_hidden double Rf_d1mach(int i)
 extern "C" 
 #endif
 
-double F77_SUB(d1mach)(int *i)
+R_DLL_EXPORT double F77_SUB(d1mach)(int *i)
 {
     return Rf_d1mach(*i);
 }

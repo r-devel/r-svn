@@ -1792,18 +1792,19 @@ points are hidden.  A convenient way to hide variables (as distinct from
 functions) is to declare them @code{extern0} in header file @file{Defn.h}.
 
 The visibility mechanism used is only available with some compilers and
-platforms, and in particular not on Windows, where an alternative
-mechanism is used.  Entry points will not be made available in
-@file{R.dll} if they are listed in the file
-@file{src/gnuwin32/Rdll.hide}.
-@findex Rdll.hide
-Entries in that file start with a space and must be strictly in
-alphabetic order in the C locale (use @command{sort} on the file to
-ensure this if you change it).  It is possible to hide Fortran as well
-as C entry points via this file: the former are lower-cased and have an
-underline as suffix, and the suffixed name should be included in the
-file.  Some entry points exist only on Windows or need to be visible
-only on Windows, and some notes on these are provided in file
+platforms, and in particular not on Windows, where the convention is
+reversed.  An entry point is made available in @file{R.dll} only if it
+is declared with the prefix @code{R_DLL_EXPORT} (defined in header
+@file{R_ext/Visibility.h}),
+@findex R_DLL_EXPORT
+and a variable only if it is declared as @code{LibExtern}.  The prefix
+is needed on every declaration of the entry point in a header, or on
+its definition if no header declares it.  Entry points defined in
+Fortran, or in bundled code which is not compiled as part of @R{}
+proper, cannot be marked in this way: those which are to be available
+are listed in file @file{src/gnuwin32/dllexports.c}.  Some entry points
+exist only on Windows or need to be visible only on Windows, and some
+notes on these are provided in file
 @file{src/gnuwin32/Maintainers.notes}.
 
 Because of the advantages of reducing the number of visible entry

@@ -27,6 +27,7 @@
 #define R_RANDOM_H
 
 #include <R_ext/Boolean.h>
+#include <R_ext/Visibility.h>
 
 #ifdef  __cplusplus
 extern "C" {
@@ -58,7 +59,7 @@ typedef enum {
     ROUNDING,
     REJECTION
 } Sampletype;
-Sampletype R_sample_kind(void);
+R_DLL_EXPORT Sampletype R_sample_kind(void);
 
 /* Different kinds of "Bin(n,p)" generators :*/
 typedef enum {
@@ -66,16 +67,16 @@ typedef enum {
   , BTPE
   // if you add a new option, update Bin_kind()'s check in RNG.c
 } Binomtype;
-Binomtype R_binom_kind (void);
+R_DLL_EXPORT Binomtype R_binom_kind (void);
 
-void GetRNGstate(void);
-void PutRNGstate(void);
+R_DLL_EXPORT void GetRNGstate(void);
+R_DLL_EXPORT void PutRNGstate(void);
 
-double unif_rand(void);
-double R_unif_index(double);
+R_DLL_EXPORT double unif_rand(void);
+R_DLL_EXPORT double R_unif_index(double);
 /* These are also defined in Rmath.h */
-double norm_rand(void);
-double exp_rand(void);
+R_DLL_EXPORT double norm_rand(void);
+R_DLL_EXPORT double exp_rand(void);
 
 typedef unsigned int Int32;
 double * user_unif_rand(void);

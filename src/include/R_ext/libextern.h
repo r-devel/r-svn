@@ -34,8 +34,11 @@
 
 #ifdef _WIN32 /* _WIN32 as does not depend on config.h */
 #define LibImport __declspec(dllimport)
-/* exporting is now done via .def file in R */
-#define LibExport /* __declspec(dllexport) */
+# ifdef R_DLL_BUILD
+#  define LibExport __declspec(dllexport)
+# else
+#  define LibExport
+# endif
 #else
 #define LibImport
 #define LibExport
@@ -45,7 +48,7 @@
 #define LibExtern LibExport
 #define extern
 #elif defined(R_DLL_BUILD)
-#define LibExtern extern
+#define LibExtern extern LibExport
 #else
 #define LibExtern extern LibImport
 #endif

@@ -37,26 +37,28 @@
 # define R_SIZE_T size_t
 #endif
 
+#include <R_ext/Visibility.h>
+
 #ifdef  __cplusplus
 extern "C" {
 #endif
 
-void*	vmaxget(void); // not remapped
-void	vmaxset(const void *); // not re-mapped
+R_DLL_EXPORT void*	vmaxget(void); // not remapped
+R_DLL_EXPORT void	vmaxset(const void *); // not re-mapped
 
-void	R_gc(void);
+R_DLL_EXPORT void	R_gc(void);
 #ifdef USE_BASE_R_SUPPORT
 int	R_gc_running(void);
 #endif
 
-char*	R_alloc(R_SIZE_T, int);
-long double *R_allocLD(R_SIZE_T nelem);
-char*	S_alloc(long, int);
-char*	S_realloc(char *, long, long, int);
+R_DLL_EXPORT char*	R_alloc(R_SIZE_T, int);
+R_DLL_EXPORT long double *R_allocLD(R_SIZE_T nelem);
+R_DLL_EXPORT char*	S_alloc(long, int);
+R_DLL_EXPORT char*	S_realloc(char *, long, long, int);
 
-void *  R_malloc_gc(size_t);
-void *  R_calloc_gc(size_t, size_t);
-void *  R_realloc_gc(void *, size_t);
+R_DLL_EXPORT void *  R_malloc_gc(size_t);
+R_DLL_EXPORT void *  R_calloc_gc(size_t, size_t);
+R_DLL_EXPORT void *  R_realloc_gc(void *, size_t);
 
 #ifdef  __cplusplus
 }

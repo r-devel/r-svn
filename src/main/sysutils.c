@@ -139,7 +139,7 @@ static wchar_t * wcfixmode(const wchar_t *mode)
 #define wcfixmode(mode) (mode)
 #endif
 
-FILE *R_fopen(const char *filename, const char *mode)
+R_DLL_EXPORT FILE *R_fopen(const char *filename, const char *mode)
 {
     return(filename ? fopen(filename, fixmode(mode)) : NULL );
 }
@@ -2392,7 +2392,7 @@ const char *reEnc(const char *x, cetype_t ce_in, cetype_t ce_out, int subst)
 
 #ifdef Win32
 /* A version avoiding R_alloc for use in the Rgui editor */
-void reEnc2(const char *x, char *y, int ny,
+R_DLL_EXPORT void reEnc2(const char *x, char *y, int ny,
 	    cetype_t ce_in, cetype_t ce_out, int subst)
 {
     int res;
@@ -3067,7 +3067,7 @@ attribute_hidden SEXP do_glob(SEXP call, SEXP op, SEXP args, SEXP env)
 
 #ifdef Win32
 
-attribute_hidden int R_is_redirection_tty(int fd)
+R_DLL_EXPORT int R_is_redirection_tty(int fd)
 {
     /* for now detects only msys/cygwin redirection tty */
     HANDLE h = (HANDLE) _get_osfhandle(fd);

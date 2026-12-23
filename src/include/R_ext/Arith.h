@@ -34,6 +34,8 @@
 */
 
 #include <R_ext/libextern.h>
+#include <R_ext/Visibility.h>
+
 #ifdef  __cplusplus
 extern "C" {
 #else
@@ -58,9 +60,9 @@ LibExtern int	 R_NaInt;	/* NA_INTEGER:= INT_MIN currently */
 #define NA_REAL		R_NaReal
 /* NA_STRING is a SEXP, so defined in Rinternals.h */
 
-int R_IsNA(double);		/* True for R's NA only */
-int R_IsNaN(double);		/* True for special NaN, *not* for NA */
-int R_finite(double);		/* True if none of NA, NaN, +/-Inf */
+R_DLL_EXPORT int R_IsNA(double);		/* True for R's NA only */
+R_DLL_EXPORT int R_IsNaN(double);		/* True for special NaN, *not* for NA */
+R_DLL_EXPORT int R_finite(double);		/* True if none of NA, NaN, +/-Inf */
 #define ISNA(x)	       R_IsNA(x)
 
 /* ISNAN(): True for *both* NA and NaN.
@@ -70,7 +72,7 @@ int R_finite(double);		/* True if none of NA, NaN, +/-Inf */
    hence the workaround.  This code also appears in Rmath.h
 */
 #ifdef __cplusplus
-  int R_isnancpp(double); /* in arithmetic.c */
+  R_DLL_EXPORT int R_isnancpp(double); /* in arithmetic.c */
 #  define ISNAN(x)     R_isnancpp(x)
 #else
 #  define ISNAN(x)     (isnan(x)!=0)

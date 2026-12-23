@@ -51,7 +51,7 @@ attribute_hidden int Rf_i1mach(int i)
     }
 }
 
-int F77_SUB(i1mach)(int *i)
+R_DLL_EXPORT int F77_SUB(i1mach)(int *i)
 {
     return Rf_i1mach(*i);
 }

@@ -1404,7 +1404,7 @@ int R_moduleCdynload(const char *module, int local, int now)
     return res != NULL ? 1 : 0;
 }
 
-int R_cairoCdynload(int local, int now)
+R_DLL_EXPORT int R_cairoCdynload(int local, int now)
 {
     char dllpath[R_PATH_MAX], *p = getenv("R_HOME"), *module = "cairo";
     DllInfo *res;

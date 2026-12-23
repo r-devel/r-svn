@@ -61,6 +61,7 @@
 # include <Rinternals.h> // for SEXP
 #endif
 #include <R_ext/RStartup.h> // for SA_TYPE
+#include <R_ext/Visibility.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -81,40 +82,40 @@ extern "C" {
 /* from Defn.h */
 /* this duplication will be removed in due course */
 
-extern Rboolean R_Interactive;	/* TRUE during interactive use*/
-extern Rboolean	R_NoEcho;	/* do not echo R code */
+R_DLL_EXPORT extern Rboolean R_Interactive;	/* TRUE during interactive use*/
+R_DLL_EXPORT extern Rboolean	R_NoEcho;	/* do not echo R code */
 
-extern void R_RestoreGlobalEnv(void);
-extern void R_RestoreGlobalEnvFromFile(const char *, Rboolean);
-extern void R_SaveGlobalEnv(void);
-extern void R_SaveGlobalEnvToFile(const char *);
-extern void R_FlushConsole(void);
-extern void R_ClearerrConsole(void);
-NORET extern void R_Suicide(const char *);
-NORET extern void R_CleanUp(SA_TYPE, int, int);
-extern char *R_HomeDir(void);
-extern void R_Busy(int);
-extern int  R_ReadConsole(const char *, unsigned char *, int, int);
-extern void R_WriteConsole(const char *, int);
-extern void R_WriteConsoleEx(const char *, int, int);
-extern void R_ResetConsole(void);
-extern int  R_EditFiles(int, const char **, const char **, const char *);
-extern int R_DirtyImage;	/* Current image dirty */
-extern char *R_GUIType;
-extern void R_setupHistory(void);
-extern char *R_HistoryFile;	/* Name of the history file */
-extern int R_HistorySize;	/* Size of the history file */
-extern int R_RestoreHistory;	/* restore the history file? */
-extern char *R_Home;		    /* Root of the R tree */
+R_DLL_EXPORT extern void R_RestoreGlobalEnv(void);
+R_DLL_EXPORT extern void R_RestoreGlobalEnvFromFile(const char *, Rboolean);
+R_DLL_EXPORT extern void R_SaveGlobalEnv(void);
+R_DLL_EXPORT extern void R_SaveGlobalEnvToFile(const char *);
+R_DLL_EXPORT extern void R_FlushConsole(void);
+R_DLL_EXPORT extern void R_ClearerrConsole(void);
+NORET R_DLL_EXPORT extern void R_Suicide(const char *);
+NORET R_DLL_EXPORT extern void R_CleanUp(SA_TYPE, int, int);
+R_DLL_EXPORT extern char *R_HomeDir(void);
+R_DLL_EXPORT extern void R_Busy(int);
+R_DLL_EXPORT extern int  R_ReadConsole(const char *, unsigned char *, int, int);
+R_DLL_EXPORT extern void R_WriteConsole(const char *, int);
+R_DLL_EXPORT extern void R_WriteConsoleEx(const char *, int, int);
+R_DLL_EXPORT extern void R_ResetConsole(void);
+R_DLL_EXPORT extern int  R_EditFiles(int, const char **, const char **, const char *);
+R_DLL_EXPORT extern int R_DirtyImage;	/* Current image dirty */
+R_DLL_EXPORT extern char *R_GUIType;
+R_DLL_EXPORT extern void R_setupHistory(void);
+R_DLL_EXPORT extern char *R_HistoryFile;	/* Name of the history file */
+R_DLL_EXPORT extern int R_HistorySize;	/* Size of the history file */
+R_DLL_EXPORT extern int R_RestoreHistory;	/* restore the history file? */
+R_DLL_EXPORT extern char *R_Home;		    /* Root of the R tree */
 
 # define jump_to_toplevel	Rf_jump_to_toplevel
 # define mainloop		Rf_mainloop
 # define onintr			Rf_onintr
 # define onintrNoResume		Rf_onintrNoResume
-NORET void jump_to_toplevel(void);
-void mainloop(void);
-void onintr(void);
-void onintrNoResume(void);
+NORET R_DLL_EXPORT void jump_to_toplevel(void);
+R_DLL_EXPORT void mainloop(void);
+R_DLL_EXPORT void onintr(void);
+R_DLL_EXPORT void onintrNoResume(void);
 #ifndef DEFN_H_
 extern void* R_GlobalContext;    /* Need opaque pointer type for export */
 #endif
@@ -127,12 +128,12 @@ void process_user_Renviron(void);
 extern std::FILE * R_Consolefile;
 extern std::FILE * R_Outputfile;
 #else
-extern FILE * R_Consolefile;
-extern FILE * R_Outputfile;
+R_DLL_EXPORT extern FILE * R_Consolefile;
+R_DLL_EXPORT extern FILE * R_Outputfile;
 #endif
 
 /* in ../unix/sys-unix.c */
-void R_setStartTime(void);
+R_DLL_EXPORT void R_setStartTime(void);
 void fpu_setup(Rboolean);
 
 /* in ../unix/system.c */
@@ -196,7 +197,7 @@ extern long R_timeout_val;
 # undef extern
 #endif
 
-extern int R_SignalHandlers;
+R_DLL_EXPORT extern int R_SignalHandlers;
 
 #ifdef __cplusplus
 }
