@@ -242,7 +242,7 @@ typedef union { VECTOR_SEXPREC s; double align; } SEXPREC_ALIGN;
 #define ALTREP(x)       ((x)->sxpinfo.alt)
 #define SETALTREP(x, v) (((x)->sxpinfo.alt) = (v))
 #define SETSCALAR(x, v) (((x)->sxpinfo.scalar) = (v))
-#define ANY_ATTRIB(x) (TYPEOF(x) != CHARSXP && ATTRIB(x) != R_NilValue)
+#define ANY_ATTRIB(x) (ATTRIB(x) != R_NilValue && TYPEOF(x) != CHARSXP)
 
 #if defined(COMPUTE_REFCNT_VALUES)
 # define REFCNT(x) ((x)->sxpinfo.named)

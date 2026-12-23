@@ -4789,9 +4789,7 @@ attribute_hidden
 void (SET_HASHASH)(SEXP x, int v) { SET_HASHASH(CHK(x), v); }
 attribute_hidden
 void (SET_HASHVALUE)(SEXP x, int v) { SET_HASHVALUE(CHK(x), v); }
-#endif
 
-#ifdef TESTING_WRITE_BARRIER
 attribute_hidden
 SEXP (CXTAIL)(SEXP x) { return CHK(ATTRIB(CHK(x))); }
 #endif

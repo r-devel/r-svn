@@ -2237,8 +2237,6 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 	    s = R_NilValue; /* keep compiler happy */
 	    error(_("ReadItem: unknown type %i, perhaps written by later version of R"), type);
 	}
-	if (type != CHARSXP) SETLEVELS(s, levs);
-	SET_OBJECT(s, objf);
 	if (TYPEOF(s) == CHARSXP) {
 	    /* With the CHARSXP cache maintained through the ATTRIB
 	       field that field has already been filled in by the
@@ -2251,6 +2249,8 @@ static SEXP ReadItem_Recursive (int flags, SEXP ref_table, R_inpstream_t stream)
 	    R_ReadItemDepth--;
 	}
 	else {
+	    SETLEVELS(s, levs);
+	    SET_OBJECT(s, objf);
 	    R_ReadItemDepth++;
 	    SET_ATTRIB(s, hasattr ? ReadAttrib(ref_table, stream) : R_NilValue);
 	    R_ReadItemDepth--;

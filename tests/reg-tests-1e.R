@@ -4981,13 +4981,19 @@ stopifnot(exprs = {
 ## Attribute access/mutation on a bare CHARSXP with a non-NULL R_StringHash
 ## cache chain (CXTAIL stored in ATTRIB)
 local({
-    ## "az" and "bY" have identical 32-bit djb2 hash (33*'a'+'z' == 33*'b'+'Y'),
-    ## so unserializing "...bY" prepends it ahead of "...az" in R_StringHash
-    ## regardless of table size.
+    ## "az", "bY", and "c8" share the same 32-bit djb2 hash
+    ## (33*'a'+'z' == 33*'b'+'Y' == 33*'c'+'8' == 3323). Sandwiching ch
+    ## between s1 (interned before) and s3 (interned dynamically after) keeps
+    ## CXTAIL(ch) non-NULL even if R_StringHash_resize() reverses the chain.
     s1 <- "charsxp_attr_test_az"
     ch <- unserialize(charToRaw("A\n2\n0\n0\n9\n20\ncharsxp_attr_test_bY\n"))
+    s3 <- paste0("charsxp_attr_test_", "c8")
+    ## Unserializing a CHARSXP with IS_OBJECT_BIT_MASK (256) must not set OBJECT
+    ch_obj <- unserialize(charToRaw("A\n2\n0\n0\n265\n20\ncharsxp_attr_test_bY\n"))
     stopifnot(exprs = {
         identical(typeof(ch), "char")
+        identical(ch_obj, ch)
+        !is.object(ch)
         is.null(attr(ch, "foo"))
         is.null(attr(ch, "foo", exact = TRUE))
         is.null(attr(ch, "names"))
@@ -5046,11 +5052,13 @@ local({
     ## Cycle detection (R_FixupRHS -> R_cycle_detected) on a CHARSXP RHS
     x <- structure(1, foo = 2)
     attr(x, "foo") <- ch
-    ## Verify s1 is still reachable in R_StringHash (Seql cached equality)
+    ## Verify both neighbors remain reachable in R_StringHash (Seql cached equality)
     s2 <- paste0("charsxp_attr_test_", "az")
+    s4 <- paste0("charsxp_attr_test_", "c8")
     stopifnot(identical(attr(x, "foo"), ch),
               !isS4(ch), !is.object(ch),
-              identical(s1, s2), s1 == s2)
+              identical(s1, s2), s1 == s2,
+              identical(s3, s4), s3 == s4)
 })
 ## segfaulted or corrupted R_StringHash in R <= 4.6.x
 
