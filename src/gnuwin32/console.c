@@ -72,6 +72,12 @@ extern void R_WaitEvent(void);
 
 #include <Defn.h>
 
+/* Nothing in this file is exported from R.dll unless it is
+   attribute_visible: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
+
 static void performCompletion(control c);
 
 
@@ -312,7 +318,8 @@ static void xbuffixl(xbuf p)
 
 /* console */
 
-rgb guiColors[numGuiColors] = {
+// used in utils, as are the other attribute_visible entry points
+attribute_visible rgb guiColors[numGuiColors] = {
 	White, Black, gaRed, /* consolebg, consolefg, consoleuser, */
 	White, Black, gaRed, /* pagerbg, pagerfg, pagerhighlight,  */
 	White, Black, gaRed, /* dataeditbg, dataeditfg, dataedituser */
@@ -322,7 +329,7 @@ rgb guiColors[numGuiColors] = {
 
 extern int R_HistorySize;  /* from Defn.h */
 
-ConsoleData
+attribute_visible ConsoleData
 newconsoledata(font f, int rows, int cols, int bufbytes, int buflines,
 	       rgb *guiColors, int kind, int buffered, int cursor_blink)
 {
@@ -1590,7 +1597,7 @@ int consolewrites(control c, const char *s)
     return 0;
 }
 
-void freeConsoleData(ConsoleData p)
+attribute_visible void freeConsoleData(ConsoleData p)
 {
     if (!p) return;
     if (BM) del(BM);
@@ -2157,11 +2164,11 @@ void consolesetbrk(console c, actionfn fn, char ch, char mod)
     p->fbrk = fn;
 }
 
-font consolefn = NULL;
+attribute_visible font consolefn = NULL;
 char fontname[LF_FACESIZE+4];
 int fontsty, pointsize;
 int consoler = 25, consolec = 80, consolex = 0, consoley = 0;
-int pagerrow = 25, pagercol = 80;
+attribute_visible int pagerrow = 25, pagercol = 80;
 int pagerMultiple = 1, haveusedapager = 0;
 int consolebufb = DIMLBUF, consolebufl = MLBUF, consolebuffered = 1;
 static int consoleblink = 1;

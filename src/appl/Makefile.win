@@ -17,6 +17,8 @@ libappl.a: $(OBJS)
 DEPS = $(CSOURCES:.c=.d)
 
 
+hides: $(CSOURCES:.c=.hide)
+
 makeMakedeps: $(DEPS)
 	@$(RM) Makedeps
 	@cat $(DEPS) >> Makedeps

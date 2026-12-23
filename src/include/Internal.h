@@ -32,9 +32,11 @@
 
 #if Win32
 SEXP do_mkjunction(SEXP, SEXP, SEXP, SEXP);
+SEXP do_printWarnings(SEXP, SEXP, SEXP, SEXP);
 SEXP do_shellexec(SEXP, SEXP, SEXP, SEXP);
 SEXP do_syswhich(SEXP, SEXP, SEXP, SEXP);
 SEXP do_tzone_name(SEXP, SEXP, SEXP, SEXP);
+SEXP do_wcharToUtf8(SEXP, SEXP, SEXP, SEXP);
 #else
 SEXP do_X11(SEXP, SEXP, SEXP, SEXP);
 #endif

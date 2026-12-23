@@ -3,6 +3,7 @@
 #include <strings.h>
 #include <wchar.h>
 #include "wc_history.h"
+#include <R_ext/Visibility.h>
 
 #define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
@@ -51,7 +52,7 @@ static wchar_t *hist_save(const wchar_t *p)
     return s;
 }
 
-void wgl_hist_init(int size, int beep)
+attribute_hidden void wgl_hist_init(int size, int beep)
 {
     int i;
 
@@ -95,7 +96,7 @@ void wgl_histadd(const wchar_t *buf)
     hist_pos = hist_last;
 }
 
-wchar_t *wgl_hist_prev(void)
+attribute_hidden wchar_t *wgl_hist_prev(void)
 /* loads previous hist entry into input buffer, sticks on first */
 {
     wchar_t *p = 0;
@@ -113,7 +114,7 @@ wchar_t *wgl_hist_prev(void)
     return p;
 }
 
-wchar_t *wgl_hist_next(void)
+attribute_hidden wchar_t *wgl_hist_next(void)
 /* loads next hist entry into input buffer, clears on last */
 {
     wchar_t *p = 0;
@@ -130,7 +131,7 @@ wchar_t *wgl_hist_next(void)
     return p;
 }
 
-void wgl_savehistory(const char *file, int size)
+attribute_hidden void wgl_savehistory(const char *file, int size)
 {
     FILE *fp;
     int i, init;
@@ -150,7 +151,7 @@ void wgl_savehistory(const char *file, int size)
     fclose(fp); 
 }
 
-void wgl_loadhistory(const char *file)
+attribute_hidden void wgl_loadhistory(const char *file)
 {
     FILE *fp;
     wchar_t buf[1000];

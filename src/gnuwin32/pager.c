@@ -41,6 +41,11 @@
 #include "rui.h"
 #include <Startup.h> /* for CharacterMode */
 
+/* Nothing in this file is exported from R.dll: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
+
 #define CE_UTF8 1
 extern size_t Rf_utf8towcs(wchar_t *wc, const char *s, size_t n);
 

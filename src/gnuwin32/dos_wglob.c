@@ -121,6 +121,11 @@ int R_wclosedir(R_WDIR *rdir);
 #include <string.h>
 #include <wctype.h>
 
+/* Nothing in this file is exported from R.dll: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
+
 
 typedef size_t STRLEN;
 typedef struct _stat Stat_t;

@@ -17,6 +17,11 @@
 #include "psignal.h"
 extern int UserBreak;
 
+/* Nothing in this file is exported from R.dll: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
+
 /* Define stuff ************************************************************ */
 #ifndef TRUE
 # define TRUE 1

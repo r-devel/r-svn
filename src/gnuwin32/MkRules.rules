@@ -216,6 +216,20 @@ SORT=sort
 .c.o:
 	$(CC) $(CPPFLAGS) $($*-CPPFLAGS) $(CFLAGS) $($*-CFLAGS) $(DEFINES) -c $< -o $@
 
+## The names which a C file hides: those it declares as attribute_hidden,
+## or all that its object defines if the file is hidden by default (see
+## mkhide.c).  These are not exported from R.dll (see 'Rdll.hide' in
+## Makefile).  GCC ignores visibility on Windows, so they are read from
+## the preprocessed file by mkhide.exe, which src/gnuwin32/Makefile makes
+## before it runs the 'hides' targets.  The object is also what gets
+## remade when a header changes.
+MKHIDE ?= ../gnuwin32/mkhide.exe
+%.hide: %.c %.o $(MKHIDE)
+	@$(CC) -E -DHAVE_VISIBILITY_ATTRIBUTE $(CPPFLAGS) $($*-CPPFLAGS) $(DEFINES) $< -o $*.hide.i
+	@$(NM) $*.o | $(SED) -n $(SYMPAT) $(NM_FILTER) > $*.hide.nm
+	@$(MKHIDE) $*.hide.i $*.hide.nm $@
+	@$(RM) $*.hide.i $*.hide.nm
+
 .f.o:
 	$(FC) $(FFLAGS) $($*-FFLAGS) -c $< -o $@
 

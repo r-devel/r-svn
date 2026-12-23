@@ -478,7 +478,7 @@ threadedwait(LPVOID param)
     return 0;
 }
 
-char *runerror(void)
+attribute_hidden char *runerror(void)
 {
     return RunError;
 }
@@ -717,7 +717,7 @@ int runcmd_timeout(const char *cmd, cetype_t enc, int wait, int visible,
    2 to read stderr from pipe, 
    3 to read both stdout and stderr from pipe.
  */
-rpipe * rpipeOpen(const char *cmd, cetype_t enc, int visible,
+attribute_hidden rpipe * rpipeOpen(const char *cmd, cetype_t enc, int visible,
 		  const char *finput, int io,
 		  const char *fout, const char *ferr,
 		  int timeout, int newconsole)
@@ -817,7 +817,7 @@ rpipeTerminate(rpipe * r)
 #include "graphapp/ga.h"
 extern Rboolean UserBreak;
 
-int
+attribute_hidden int
 rpipeGetc(rpipe * r)
 {
     DWORD a, b;
@@ -851,7 +851,7 @@ rpipeGetc(rpipe * r)
 }
 
 
-char * rpipeGets(rpipe * r, char *buf, int len)
+attribute_hidden char * rpipeGets(rpipe * r, char *buf, int len)
 {
     int   i, c;
 
@@ -878,7 +878,7 @@ char * rpipeGets(rpipe * r, char *buf, int len)
     return buf;
 }
 
-int rpipeClose(rpipe *r, int *timedout)
+attribute_hidden int rpipeClose(rpipe *r, int *timedout)
 {
     int   i;
 
@@ -1059,7 +1059,7 @@ static int Wpipe_vfprintf(Rconnection con, const char *format, va_list ap)
 }
 
 
-Rconnection newWpipe(const char *description, int ienc, const char *mode)
+attribute_hidden Rconnection newWpipe(const char *description, int ienc, const char *mode)
 {
     Rconnection new;
     char *command;
@@ -1117,7 +1117,7 @@ Rconnection newWpipe(const char *description, int ienc, const char *mode)
 }
 
 
-SEXP do_syswhich(SEXP call, SEXP op, SEXP args, SEXP env)
+attribute_hidden SEXP do_syswhich(SEXP call, SEXP op, SEXP args, SEXP env)
 {
     SEXP nm, ans;
     int i, n;

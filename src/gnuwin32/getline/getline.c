@@ -1,5 +1,6 @@
 #include <R_ext/Boolean.h>
 #include <R_ext/Error.h>
+#include <R_ext/Visibility.h>
 
 /*
  * Copyright (C) 1991, 1992, 1993 by Chris Thewalt (thewalt@ce.berkeley.edu)
@@ -22,9 +23,9 @@
 #include       "getline.h"
 
 static int      gl_tab(char *, int, int *);  /* forward reference needed for gl_tab_hook */
-int 		(*gl_in_hook)(char *) = 0;
-int 		(*gl_out_hook)(char *) = 0;
-int 		(*gl_tab_hook)(char *, int, int *) = gl_tab;
+attribute_hidden int 		(*gl_in_hook)(char *) = 0;
+attribute_hidden int 		(*gl_out_hook)(char *) = 0;
+attribute_hidden int 		(*gl_tab_hook)(char *, int, int *) = gl_tab;
 
 #include <Rconfig.h>
 #include <R_ext/Riconv.h>
@@ -549,7 +550,7 @@ gl_buf_expand(int needed)
     BUF_SIZE = newsize;
 }
 
-void
+attribute_hidden void
 gl_setwidth(int w)
 {
     /* not used in R; should arrange for redraw */
@@ -901,7 +902,7 @@ getline0(const char *prompt)
 /* returns 1 on eof, -1 on ^C */
 /* The line is stored into buf of size buflen, attempts to enter a longer line
    are ignored with a beep signal. */
-int
+attribute_hidden int
 getline(const char *prompt, char *buf, int buflen)
 {
     BUF_SIZE = buflen;
@@ -1417,7 +1418,7 @@ gl_tab(char *buf, int offset, int *loc)
 /******************* strlen stuff **************************************/
 
 /* hook to install a custom gl_w_promptlen, used _only_ for the prompt  */
-void gl_strwidth(size_t (*func)(const char *))
+attribute_hidden void gl_strwidth(size_t (*func)(const char *))
 {
     if (func != 0) {
 	gl_w_promptlen = func;
@@ -1528,7 +1529,7 @@ gl_histadd(const char *buf)
     hist_pos = hist_last;
 }
 
-char *
+attribute_hidden char *
 gl_hist_prev(void)
 /* loads previous hist entry into input buffer, sticks on first */
 {
@@ -1546,7 +1547,7 @@ gl_hist_prev(void)
     return p;
 }
 
-char *
+attribute_hidden char *
 gl_hist_next(void)
 /* loads next hist entry into input buffer, clears on last */
 {

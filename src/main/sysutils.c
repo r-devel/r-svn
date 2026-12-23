@@ -195,7 +195,7 @@ wchar_t *filenameToWchar(const SEXP fn, const Rboolean expand)
     return filename;
 }
 
-FILE *R_wfopen(const wchar_t *filename, const wchar_t *mode)
+attribute_hidden FILE *R_wfopen(const wchar_t *filename, const wchar_t *mode)
 {
     return filename ? _wfopen(filename, wcfixmode(mode)) : NULL;
 }
@@ -3067,7 +3067,8 @@ attribute_hidden SEXP do_glob(SEXP call, SEXP op, SEXP args, SEXP env)
 
 #ifdef Win32
 
-attribute_hidden int R_is_redirection_tty(int fd)
+/* used in Rterm and Rscript */
+int R_is_redirection_tty(int fd)
 {
     /* for now detects only msys/cygwin redirection tty */
     HANDLE h = (HANDLE) _get_osfhandle(fd);

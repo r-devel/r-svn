@@ -22,7 +22,7 @@
    But we use a 3-byte escape to be even safer. */
 
 #ifdef IN_CONSOLE
-char UTF8in[4] = "\002\377\376", UTF8out[4] = "\003\377\376";
+attribute_hidden char UTF8in[4] = "\002\377\376", UTF8out[4] = "\003\377\376";
 #else
-extern char UTF8in[4], UTF8out[4];
+extern attribute_hidden char UTF8in[4], UTF8out[4];
 #endif

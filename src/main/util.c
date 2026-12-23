@@ -1843,7 +1843,7 @@ attribute_hidden const char *Rf_strrchr_const(const char *s, int c)
 }
 
 #ifdef Win32
-void R_fixslash(char *s)
+attribute_hidden void R_fixslash(char *s)
 {
     char *p = s;
 
@@ -1860,7 +1860,7 @@ void R_fixslash(char *s)
     if(s[0] == '/' && s[1] == '/') s[0] = s[1] = '\\';
 }
 
-void R_UTF8fixslash(char *s)
+attribute_hidden void R_UTF8fixslash(char *s)
 {
     char *p = s;
 
@@ -1869,7 +1869,7 @@ void R_UTF8fixslash(char *s)
     if(s[0] == '/' && s[1] == '/') s[0] = s[1] = '\\';
 }
 
-void R_wfixslash(wchar_t *s)
+attribute_hidden void R_wfixslash(wchar_t *s)
 {
     wchar_t *p = s;
 
@@ -1893,7 +1893,7 @@ void R_fixbackslash(char *s)
 	for (; *p; p++) if (*p == '/') *p = '\\';
 }
 
-void R_wfixbackslash(wchar_t *s)
+attribute_hidden void R_wfixbackslash(wchar_t *s)
 {
     wchar_t *p = s;
 

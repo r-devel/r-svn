@@ -173,12 +173,19 @@ static int countFilenamesW(const wchar_t *list)
 }
 
 
-static SEXP mkCharUTF8(const wchar_t *wc)
+/* A wide string as a UTF-8 CHARSXP.  wcstoutf8() is not an entry point
+   of R.dll, so the conversion is done by an .Internal. */
+SEXP mkCharUTF8(const wchar_t *wc)
 {
-    size_t needed = wcstoutf8(NULL, wc, (size_t)INT_MAX + 2) + 1;
-    char *s = R_alloc(needed, 1);
-    wcstoutf8(s, wc, needed);
-    return mkCharCE(s, CE_UTF8);
+    size_t nbytes = wcslen(wc) * sizeof(wchar_t);
+    SEXP x = PROTECT(allocVector(RAWSXP, nbytes));
+    memcpy(RAW(x), wc, nbytes);
+
+    SEXP fun = PROTECT(lang2(install("wcharToUtf8"), x));
+    SEXP call = PROTECT(lang2(install(".Internal"), fun));
+    SEXP ans = eval(call, R_BaseEnv);
+    UNPROTECT(3);
+    return STRING_ELT(ans, 0);
 }
 
 

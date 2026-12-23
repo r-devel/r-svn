@@ -158,21 +158,42 @@ fixed/fixdesc:
 
 dllversion.o: ../include/Rversion.h
 
-## Rdll.hide has decoration which 64-bit builds lack
-R.dll: $(OBJS) $(MAINLIBS) $(EXTRALIBS)
-	@$(ECHO) EXPORTS > R.def
-	@$(NM) $^ | $(SED) -n  $(SYMPAT) | LC_COLLATE=C $(SORT) | \
-	  uniq $(NM_FILTER) > R0.def
-	@$(SED) -e's/@.*//' Rdll.hide | LC_COLLATE=C $(SORT) > R1.def
-	@LC_COLLATE=C comm -23 R0.def R1.def >> R.def
-	$(DLL) -shared $(DLLFLAGS) $($*-DLLFLAGS) -o $@ R.def $^ $($*-DLLLIBS) $(DLLLIBS)
-	@$(RM) R.def R0.def R1.def
+## R.dll exports the entry points of $(EXPORTOBJS), apart from those which
+## the sources mark as attribute_hidden: these are collected in Rdll.hide.
+## The libraries in src/extra are not R's own code.  Of them, only the
+## printf() replacements in trio's compat.c and the entry points of
+## libintl in INTL_EXPORTS are exported.
+EXPORTOBJS = $(OBJS) $(MAINLIBS) getline/gl.a ../extra/trio/compat.o
+INTL_EXPORTS = libintl_dcgettext libintl_dgettext libintl_dngettext \
+  libintl_gettext
+EXPORTABLE = ($(NM) $(EXPORTOBJS) | $(SED) -n $(SYMPAT); \
+  printf ' %s\n' $(INTL_EXPORTS)) | LC_COLLATE=C $(SORT) | uniq $(NM_FILTER)
 
-R.exp: $(OBJS) $(MAINLIBS) $(EXTRALIBS)
+mkhide.exe: mkhide.c
+	$(CC) -O2 -Wall -pedantic $(CSTD) $< -o $@
+
+Rdll.hide: $(OBJS) $(MAINLIBS) getline/gl.a mkhide.exe
+	@$(MK) -C ../main -f Makefile.win hides
+	@$(MK) -C ../appl -f Makefile.win hides
+	@$(MK) -C ../nmath -f Makefile.win hides
+	@$(MK) -C getline hides
+	@$(MK) hides
+	@cat ../main/*.hide ../appl/*.hide ../nmath/*.hide getline/*.hide \
+	  *.hide | LC_COLLATE=C $(SORT) -u > $@
+
+hides: $(CSOURCES:.c=.hide)
+
+R.dll: $(OBJS) $(MAINLIBS) $(EXTRALIBS) | Rdll.hide
+	@$(ECHO) EXPORTS > R.def
+	@$(EXPORTABLE) > R0.def
+	@LC_COLLATE=C comm -23 R0.def Rdll.hide >> R.def
+	$(DLL) -shared $(DLLFLAGS) $($*-DLLFLAGS) -o $@ R.def $^ $($*-DLLLIBS) $(DLLLIBS)
+	@$(RM) R.def R0.def
+
+R.exp: $(OBJS) $(MAINLIBS) $(EXTRALIBS) | Rdll.hide
 	@$(ECHO) LIBRARY R.dll > R.exp
 	@$(ECHO) EXPORTS >> R.exp
-	@$(NM) $^ | $(SED) -n $(SYMPAT) | LC_COLLATE=C $(SORT) | \
-	  uniq $(NM_FILTER) > R0.def
+	@$(EXPORTABLE) > R0.def
 	@LC_COLLATE=C comm -23 R0.def Rdll.hide >> R.exp
 	@$(RM) R0.def
 
@@ -252,6 +273,7 @@ cleaninstaller:
 clean0: cleanwin0
 	@$(MAKE) -C ../library -f Makefile.win clean
 	$(RM) -f ../*/*.o ../*/*.a *.a ../*/*.d ../*/Makedeps fixed/fixdesc
+	$(RM) -f ../*/*.hide getline/*.hide *.hide mkhide.exe
 	@for d in $(EXTRA_DIRS); do \
 	  $(MAKE) -C ../extra/$${d} -f Makefile.win clean; \
 	done

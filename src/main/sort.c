@@ -1146,7 +1146,7 @@ void R_orderVector1(int *indx, int n, SEXP x,
    Also used by do_options and  ../gnuwin32/extra.c
    Called with rho != R_NilValue only from do_rank, when NAs are not involved.
  */
-// used in envir.c options.c library/utils/src/windows/registry.c
+// used in envir.c options.c
 attribute_hidden void
 orderVector1(int *indx, int n, SEXP key, bool nalast, bool decreasing, SEXP rho)
 {

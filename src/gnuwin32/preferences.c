@@ -53,6 +53,11 @@ static void showDialog(Gui gui);
 
 extern __declspec(dllimport) const char *ColorName[]; /* from graphapp/rgb.c */
 
+/* Nothing in this file is exported from R.dll: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
+
 static int cmatch(const char *col, const char **list)
 {
     int i=0;
