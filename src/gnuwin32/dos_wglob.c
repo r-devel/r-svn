@@ -69,7 +69,6 @@ static char sscsid[]=  "$OpenBSD: glob.c,v 1.8.10.1 2001/04/10 jason Exp $";
 
 #include <wchar.h>
 #include "dos_wglob.h"
-#include <R_ext/Visibility.h>
 
 //#define GLOB_DEBUG
 
@@ -121,6 +120,11 @@ int R_wclosedir(R_WDIR *rdir);
 #include <sys/stat.h>
 #include <string.h>
 #include <wctype.h>
+
+/* Nothing in this file is exported from R.dll: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
 
 
 typedef size_t STRLEN;
@@ -227,7 +231,7 @@ static wchar_t CHAR(wchar_t c)
     }
 }
 
-attribute_hidden int
+int
 dos_wglob(const wchar_t *pattern, int flags,
 	  int (*errfunc)(const wchar_t *, int), wglob_t *pglob)
 {
@@ -916,7 +920,7 @@ match(wchar_t *name, wchar_t *pat, wchar_t *patend, int nocase)
 }
 
 /* Free allocated data belonging to a wglob_t structure. */
-attribute_hidden void
+void
 dos_wglobfree(wglob_t *pglob)
 {
     int i;

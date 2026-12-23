@@ -1800,8 +1800,10 @@ in @file{R.dll} if they are listed in the file
 That file is made when @file{R.dll} is built, from the entry points
 which the preprocessed C sources declare as @code{attribute_hidden}
 (see @file{src/gnuwin32/mkhide.c}), so the same mark hides an entry
-point on all platforms.  Fortran entry points cannot be hidden this
-way.  The libraries bundled in @file{src/extra} are not R's own code:
+point on all platforms.  A file of Windows-only code can instead hide
+all its entry points with @code{#pragma GCC visibility push(hidden)},
+and declare the few to be made available as @code{attribute_visible}.
+Fortran entry points cannot be hidden in either way.  The libraries bundled in @file{src/extra} are not R's own code:
 apart from a few entry points named in @file{src/gnuwin32/Makefile},
 nothing in them is made available.  Some entry points exist only on
 Windows or need to be visible only on Windows, and some notes on these

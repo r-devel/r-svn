@@ -72,6 +72,12 @@ extern void R_WaitEvent(void);
 
 #include <Defn.h>
 
+/* Nothing in this file is exported from R.dll unless it is
+   attribute_visible: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
+
 static void performCompletion(control c);
 
 
@@ -99,7 +105,7 @@ static void setCURCOL(ConsoleData p)
 
 /* xbuf */
 
-attribute_hidden xbuf newxbuf(xlong dim, xint ms, xint shift)
+xbuf newxbuf(xlong dim, xint ms, xint shift)
 {
     xbuf  p;
 
@@ -137,7 +143,7 @@ attribute_hidden xbuf newxbuf(xlong dim, xint ms, xint shift)
 }
 
 /* reallocate increased buffer sizes and update pointers */
-attribute_hidden void xbufgrow(xbuf p, xlong dim, xint ms)
+void xbufgrow(xbuf p, xlong dim, xint ms)
 {
     if(dim > p->dim) {
 	wchar_t *ret = (wchar_t *) realloc(p->b, (dim + 1)*sizeof(wchar_t));
@@ -164,7 +170,7 @@ attribute_hidden void xbufgrow(xbuf p, xlong dim, xint ms)
     }
 }
 
-attribute_hidden void xbufdel(xbuf p)
+void xbufdel(xbuf p)
 {
    if (!p) return;
    free(p->s);
@@ -215,7 +221,7 @@ static int xbufmakeroom(xbuf p, xlong size)
 
 #define XPUTC(c) {xbufmakeroom(p,1); *p->free++=c;}
 
-attribute_hidden void xbufaddxc(xbuf p, wchar_t c)
+void xbufaddxc(xbuf p, wchar_t c)
 {
     int   i;
 
@@ -246,7 +252,7 @@ attribute_hidden void xbufaddxc(xbuf p, wchar_t c)
     *p->free = L'\0';
 }
 
-attribute_hidden void xbufaddxs(xbuf p, const wchar_t *s, int user)
+void xbufaddxs(xbuf p, const wchar_t *s, int user)
 {
     const wchar_t *ps;
     int   l;
@@ -312,7 +318,8 @@ static void xbuffixl(xbuf p)
 
 /* console */
 
-rgb guiColors[numGuiColors] = {
+// used in utils, as are the other attribute_visible entry points
+attribute_visible rgb guiColors[numGuiColors] = {
 	White, Black, gaRed, /* consolebg, consolefg, consoleuser, */
 	White, Black, gaRed, /* pagerbg, pagerfg, pagerhighlight,  */
 	White, Black, gaRed, /* dataeditbg, dataeditfg, dataedituser */
@@ -322,7 +329,7 @@ rgb guiColors[numGuiColors] = {
 
 extern int R_HistorySize;  /* from Defn.h */
 
-ConsoleData
+attribute_visible ConsoleData
 newconsoledata(font f, int rows, int cols, int bufbytes, int buflines,
 	       rgb *guiColors, int kind, int buffered, int cursor_blink)
 {
@@ -652,7 +659,7 @@ static int writeline(control c, ConsoleData p, int i, int j)
     return len;
 }
 
-attribute_hidden void drawconsole(control c, rect r) /* r is unused here */
+void drawconsole(control c, rect r) /* r is unused here */
 {
     ConsoleData p = getdata(c);
 
@@ -681,7 +688,7 @@ attribute_hidden void drawconsole(control c, rect r) /* r is unused here */
     gchangescrollbar(c, VWINSB, FV, NUMLINES - 1 , ROWS, p->kind == CONSOLE);
 }
 
-attribute_hidden void setfirstvisible(control c, int fv)
+void setfirstvisible(control c, int fv)
 {
     ConsoleData p = getdata(c);
 
@@ -730,7 +737,7 @@ attribute_hidden void setfirstvisible(control c, int fv)
     gchangescrollbar(c, VWINSB, fv, NUMLINES - 1 , ROWS, p->kind == CONSOLE);
 }
 
-attribute_hidden void setfirstcol(control c, int newcol)
+void setfirstcol(control c, int newcol)
 {
     ConsoleData p = getdata(c);
 
@@ -752,7 +759,7 @@ attribute_hidden void setfirstcol(control c, int newcol)
     REDRAW;
 }
 
-attribute_hidden void console_mousedrag(control c, int button, point pt)
+void console_mousedrag(control c, int button, point pt)
 {
     ConsoleData p = getdata(c);
 
@@ -781,14 +788,14 @@ attribute_hidden void console_mousedrag(control c, int button, point pt)
     }
 }
 
-attribute_hidden void console_mouserep(control c, int button, point pt)
+void console_mouserep(control c, int button, point pt)
 {
     ConsoleData p = getdata(c);
 
     if ((button & LeftButton) && (p->sel)) console_mousedrag(c, button,pt);
 }
 
-attribute_hidden void console_mousedown(control c, int button, point pt)
+void console_mousedown(control c, int button, point pt)
 {
     ConsoleData p = getdata(c);
 
@@ -811,7 +818,7 @@ attribute_hidden void console_mousedown(control c, int button, point pt)
     if (p->needredraw) REDRAW;
 }
 
-attribute_hidden void consoletogglelazy(control c)
+void consoletogglelazy(control c)
 {
     ConsoleData p = getdata(c);
 
@@ -819,14 +826,14 @@ attribute_hidden void consoletogglelazy(control c)
     p->lazyupdate = (p->lazyupdate + 1) % 2;
 }
 
-attribute_hidden int consolegetlazy(control c)
+int consolegetlazy(control c)
 {
     ConsoleData p = getdata(c);
     return p->lazyupdate;
 }
 
 
-attribute_hidden void consoleflush(control c)
+void consoleflush(control c)
 {
     REDRAW;
 }
@@ -930,7 +937,7 @@ static void storetab(control c)
 
 static int completion_available = -1;
 
-attribute_hidden void set_completion_available(int x)
+void set_completion_available(int x)
 {
     completion_available = x;
 }
@@ -1072,7 +1079,7 @@ static void deleteselected(ConsoleData p)
 }
 
 /* cmd is in native encoding */
-attribute_hidden void consolecmd(control c, const char *cmd)
+void consolecmd(control c, const char *cmd)
 {
     ConsoleData p = getdata(c);
 
@@ -1147,13 +1154,13 @@ static int CleanTranscript(wchar_t *tscpt, wchar_t *cmds)
 }
 
 /* Send a single newline to the console */
-attribute_hidden void consolenewline(control c)
+void consolenewline(control c)
 {
     storekey(c, '\n');
 }
 
 /* the following four routines are system dependent */
-attribute_hidden void consolepaste(control c)
+void consolepaste(control c)
 {
     ConsoleData p = getdata(c);
 
@@ -1201,7 +1208,7 @@ attribute_hidden void consolepaste(control c)
     CloseClipboard();
 }
 
-attribute_hidden void consolepastecmds(control c)
+void consolepastecmds(control c)
 {
     ConsoleData p = getdata(c);
 
@@ -1335,20 +1342,20 @@ static void consoletoclipboardHelper(control c, int x0, int y0, int x1, int y1)
 
 /* end of system dependent part */
 
-attribute_hidden int consolecanpaste(control c)
+int consolecanpaste(control c)
 {
     return clipboardhastext();
 }
 
 
-attribute_hidden int consolecancopy(control c)
+int consolecancopy(control c)
 {
     ConsoleData p = getdata(c);
     return p->sel;
 }
 
 
-attribute_hidden void consolecopy(control c)
+void consolecopy(control c)
 {
     ConsoleData p = getdata(c);
 
@@ -1381,7 +1388,7 @@ attribute_hidden void consolecopy(control c)
     }
 }
 
-attribute_hidden void consoleselectall(control c)
+void consoleselectall(control c)
 {
     ConsoleData p = getdata(c);
 
@@ -1398,7 +1405,7 @@ attribute_hidden void consoleselectall(control c)
    This works in CJK as the IME puts CJK characters in the
    input buffer as 2 bytes, and they are retrieved successively
 */
-attribute_hidden void console_normalkeyin(control c, int k)
+void console_normalkeyin(control c, int k)
 {
     ConsoleData p = getdata(c);
 
@@ -1464,7 +1471,7 @@ attribute_hidden void console_normalkeyin(control c, int k)
     storekey(c, k);
 }
 
-attribute_hidden void console_ctrlkeyin(control c, int key)
+void console_ctrlkeyin(control c, int key)
 {
     ConsoleData p = getdata(c);
 
@@ -1550,7 +1557,7 @@ attribute_hidden void console_ctrlkeyin(control c, int key)
 }
 
 static Rboolean incomplete = FALSE;
-attribute_hidden int consolewrites(control c, const char *s)
+int consolewrites(control c, const char *s)
 {
     ConsoleData p = getdata(c);
 
@@ -1590,7 +1597,7 @@ attribute_hidden int consolewrites(control c, const char *s)
     return 0;
 }
 
-void freeConsoleData(ConsoleData p)
+attribute_visible void freeConsoleData(ConsoleData p)
 {
     if (!p) return;
     if (BM) del(BM);
@@ -1969,7 +1976,7 @@ int consolereads0(control c, const char *prompt, char **buf, int len,
     }
 }
 
-attribute_hidden int consolereads(control c, const char *prompt, char *buf, int len,
+int consolereads(control c, const char *prompt, char *buf, int len,
 		 int addtohistory)
 {
     static char *line = NULL;
@@ -2072,7 +2079,7 @@ attribute_hidden int consolereads(control c, const char *prompt, char *buf, int 
     return res;
 }
 
-attribute_hidden void console_sbf(control c, int pos)
+void console_sbf(control c, int pos)
 {
     ConsoleData p = getdata(c);
 
@@ -2083,7 +2090,7 @@ attribute_hidden void console_sbf(control c, int pos)
 	if (FV != pos) setfirstvisible(c, pos);
 }
 
-attribute_hidden void console_im(control c, font *f, point *pt)
+void console_im(control c, font *f, point *pt)
 {
   ConsoleData p = getdata(c);
   pt->x = BORDERX + CURCOL * FW;
@@ -2092,16 +2099,16 @@ attribute_hidden void console_im(control c, font *f, point *pt)
 }
 
 void Rconsolesetwidth(int);
-attribute_hidden int setWidthOnResize = 0;
+int setWidthOnResize = 0;
 
-attribute_hidden int consolecols(console c)
+int consolecols(console c)
 {
     ConsoleData p = getdata(c);
 
     return COLS;
 }
 
-attribute_hidden void consoleresize(console c, rect r)
+void consoleresize(console c, rect r)
 {
     ConsoleData p = getdata(c);
 
@@ -2148,7 +2155,7 @@ attribute_hidden void consoleresize(console c, rect r)
 	Rconsolesetwidth(COLS);
 }
 
-attribute_hidden void consolesetbrk(console c, actionfn fn, char ch, char mod)
+void consolesetbrk(console c, actionfn fn, char ch, char mod)
 {
     ConsoleData p = getdata(c);
 
@@ -2157,16 +2164,16 @@ attribute_hidden void consolesetbrk(console c, actionfn fn, char ch, char mod)
     p->fbrk = fn;
 }
 
-font consolefn = NULL;
-attribute_hidden char fontname[LF_FACESIZE+4];
-attribute_hidden int fontsty, pointsize;
-attribute_hidden int consoler = 25, consolec = 80, consolex = 0, consoley = 0;
-int pagerrow = 25, pagercol = 80;
-attribute_hidden int pagerMultiple = 1, haveusedapager = 0;
-attribute_hidden int consolebufb = DIMLBUF, consolebufl = MLBUF, consolebuffered = 1;
+attribute_visible font consolefn = NULL;
+char fontname[LF_FACESIZE+4];
+int fontsty, pointsize;
+int consoler = 25, consolec = 80, consolex = 0, consoley = 0;
+attribute_visible int pagerrow = 25, pagercol = 80;
+int pagerMultiple = 1, haveusedapager = 0;
+int consolebufb = DIMLBUF, consolebufl = MLBUF, consolebuffered = 1;
 static int consoleblink = 1;
 
-attribute_hidden void
+void
 setconsoleoptions(const char *fnname,int fnsty, int fnpoints,
 		  int rows, int cols, int consx, int consy,
 		  rgb *nguiColors,
@@ -2215,7 +2222,7 @@ setconsoleoptions(const char *fnname,int fnsty, int fnpoints,
     consoleblink = cursor_blink;
 }
 
-attribute_hidden void consoleprint(console c)
+void consoleprint(console c)
 {
     ConsoleData p = getdata(c);
 
@@ -2333,7 +2340,7 @@ attribute_hidden void consoleprint(console c)
 
 FILE *R_wfopen(const wchar_t *filename, const wchar_t *mode);
 
-attribute_hidden void consolesavefile(console c, int pager)
+void consolesavefile(console c, int pager)
 {
     ConsoleData p = getdata(c);
 
@@ -2400,7 +2407,7 @@ attribute_hidden void consolesavefile(console c, int pager)
 }
 
 
-attribute_hidden console newconsole(char *name, int flags)
+console newconsole(char *name, int flags)
 {
     console c;
     ConsoleData p;
@@ -2450,7 +2457,7 @@ attribute_hidden console newconsole(char *name, int flags)
     return(c);
 }
 
-attribute_hidden void  consolehelp(void)
+void  consolehelp(void)
 {
     char s[4096];
 
@@ -2487,7 +2494,7 @@ attribute_hidden void  consolehelp(void)
     askok(s);
 }
 
-attribute_hidden void consoleclear(control c)
+void consoleclear(control c)
 {
     ConsoleData p = getdata(c);
 

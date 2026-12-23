@@ -41,6 +41,11 @@
 #include "rui.h"
 #include "editor.h"
 
+/* Nothing in this file is exported from R.dll: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
+
 /* from sysutils.c */
 void reEnc2(const char *x, char *y, int ny,
 	    cetype_t ce_in, cetype_t ce_out, int subst);
@@ -72,7 +77,7 @@ static EditorData neweditordata (int file)
     return p;
 }
 
-attribute_hidden void deleditordata(EditorData p)
+void deleditordata(EditorData p)
 {
     if (p->stealconsole)
 	fix_editor_up = FALSE;
@@ -411,7 +416,7 @@ static void textboxdel(textbox t)
     deleditordata(p);
 }
 
-attribute_hidden int editorchecksave(editor c)
+int editorchecksave(editor c)
 {
     textbox t = getdata(c);
     EditorData p = getdata(t);
@@ -449,7 +454,7 @@ static void menueditorclose(control m)
 
 /* Called when exiting Rgui, check if any open editors need saving */
 
-attribute_hidden void editorcleanall(void)
+void editorcleanall(void)
 {
     int i;
     for (i = neditors-1;  i >= 0; --i) {
@@ -466,7 +471,7 @@ static void editornew(void)
     Rgui_Edit("", CE_NATIVE, "", 0);
 }
 
-attribute_hidden void menueditornew(control m)
+void menueditornew(control m)
 {
     editornew();
 }
@@ -496,7 +501,7 @@ static void editoropen(const char *default_name)
     } else show(RConsole);
 }
 
-attribute_hidden void menueditoropen(control m)
+void menueditoropen(control m)
 {
     editor c = getdata(m);
     /* It really is not clear what is meant here: seems to assume an
@@ -923,7 +928,7 @@ static editor neweditor(void)
 
 /* Change the font used in all running editors */
 
-attribute_hidden void editorsetfont(font f)
+void editorsetfont(font f)
 {
     int i, ismod;
     textbox t;
@@ -952,7 +957,7 @@ static void eventloop(editor c)
 
 #include <unistd.h>
 
-attribute_hidden int Rgui_Edit(const char *filename, int enc, const char *title,
+int Rgui_Edit(const char *filename, int enc, const char *title,
 	      int modal)
 {
     editor c;

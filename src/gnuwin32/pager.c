@@ -40,7 +40,11 @@
 #include "consolestructs.h"
 #include "rui.h"
 #include <Startup.h> /* for CharacterMode */
-#include <R_ext/Visibility.h>
+
+/* Nothing in this file is exported from R.dll: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
 
 #define CE_UTF8 1
 extern size_t Rf_utf8towcs(wchar_t *wc, const char *s, size_t n);
@@ -155,7 +159,7 @@ static void delpager(control m)
     freeConsoleData(getdata(m));
 }
 
-attribute_hidden void pagerbclose(control m)
+void pagerbclose(control m)
 {
     show(RConsole);
     if (!pagerMultiple) {
@@ -560,7 +564,7 @@ static pager newpagerNwin(const char *wtitle,
     return c;
 }
 
-attribute_hidden pager newpager(const char *title,
+pager newpager(const char *title,
 	       const char *filename, int enc,
 	       const char *header, int deleteonexit)
 {

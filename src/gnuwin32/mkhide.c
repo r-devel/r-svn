@@ -17,19 +17,28 @@
  *  https://www.R-project.org/Licenses/
  */
 
-/* Usage: mkhide file.i file.hide
+/* Usage: mkhide file.i file.nm file.hide
 
-   Writes the names which a preprocessed C file declares as hidden, one
-   per line in the format of the output of $(NM) | $(SED) $(SYMPAT).  A
-   name can be written more than once.  It is used by the '%.hide' rule
-   in MkRules.rules: see 'Rdll.hide' in Makefile.
+   Writes the names which a C file hides, one per line in the format of
+   the output of $(NM) | $(SED) $(SYMPAT).  A name can be written more
+   than once.  It is used by the '%.hide' rule in MkRules.rules: see
+   'Rdll.hide' in Makefile.
 
-   The file is preprocessed with HAVE_VISIBILITY_ATTRIBUTE defined, so
-   attribute_hidden expands to the visibility attribute.  A declaration
+   file.i is the preprocessed file.  It is made with
+   HAVE_VISIBILITY_ATTRIBUTE defined, so attribute_hidden and
+   attribute_visible expand to the visibility attribute.  A declaration
    is the text from there to the next ';' or '{':
 
        __attribute__ ((visibility ("hidden"))) SEXP do_foo(SEXP call, SEXP op)
        __attribute__ ((visibility ("hidden"))) int R_Foo = 0, R_Bar;
+
+   A file hides the names it declares as hidden.  A file which has
+
+       #pragma GCC visibility push(hidden)
+
+   before its definitions, and no matching pop, is hidden by default:
+   it hides all that its object defines (the names in file.nm), apart
+   from the names it declares as visible.
 */
 
 #include <stdio.h>
@@ -76,6 +85,47 @@ static char *skipIdent(char *s)
     return s;
 }
 
+/* The text after a sequence of tokens which starts at 's', with any
+   space between them, or NULL if it does not start there. */
+static char *afterTokens(char *s, const char *const *tokens, size_t ntokens)
+{
+    for (size_t i = 0; i < ntokens; i++) {
+	if (!startsWith(s, tokens[i]))
+	    return NULL;
+	s = skipSpace(s + strlen(tokens[i]));
+    }
+    return s;
+}
+
+typedef struct {
+    char **items;
+    size_t count, capacity;
+} Names;
+
+static void addName(Names *names, const char *name, size_t length)
+{
+    if (names->count == names->capacity) {
+	names->capacity = 2 * names->capacity + 16;
+	names->items = realloc(names->items, names->capacity * sizeof(char *));
+    }
+
+    char *copy = malloc(length + 1);
+    if (names->items == NULL || copy == NULL)
+	fail("mkhide");
+    memcpy(copy, name, length);
+    copy[length] = '\0';
+    names->items[names->count++] = copy;
+}
+
+static int hasName(const Names *names, const char *name)
+{
+    for (size_t i = 0; i < names->count; i++) {
+	if (strcmp(names->items[i], name) == 0)
+	    return 1;
+    }
+    return 0;
+}
+
 /* The contents of a file, as a string. */
 static char *readFile(const char *path)
 {
@@ -98,43 +148,58 @@ static char *readFile(const char *path)
     return text;
 }
 
+/* The line after the one at 'line', or the end of the text. */
+static char *nextLine(char *line)
+{
+    line += strcspn(line, "\n");
+    if (*line == '\n')
+	line++;
+    return line;
+}
+
+/* Whether the text ends inside '#pragma GCC visibility push(hidden)'. */
+static int endsHiddenByDefault(char *text)
+{
+    static const char *const pragma[] = {"#", "pragma", "GCC", "visibility"};
+    static const char *const pushHidden[] = {"push", "(", "hidden", ")"};
+    enum { MAX_DEPTH = 64 };
+
+    /* hidden[depth] is what the innermost push in effect asks for */
+    int hidden[MAX_DEPTH + 1] = {0};
+    int depth = 0;
+
+    for (char *line = text; *line != '\0'; line = nextLine(line)) {
+	char *action = afterTokens(line + strspn(line, " \t"), pragma, 4);
+	if (action == NULL)
+	    continue;
+
+	if (startsWith(action, "pop") && depth > 0)
+	    depth--;
+	else if (startsWith(action, "push") && depth < MAX_DEPTH)
+	    hidden[++depth] = afterTokens(action, pushHidden, 4) != NULL;
+    }
+    return hidden[depth];
+}
+
 /* Blanks the line markers and pragmas which the preprocessor leaves. */
 static void blankDirectives(char *text)
 {
-    char *line = text;
-    while (*line != '\0') {
-	size_t length = strcspn(line, "\n");
+    for (char *line = text; *line != '\0'; line = nextLine(line)) {
 	if (line[strspn(line, " \t")] == '#')
-	    memset(line, ' ', length);
-
-	line += length;
-	if (*line == '\n')
-	    line++;
+	    memset(line, ' ', strcspn(line, "\n"));
     }
 }
 
-/* The text after the visibility attribute which starts at 's', or NULL
-   if there is none. */
-static char *afterMark(char *s)
+/* The text after the next attribute for 'visibility' ("hidden" or
+   "default", with its quotes) in 's', or NULL if there is none. */
+static char *nextMarked(char *s, const char *visibility)
 {
-    static const char *const tokens[] = {
-	"__attribute__", "(", "(", "visibility", "(", "\"hidden\"", ")", ")", ")"
+    const char *const tokens[] = {
+	"__attribute__", "(", "(", "visibility", "(", visibility, ")", ")", ")"
     };
-    size_t ntokens = sizeof tokens / sizeof tokens[0];
 
-    for (size_t i = 0; i < ntokens; i++) {
-	if (!startsWith(s, tokens[i]))
-	    return NULL;
-	s = skipSpace(s + strlen(tokens[i]));
-    }
-    return s;
-}
-
-/* The text after the next visibility attribute in 's', or NULL. */
-static char *nextHidden(char *s)
-{
     for (; *s != '\0'; s++) {
-	char *decl = afterMark(s);
+	char *decl = afterTokens(s, tokens, 9);
 	if (decl != NULL)
 	    return decl;
     }
@@ -178,9 +243,9 @@ static void blankBoundsAndAttributes(char *decl)
     }
 }
 
-/* Writes the identifier which the text from 'start' to 'end' ends with,
+/* Adds the identifier which the text from 'start' to 'end' ends with,
    if any: 'name' for 'const char *name '. */
-static void writeLastIdent(const char *start, const char *end, FILE *out)
+static void addLastIdent(const char *start, const char *end, Names *names)
 {
     while (end > start && isSpace(end[-1]))
 	end--;
@@ -194,16 +259,16 @@ static void writeLastIdent(const char *start, const char *end, FILE *out)
 	name++;
 
     if (name < end)
-	fprintf(out, " %.*s\n", (int) (end - name), name);
+	addName(names, name, (size_t) (end - name));
 }
 
 /* 'int a = 0, b' declares the name before each ',' or '='. */
-static void writeVariables(char *decl, FILE *out)
+static void addVariables(char *decl, Names *names)
 {
     char *var = strtok(decl, ",");
     while (var != NULL) {
 	char *end = var + strcspn(var, "=");
-	writeLastIdent(var, end, out);
+	addLastIdent(var, end, names);
 	var = strtok(NULL, ",");
     }
 }
@@ -211,7 +276,7 @@ static void writeVariables(char *decl, FILE *out)
 /* 'SEXP do_foo(SEXP call)' declares the name before the first '(', at
    'paren'.  In 'int (name)(SEXP x)' and 'SEXP (*name)(SEXP)' the name
    is inside it. */
-static void writeFunction(char *decl, char *paren, FILE *out)
+static void addFunction(char *decl, char *paren, Names *names)
 {
     char *name = paren + 1;
     while (isSpace(*name) || *name == '*')
@@ -222,51 +287,75 @@ static void writeFunction(char *decl, char *paren, FILE *out)
     int parenthesized =
 	isIdentStart(*name) && *close == ')' && *skipSpace(close + 1) == '(';
     if (parenthesized)
-	writeLastIdent(name, end, out);
+	addLastIdent(name, end, names);
     else
-	writeLastIdent(decl, paren, out);
+	addLastIdent(decl, paren, names);
 }
 
-/* Writes the names which a declaration declares. */
-static void writeDeclared(char *decl, FILE *out)
+/* Adds the names which a declaration declares. */
+static void addDeclared(char *decl, Names *names)
 {
     blankBoundsAndAttributes(decl);
 
     /* a function has its '(' before any '=' or ',' */
     char *first = strpbrk(decl, "(=,");
     if (first != NULL && *first == '(')
-	writeFunction(decl, first, out);
+	addFunction(decl, first, names);
     else
-	writeVariables(decl, out);
+	addVariables(decl, names);
 }
 
-int main(int argc, char **argv)
+/* The names which the text declares with an attribute for 'visibility'. */
+static Names declaredWith(char *text, const char *visibility)
 {
-    if (argc != 3) {
-	fprintf(stderr, "usage: mkhide file.i file.hide\n");
-	return 2;
-    }
+    Names names = {0};
 
-    char *text = readFile(argv[1]);
-    blankDirectives(text);
-
-    /* binary: the names are compared with the output of nm, without CR */
-    FILE *out = fopen(argv[2], "wb");
-    if (out == NULL)
-	fail(argv[2]);
-
-    char *decl = nextHidden(text);
+    char *decl = nextMarked(text, visibility);
     while (decl != NULL) {
 	char *end = decl + strcspn(decl, ";{");
 	if (*end == '\0')
 	    break;
 
 	*end = '\0';
-	writeDeclared(decl, out);
-	decl = nextHidden(end + 1);
+	addDeclared(decl, &names);
+	decl = nextMarked(end + 1, visibility);
+    }
+    return names;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 4) {
+	fprintf(stderr, "usage: mkhide file.i file.nm file.hide\n");
+	return 2;
+    }
+
+    char *text = readFile(argv[1]);
+    int hiddenByDefault = endsHiddenByDefault(text);
+    blankDirectives(text);
+
+    /* binary: the names are compared with the output of nm, without CR */
+    FILE *out = fopen(argv[3], "wb");
+    if (out == NULL)
+	fail(argv[3]);
+
+    if (hiddenByDefault) {
+	Names visible = declaredWith(text, "\"default\"");
+	char *defined = readFile(argv[2]);
+
+	char *name = strtok(defined, " \t\r\n");
+	while (name != NULL) {
+	    if (!hasName(&visible, name))
+		fprintf(out, " %s\n", name);
+	    name = strtok(NULL, " \t\r\n");
+	}
+    } else {
+	Names hidden = declaredWith(text, "\"hidden\"");
+	for (size_t i = 0; i < hidden.count; i++)
+	    fprintf(out, " %s\n", hidden.items[i]);
     }
 
     if (ferror(out) || fclose(out) != 0)
-	fail(argv[2]);
+	fail(argv[3]);
     return 0;
 }

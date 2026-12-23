@@ -40,7 +40,6 @@
 #include "rui.h"
 #include "preferences.h"
 #include <Fileio.h>
-#include <R_ext/Visibility.h>
 void R_fixbackslash(char *s);
 
 #define gettext GA_gettext
@@ -53,6 +52,11 @@ void editorsetfont(font f);
 static void showDialog(Gui gui);
 
 extern __declspec(dllimport) const char *ColorName[]; /* from graphapp/rgb.c */
+
+/* Nothing in this file is exported from R.dll: see mkhide.c. */
+#ifdef HAVE_VISIBILITY_ATTRIBUTE
+# pragma GCC visibility push(hidden)
+#endif
 
 static int cmatch(const char *col, const char **list)
 {
@@ -127,7 +131,7 @@ static void getChoices(Gui p)
     p->warning[0] = 0;
 }
 
-attribute_hidden void getDefaults(Gui gui)
+void getDefaults(Gui gui)
 {
     gui->crows = 25;
     gui->ccols = 80;
@@ -170,7 +174,7 @@ attribute_hidden void getDefaults(Gui gui)
 #endif
 }
 
-attribute_hidden void getActive(Gui gui)
+void getActive(Gui gui)
 {
     rect r;
     ConsoleData p;
@@ -293,7 +297,7 @@ static void cleanup(void)
     delobj(wconfig);
 }
 
-attribute_hidden void applyGUI(Gui newGUI)
+void applyGUI(Gui newGUI)
 {
     rect r = getrect(RConsole);
     ConsoleData p = (ConsoleData) getdata(RConsole);
@@ -529,7 +533,7 @@ static void load(button b) /* button callback */
     }
 }
 
-attribute_hidden int loadRconsole(Gui gui, const char *optf)
+int loadRconsole(Gui gui, const char *optf)
 {
     int ok, done, cfgerr;
     char *opt[2];
@@ -930,7 +934,7 @@ static void showDialog(Gui gui)
     show(wconfig);
 }
 
-attribute_hidden void Rgui_configure(void)
+void Rgui_configure(void)
 {
     struct structGUI curGUI;
 
