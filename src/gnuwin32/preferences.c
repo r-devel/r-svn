@@ -40,6 +40,7 @@
 #include "rui.h"
 #include "preferences.h"
 #include <Fileio.h>
+#include <R_ext/Visibility.h>
 void R_fixbackslash(char *s);
 
 #define gettext GA_gettext
@@ -126,7 +127,7 @@ static void getChoices(Gui p)
     p->warning[0] = 0;
 }
 
-void getDefaults(Gui gui)
+attribute_hidden void getDefaults(Gui gui)
 {
     gui->crows = 25;
     gui->ccols = 80;
@@ -169,7 +170,7 @@ void getDefaults(Gui gui)
 #endif
 }
 
-void getActive(Gui gui)
+attribute_hidden void getActive(Gui gui)
 {
     rect r;
     ConsoleData p;
@@ -292,7 +293,7 @@ static void cleanup(void)
     delobj(wconfig);
 }
 
-void applyGUI(Gui newGUI)
+attribute_hidden void applyGUI(Gui newGUI)
 {
     rect r = getrect(RConsole);
     ConsoleData p = (ConsoleData) getdata(RConsole);
@@ -528,7 +529,7 @@ static void load(button b) /* button callback */
     }
 }
 
-int loadRconsole(Gui gui, const char *optf)
+attribute_hidden int loadRconsole(Gui gui, const char *optf)
 {
     int ok, done, cfgerr;
     char *opt[2];
@@ -929,7 +930,7 @@ static void showDialog(Gui gui)
     show(wconfig);
 }
 
-void Rgui_configure(void)
+attribute_hidden void Rgui_configure(void)
 {
     struct structGUI curGUI;
 

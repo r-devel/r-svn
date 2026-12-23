@@ -99,6 +99,8 @@ DEPS = $(CSOURCES:.c=.d)
 
 #TODO datetime.o: $(top_srcdir)/src/main/datetime.c $(top_srcdir)/src/main/Rstrptime.h
 
+hides: $(CSOURCES:.c=.hide)
+
 makeMakedeps: $(DEPS)
 	@$(RM) Makedeps
 	@cat $(DEPS) >> Makedeps

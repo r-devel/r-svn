@@ -112,8 +112,8 @@
 #ifdef CACHE_DLL_SYM  /* Used on Windows */
 #define MAX_CACHE	100
 /* keep a record of symbols that have been found, about 70 bytes each */
-R_CPFun CPFun[MAX_CACHE];
-int nCPFun = 0;
+attribute_hidden R_CPFun CPFun[MAX_CACHE];
+attribute_hidden int nCPFun = 0;
 #endif
 
 static int MaxNumDLLs = 0; /* initialized in initLoadedDLL */

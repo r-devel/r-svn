@@ -69,6 +69,7 @@ static char sscsid[]=  "$OpenBSD: glob.c,v 1.8.10.1 2001/04/10 jason Exp $";
 
 #include <wchar.h>
 #include "dos_wglob.h"
+#include <R_ext/Visibility.h>
 
 //#define GLOB_DEBUG
 
@@ -226,7 +227,7 @@ static wchar_t CHAR(wchar_t c)
     }
 }
 
-int
+attribute_hidden int
 dos_wglob(const wchar_t *pattern, int flags,
 	  int (*errfunc)(const wchar_t *, int), wglob_t *pglob)
 {
@@ -915,7 +916,7 @@ match(wchar_t *name, wchar_t *pat, wchar_t *patend, int nocase)
 }
 
 /* Free allocated data belonging to a wglob_t structure. */
-void
+attribute_hidden void
 dos_wglobfree(wglob_t *pglob)
 {
     int i;

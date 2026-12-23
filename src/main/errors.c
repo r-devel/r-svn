@@ -584,7 +584,7 @@ static void cleanup_PrintWarnings(void *data)
     inPrintWarnings = 0;
 }
 
-attribute_hidden
+attribute_hidden_except_win32 // used in grDevices
 void PrintWarnings(void)
 {
     int i;

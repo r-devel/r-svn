@@ -37,7 +37,7 @@
  *  4) INITIALIZATION AND TERMINATION ACTIONS
  */
 
-FILE *R_OpenInitFile(void)
+attribute_hidden FILE *R_OpenInitFile(void)
 {
     char  *buf, *p = getenv("R_PROFILE_USER");
     FILE *fp;
@@ -157,7 +157,7 @@ const char *R_ExpandFileNameUTF8(const char *s)
  *  7) PLATFORM DEPENDENT FUNCTIONS
  */
 
-SEXP do_machine(SEXP call, SEXP op, SEXP args, SEXP env)
+attribute_hidden SEXP do_machine(SEXP call, SEXP op, SEXP args, SEXP env)
 {
     checkArity(op, args);
     return mkString("Win32");
@@ -175,7 +175,7 @@ void R_setStartTime(void)
     StartTime = GetTickCount();
 }
 
-void R_getProcTime(double *data)
+attribute_hidden void R_getProcTime(double *data)
 {
     DWORD elapsed;
     double kernel, user;
@@ -201,7 +201,7 @@ void R_getProcTime(double *data)
 }
 
 /* use in memory.c: increments for CPU times */
-double R_getClockIncrement(void)
+attribute_hidden double R_getClockIncrement(void)
 {
     return 1.0 / 100.0;
 }
@@ -246,7 +246,7 @@ double R_getClockIncrement(void)
 #include "run.h"
 
 #define INTERN_BUFSIZE 8096
-SEXP do_system(SEXP call, SEXP op, SEXP args, SEXP rho)
+attribute_hidden SEXP do_system(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
     rpipe *fp;
     char  buf[INTERN_BUFSIZE];

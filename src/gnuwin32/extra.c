@@ -48,7 +48,7 @@
 
 
 /* used in rui.c */
-void internal_shellexec(const char * file)
+attribute_hidden void internal_shellexec(const char * file)
 {
     const char *home;
     char home2[10000], *p;
@@ -105,7 +105,7 @@ static void internal_shellexecW(const wchar_t * file, Rboolean rhome)
     }
 }
 
-SEXP do_shellexec(SEXP call, SEXP op, SEXP args, SEXP env)
+attribute_hidden SEXP do_shellexec(SEXP call, SEXP op, SEXP args, SEXP env)
 {
     SEXP file;
 
@@ -117,7 +117,7 @@ SEXP do_shellexec(SEXP call, SEXP op, SEXP args, SEXP env)
     return R_NilValue;
 }
 
-int check_doc_file(const char *file)
+attribute_hidden int check_doc_file(const char *file)
 {
     const char *home;
     char *path;
@@ -240,7 +240,7 @@ const char *formatError(DWORD res);
 
 /* base::Sys.info */
 // keep in step with src/library/utils/src/windows/util.c
-SEXP do_sysinfo(SEXP call, SEXP op, SEXP args, SEXP rho)
+attribute_hidden SEXP do_sysinfo(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
     SEXP ans, ansnames;
     OSVERSIONINFOEX osvi;
@@ -368,7 +368,7 @@ void Rsleep(double timeint)
 
 }
 
-SEXP do_dllversion(SEXP call, SEXP op, SEXP args, SEXP rho)
+attribute_hidden SEXP do_dllversion(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
     SEXP path = R_NilValue, ans;
     const wchar_t *dll;
@@ -419,7 +419,7 @@ SEXP do_dllversion(SEXP call, SEXP op, SEXP args, SEXP rho)
 /* Retry renaming a few times to recover from possible anti-virus interference,
    which has been reported e.g. during installation of packages. */
 
-int Rwin_rename(const char *from, const char *to)
+attribute_hidden int Rwin_rename(const char *from, const char *to)
 {
     for(int retries = 0; retries < 10; retries++) {
 	/* coreutils first call MoveFileEx without flags; only if it fails
@@ -436,7 +436,7 @@ int Rwin_rename(const char *from, const char *to)
     return 1;
 }
 
-int Rwin_wrename(const wchar_t *from, const wchar_t *to)
+attribute_hidden int Rwin_wrename(const wchar_t *from, const wchar_t *to)
 {
     for(int retries = 0; retries < 10; retries++) {
 	if (MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH))
@@ -451,7 +451,7 @@ int Rwin_wrename(const wchar_t *from, const wchar_t *to)
 }
 
 
-const char *formatError(DWORD res)
+attribute_hidden const char *formatError(DWORD res)
 {
     static char buf[1000], *p;
     FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
@@ -745,7 +745,7 @@ static char *getLongPathName(const char *orig)
 }
 
 void R_UTF8fixslash(char *s); /* from main/util.c */
-SEXP do_normalizepath(SEXP call, SEXP op, SEXP args, SEXP rho)
+attribute_hidden SEXP do_normalizepath(SEXP call, SEXP op, SEXP args, SEXP rho)
 {
     SEXP ans, paths = CAR(args), el, slash;
     int i, n = LENGTH(paths);
@@ -986,7 +986,7 @@ SEXP msgwindow(SEXP sdev, SEXP stype)
    device number.  We've already checked the $Graph prefix. */
 
 /* called from rui.c, only */
-menu getGraphMenu(const char* menuname)
+attribute_hidden menu getGraphMenu(const char* menuname)
 {
     int devnum;
     pGEDevDesc gdd;
@@ -1017,7 +1017,7 @@ menu getGraphMenu(const char* menuname)
    Coded looking at tcl's tclWinFile.c
 */
 
-int winAccessW(const wchar_t *path, int mode)
+attribute_hidden int winAccessW(const wchar_t *path, int mode)
 {
     DWORD attr = GetFileAttributesW(path);
 

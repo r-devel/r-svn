@@ -205,6 +205,7 @@ endif
 RM=rm -f
 SED=sed
 SORT=sort
+AWK=awk
 
 .SUFFIXES:
 .SUFFIXES: .c .cc .cpp .C .f .o .a .def .exp .dll .exe .d .f90 .f95 .m .S
@@ -215,6 +216,17 @@ SORT=sort
 
 .c.o:
 	$(CC) $(CPPFLAGS) $($*-CPPFLAGS) $(CFLAGS) $($*-CFLAGS) $(DEFINES) -c $< -o $@
+
+## The names which a C file declares as attribute_hidden: these are not
+## exported from R.dll (see 'Rdll.hide' in Makefile).  GCC ignores the
+## visibility attribute on Windows, so they are read from the preprocessed
+## file.  The object is a prerequisite because it is what gets remade when
+## a header changes.
+MKHIDE ?= ../gnuwin32/mkhide.awk
+%.hide: %.c %.o $(MKHIDE)
+	@$(CC) -E -DHAVE_VISIBILITY_ATTRIBUTE $(CPPFLAGS) $($*-CPPFLAGS) $(DEFINES) $< -o $*.hide.i
+	@$(AWK) -f $(MKHIDE) $*.hide.i > $@
+	@$(RM) $*.hide.i
 
 .f.o:
 	$(FC) $(FFLAGS) $($*-FFLAGS) -c $< -o $@

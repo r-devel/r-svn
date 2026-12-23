@@ -39,7 +39,7 @@
    launch directory).  This is removed if called with NULL.
  */
 
-int setDLLSearchPath(const char *path)
+attribute_hidden int setDLLSearchPath(const char *path)
 {
     return SetDllDirectory(path);
 }
@@ -72,7 +72,7 @@ static void closeLibrary(HINSTANCE handle)
     FreeLibrary(handle);
 }
 
-void InitFunctionHashing(void)
+attribute_hidden void InitFunctionHashing(void)
 {
     R_osDynSymbol->loadLibrary = R_loadLibrary;
     R_osDynSymbol->dlsym = getRoutine;

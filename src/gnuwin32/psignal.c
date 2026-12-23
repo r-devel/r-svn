@@ -15,6 +15,7 @@
 #define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
 #include "psignal.h"
+#include <R_ext/Visibility.h>
 extern int UserBreak;
 
 /* Define stuff ************************************************************ */
@@ -56,7 +57,7 @@ static HANDLE                            IGotASignal;
 
 
 /* Handle a signal ========================================================= */
-void raise(int signal_Number)
+attribute_hidden void raise(int signal_Number)
 {
     if (!IS_SIGNAL(signal_Number)) {
 	errno = EINVAL;
@@ -183,7 +184,7 @@ static int downhill_Signal_Init(void)
 }
 
 /* Set a signal action ===================================================== */
-int sigaction(int signal_Number,struct sigaction* sigaction_Info,
+attribute_hidden int sigaction(int signal_Number,struct sigaction* sigaction_Info,
      struct sigaction* sigaction_InfoOld)
 {
     /* Make sure we're init'd */
@@ -229,7 +230,7 @@ int sigaction(int signal_Number,struct sigaction* sigaction_Info,
 }
 
 /* Set the action of a signal ============================================== */
-sighandler_t signal(int signal_Number, sighandler_t signal_Handler)
+attribute_hidden sighandler_t signal(int signal_Number, sighandler_t signal_Handler)
 {
     sighandler_t signal_HandlerOld;
 
@@ -250,7 +251,7 @@ sighandler_t signal(int signal_Number, sighandler_t signal_Handler)
 }
 
 /* Add a signal to a set =================================================== */
-int sigaddset(sigset_t* sigset_Info,int signal_Number)
+attribute_hidden int sigaddset(sigset_t* sigset_Info,int signal_Number)
 {
     if (IS_SIGNAL(signal_Number)) {
 	(*sigset_Info) |= (1 << (signal_Number - 1));
@@ -264,7 +265,7 @@ int sigaddset(sigset_t* sigset_Info,int signal_Number)
 }
 
 /* Remove a signal from a set ============================================== */
-int sigdelset(sigset_t* sigset_Info,int signal_Number)
+attribute_hidden int sigdelset(sigset_t* sigset_Info,int signal_Number)
 {
     if (IS_SIGNAL(signal_Number)) {
 	*sigset_Info &= ~(1<< (signal_Number - 1));
@@ -278,21 +279,21 @@ int sigdelset(sigset_t* sigset_Info,int signal_Number)
 }
 
 /* Empty a set ============================================================= */
-int sigemptyset(sigset_t* sigset_Info)
+attribute_hidden int sigemptyset(sigset_t* sigset_Info)
 {
     *sigset_Info = 0;
     return 0;
 }
 
 /* Fill a set ============================================================== */
-int sigfillset(sigset_t* sigset_Info)
+attribute_hidden int sigfillset(sigset_t* sigset_Info)
 {
     *sigset_Info = (sigset_t)-1;
     return 0;
 }
 
 /* Checks if a signal is in a set ========================================== */
-int sigismember(sigset_t* sigset_Info,int signal_Number)
+attribute_hidden int sigismember(sigset_t* sigset_Info,int signal_Number)
 {
     if (IS_SIGNAL(signal_Number)) {
 	if ( *sigset_Info & (1 << (signal_Number-1)))
@@ -305,7 +306,7 @@ int sigismember(sigset_t* sigset_Info,int signal_Number)
 }
 
 /* Returns the signals pending ============================================= */
-int sigpending(sigset_t* sigset_Info)
+attribute_hidden int sigpending(sigset_t* sigset_Info)
 {
     int signal_Index;
     /* Make sure we're init'd */
@@ -327,7 +328,7 @@ int sigpending(sigset_t* sigset_Info)
 }
 
 /* Change the blocked signals ============================================== */
-int sigprocmask(int mask_Function,sigset_t* sigset_Info,
+attribute_hidden int sigprocmask(int mask_Function,sigset_t* sigset_Info,
      sigset_t* sigset_InfoOld)
 {
     int      signal_Index;
@@ -380,7 +381,7 @@ int sigprocmask(int mask_Function,sigset_t* sigset_Info,
 }
 
 /* Set signal mask ========================================================= */
-int sigsetmask(int signal_MaskNew)
+attribute_hidden int sigsetmask(int signal_MaskNew)
 {
     int signal_MaskOld = downhill_Sigset_Mask;
 
@@ -391,7 +392,7 @@ int sigsetmask(int signal_MaskNew)
 }
 
 /* Add signals to mask ===================================================== */
-int sigblock(int signal_MaskNew)
+attribute_hidden int sigblock(int signal_MaskNew)
 {
     /* Block a specific group of signals */
     return sigsetmask(downhill_Sigset_Mask|signal_MaskNew);
@@ -399,7 +400,7 @@ int sigblock(int signal_MaskNew)
 
 
 /* Hold a signal =========================================================== */
-int sighold(int signal_Number)
+attribute_hidden int sighold(int signal_Number)
 {
     /* Block a specific signal */
     if (sigblock(sigmask(signal_Number)) == -1)
@@ -411,7 +412,7 @@ int sighold(int signal_Number)
 }
 
 /* Release a signal ======================================================== */
-int sigrelse(int signal_Number)
+attribute_hidden int sigrelse(int signal_Number)
 {
     /* Release a specific signal */
     if (sigsetmask(downhill_Sigset_Mask&(~sigmask(signal_Number))) == -1)
@@ -425,7 +426,7 @@ int sigrelse(int signal_Number)
 
 
 /* Pause until a signal ==================================================== */
-int pause(void)
+attribute_hidden int pause(void)
 {
     /* Wait for a signal */
     WaitForSingleObject(IGotASignal,INFINITE);
@@ -436,7 +437,7 @@ int pause(void)
 
 
 /* Suspend the process until a signal ====================================== */
-int sigsuspend(sigset_t* sigset_Info)
+attribute_hidden int sigsuspend(sigset_t* sigset_Info)
 {
     sigset_t sigset_MaskOriginal = downhill_Sigset_Mask;
 

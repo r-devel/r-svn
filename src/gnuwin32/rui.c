@@ -50,12 +50,12 @@ extern Rboolean UserBreak;
 
 console RConsole = NULL;
 int   RguiMDI = RW_MDI | RW_TOOLBAR | RW_STATUSBAR;
-int   MDIset = 0;
+attribute_hidden int   MDIset = 0;
 window RFrame = NULL; /* some compilers want initialized for export */
-rect MDIsize;
+attribute_hidden rect MDIsize;
 extern int ConsoleAcceptCmd, R_is_running;
 extern Rboolean DebugMenuitem;
-Rboolean R_LoadRconsole = TRUE; /* used in commandLineArgs */
+attribute_hidden Rboolean R_LoadRconsole = TRUE; /* used in commandLineArgs */
 
 static menubar RMenuBar;
 static popup RConsolePopup;
@@ -359,7 +359,7 @@ static void buttonkill(control m)
     UserBreak = TRUE;
 }
 
-void menuclear(control m)
+attribute_hidden void menuclear(control m)
 {
     consoleclear(RConsole);
 }
@@ -384,7 +384,7 @@ static void menude(control m)
 /*    show(RConsole); */
 }
 
-void menuconfig(control m)
+attribute_hidden void menuconfig(control m)
 {
     Rgui_configure();
 /*    show(RConsole); */
@@ -497,7 +497,7 @@ static Rboolean isdebuggerpresent(void)
     else return (Rboolean) entry();
 }
 
-void breaktodebugger(void)
+attribute_hidden void breaktodebugger(void)
 {
 #if (defined(__i386) || defined(__x86_64))
     __asm__("int $3");
@@ -757,7 +757,7 @@ static void menuCRAN(control m)
 
 
 /* some menu commands can be issued only if R is waiting for input */
-void helpmenuact(HelpMenuItems hmenu)
+attribute_hidden void helpmenuact(HelpMenuItems hmenu)
 {
     if (ConsoleAcceptCmd) {
 	enable(hmenu->mhelp);
@@ -776,7 +776,7 @@ void helpmenuact(HelpMenuItems hmenu)
     }
 }
 
-void pkgmenuact(PkgMenuItems pmenu)
+attribute_hidden void pkgmenuact(PkgMenuItems pmenu)
 {
     if (ConsoleAcceptCmd) {
 	enable(pmenu->mpkgl);
@@ -980,7 +980,7 @@ static void popupact(control m)
 
 /* Package management menu is common to all R windows */
 
-int RguiPackageMenu(PkgMenuItems pmenu)
+attribute_hidden int RguiPackageMenu(PkgMenuItems pmenu)
 {
     MCHECK(newmenu(G_("Packages")));
     MCHECK(pmenu->mpkgl = newmenuitem(G_("Load package..."), 0, menupkgload));
@@ -1014,7 +1014,7 @@ static void CheckForManuals(void)
 /* Help functions common to all R windows.
    These should be appended to each context-specific help menu */
 
-int RguiCommonHelp(menu m, HelpMenuItems hmenu)
+attribute_hidden int RguiCommonHelp(menu m, HelpMenuItems hmenu)
 {
     addto(m);
 

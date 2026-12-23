@@ -102,7 +102,7 @@ most one dot' rule.
 BDR 2006-02-15, 2006-02-24
 
 
-5) Rdll.hide
+5) Entry points exported from R.dll only for use on Windows
 
 AllDevicesKilled
 RConsole

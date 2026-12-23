@@ -40,6 +40,7 @@
 #include "consolestructs.h"
 #include "rui.h"
 #include <Startup.h> /* for CharacterMode */
+#include <R_ext/Visibility.h>
 
 #define CE_UTF8 1
 extern size_t Rf_utf8towcs(wchar_t *wc, const char *s, size_t n);
@@ -154,7 +155,7 @@ static void delpager(control m)
     freeConsoleData(getdata(m));
 }
 
-void pagerbclose(control m)
+attribute_hidden void pagerbclose(control m)
 {
     show(RConsole);
     if (!pagerMultiple) {
@@ -559,7 +560,7 @@ static pager newpagerNwin(const char *wtitle,
     return c;
 }
 
-pager newpager(const char *title,
+attribute_hidden pager newpager(const char *title,
 	       const char *filename, int enc,
 	       const char *header, int deleteonexit)
 {

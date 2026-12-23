@@ -136,8 +136,8 @@ typedef enum { RPE_CPU, RPE_ELAPSED } rpe_type;    /* profiling event, CPU time 
 static rpe_type R_Profiling_Event;
 
 #ifdef Win32
-HANDLE MainThread;
-HANDLE ProfileEvent;
+attribute_hidden HANDLE MainThread;
+attribute_hidden HANDLE ProfileEvent;
 #else
 # ifdef HAVE_PTHREAD
 typedef struct {

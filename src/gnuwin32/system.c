@@ -76,13 +76,13 @@ void editorcleanall(void);                  /* from editor.c */
 int Rwin_graphicsx = -25, Rwin_graphicsy = 0;
 
 extern SA_TYPE SaveAction; /* from ../main/startup.c */
-Rboolean DebugMenuitem = FALSE;  /* exported for rui.c */
+attribute_hidden Rboolean DebugMenuitem = FALSE;  /* exported for rui.c */
 static FILE *ifp = NULL;
 static char *ifile = NULL;
 
 UImode  CharacterMode = RGui; /* some compilers want initialized for export */
 int EmitEmbeddedUTF8 = FALSE;
-int ConsoleAcceptCmd;
+attribute_hidden int ConsoleAcceptCmd;
 Rboolean set_workspace_name(const char *fn); /* ../main/startup.c */
 
 /* used to avoid some flashing during cleaning up */
@@ -282,9 +282,9 @@ void R_WriteConsoleEx(const char *buf, int len, int otype)
 
 
 /*1: from GUI console */
-int R_is_running = 0;
+attribute_hidden int R_is_running = 0;
 
-void Rconsolesetwidth(int cols)
+attribute_hidden void Rconsolesetwidth(int cols)
 {
     if(R_is_running && setWidthOnResize)
 	R_SetOptionWidth(cols);
@@ -689,7 +689,7 @@ static void Rstd_CleanUp(SA_TYPE saveact, int status, int runLast)
 extern FILE *R_wfopen(const wchar_t *filename, const wchar_t *mode);
 extern size_t Rf_utf8towcs(wchar_t *wc, const char *s, size_t n);
 
-int R_ShowFiles(int nfile, const char **file, const char **headers,
+attribute_hidden int R_ShowFiles(int nfile, const char **file, const char **headers,
 		const char *wtitle, Rboolean del, const char *pager)
 {
     int   i, ll;
@@ -847,7 +847,7 @@ extern void freeRHOME(char *), freeRUser(char *);
 extern void R_putenv_path_cpy(char *, char *, int);
 void R_setStartTime(void);
 
-void R_DefCallbacks(Rstart Rp, int RstartVersion)
+attribute_hidden void R_DefCallbacks(Rstart Rp, int RstartVersion)
 {
     Rp->ReadConsole = NULL;
     Rp->WriteConsole = NULL;
@@ -866,7 +866,7 @@ void R_DefCallbacks(Rstart Rp, int RstartVersion)
     }
 }
 
-void R_SetWin32(Rstart Rp)
+attribute_hidden void R_SetWin32(Rstart Rp)
 {
     int dummy = 0; /* -Wmaybe-uninitialized */
 
@@ -1023,7 +1023,7 @@ static void env_command_line(int *pac, char **argv)
     *pac = newac;
 }
 
-char *PrintUsage(void)
+attribute_hidden char *PrintUsage(void)
 {
     static char msg[5000];
     char msg0[] =
@@ -1427,13 +1427,13 @@ void saveConsoleTitle(void)
  * This function returns 16,777,216 based on
  * https://blogs.technet.microsoft.com/markrussinovich/2009/09/29/pushing-the-limits-of-windows-handles
  */
-int R_GetFDLimit(void)
+attribute_hidden int R_GetFDLimit(void)
 {
     long limit = 16L*1024L*1024L;
     return (limit > INT_MAX) ? INT_MAX : limit;
 }
 
-int R_EnsureFDLimit(int desired)
+attribute_hidden int R_EnsureFDLimit(int desired)
 {
     long limit = 16L*1024L*1024L;
     return (desired <= limit) ? desired : (int)limit;

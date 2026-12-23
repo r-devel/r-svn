@@ -173,7 +173,7 @@ gen_tempname (char *tmpl)
    they are replaced with a string that makes the filename unique.
    The directory is created, mode 700, and its name is returned.
    (This function comes from OpenBSD.) */
-char *
+attribute_hidden char *
 mkdtemp (char *Template)
 #ifdef __cplusplus
 	throw()

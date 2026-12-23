@@ -63,6 +63,14 @@
 # define attribute_hidden
 #endif
 
+/* For an entry point which only the Windows code of a package or of a
+   front-end uses from outside R.dll: hidden on other platforms. */
+#ifdef Win32
+# define attribute_hidden_except_win32
+#else
+# define attribute_hidden_except_win32 attribute_hidden
+#endif
+
 #ifdef __MAIN__
 # define extern0 attribute_hidden
 #else

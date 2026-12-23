@@ -72,7 +72,7 @@ static EditorData neweditordata (int file)
     return p;
 }
 
-void deleditordata(EditorData p)
+attribute_hidden void deleditordata(EditorData p)
 {
     if (p->stealconsole)
 	fix_editor_up = FALSE;
@@ -411,7 +411,7 @@ static void textboxdel(textbox t)
     deleditordata(p);
 }
 
-int editorchecksave(editor c)
+attribute_hidden int editorchecksave(editor c)
 {
     textbox t = getdata(c);
     EditorData p = getdata(t);
@@ -449,7 +449,7 @@ static void menueditorclose(control m)
 
 /* Called when exiting Rgui, check if any open editors need saving */
 
-void editorcleanall(void)
+attribute_hidden void editorcleanall(void)
 {
     int i;
     for (i = neditors-1;  i >= 0; --i) {
@@ -466,7 +466,7 @@ static void editornew(void)
     Rgui_Edit("", CE_NATIVE, "", 0);
 }
 
-void menueditornew(control m)
+attribute_hidden void menueditornew(control m)
 {
     editornew();
 }
@@ -496,7 +496,7 @@ static void editoropen(const char *default_name)
     } else show(RConsole);
 }
 
-void menueditoropen(control m)
+attribute_hidden void menueditoropen(control m)
 {
     editor c = getdata(m);
     /* It really is not clear what is meant here: seems to assume an
@@ -923,7 +923,7 @@ static editor neweditor(void)
 
 /* Change the font used in all running editors */
 
-void editorsetfont(font f)
+attribute_hidden void editorsetfont(font f)
 {
     int i, ismod;
     textbox t;
@@ -952,7 +952,7 @@ static void eventloop(editor c)
 
 #include <unistd.h>
 
-int Rgui_Edit(const char *filename, int enc, const char *title,
+attribute_hidden int Rgui_Edit(const char *filename, int enc, const char *title,
 	      int modal)
 {
     editor c;
