@@ -1,4 +1,4 @@
-MKHIDE = ../mkhide.awk
+MKHIDE = ../mkhide.exe
 include ../MkRules
 
 CPPFLAGS=-DWin32 -I. -I../../include

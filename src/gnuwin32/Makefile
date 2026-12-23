@@ -169,7 +169,10 @@ INTL_EXPORTS = libintl_dcgettext libintl_dgettext libintl_dngettext \
 EXPORTABLE = ($(NM) $(EXPORTOBJS) | $(SED) -n $(SYMPAT); \
   printf ' %s\n' $(INTL_EXPORTS)) | LC_COLLATE=C $(SORT) | uniq $(NM_FILTER)
 
-Rdll.hide: $(OBJS) $(MAINLIBS) getline/gl.a
+mkhide.exe: mkhide.c
+	$(CC) -O2 -Wall -pedantic $(CSTD) $< -o $@
+
+Rdll.hide: $(OBJS) $(MAINLIBS) getline/gl.a mkhide.exe
 	@$(MK) -C ../main -f Makefile.win hides
 	@$(MK) -C ../appl -f Makefile.win hides
 	@$(MK) -C ../nmath -f Makefile.win hides
@@ -270,7 +273,7 @@ cleaninstaller:
 clean0: cleanwin0
 	@$(MAKE) -C ../library -f Makefile.win clean
 	$(RM) -f ../*/*.o ../*/*.a *.a ../*/*.d ../*/Makedeps fixed/fixdesc
-	$(RM) -f ../*/*.hide getline/*.hide *.hide
+	$(RM) -f ../*/*.hide getline/*.hide *.hide mkhide.exe
 	@for d in $(EXTRA_DIRS); do \
 	  $(MAKE) -C ../extra/$${d} -f Makefile.win clean; \
 	done
