@@ -175,9 +175,10 @@ static int countFilenamesW(const wchar_t *list)
 
 static SEXP mkCharUTF8(const wchar_t *wc)
 {
-    size_t needed = wcstoutf8(NULL, wc, (size_t)INT_MAX + 2) + 1;
-    char *s = R_alloc(needed, 1);
-    wcstoutf8(s, wc, needed);
+    int needed = WideCharToMultiByte(CP_UTF8, 0, wc, -1, NULL, 0, NULL, NULL);
+    char *s = R_alloc(needed + 1, 1);
+    int used = WideCharToMultiByte(CP_UTF8, 0, wc, -1, s, needed, NULL, NULL);
+    s[used] = '\0';
     return mkCharCE(s, CE_UTF8);
 }
 

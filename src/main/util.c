@@ -1589,7 +1589,7 @@ static size_t Rwcrtomb32(char *s, R_wchar_t cvalue, size_t n)
    null.  If the buffer is not big enough, the result is truncated but
    still null-terminated
 */
-attribute_hidden_except_win32 // used in utils
+attribute_hidden // but used in windlgs
 size_t wcstoutf8(char *s, const wchar_t *wc, size_t n)
 {
     size_t m, res = 0;

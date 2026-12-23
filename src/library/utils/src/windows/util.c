@@ -260,7 +260,9 @@ SEXP readClipboard(SEXP sformat, SEXP sraw)
 		n = wcslen(wpc);
 		char text[4*n+1];  
 		R_CheckStack();
-		wcstoutf8(text, wpc, sizeof(text));
+		if (!WideCharToMultiByte(CP_UTF8, 0, wpc, -1, text, sizeof(text),
+					 NULL, NULL))
+		    text[0] = '\0';
 		if(!strIsASCII(text)) ienc = CE_UTF8;
 		ans = splitClipboardText(text, ienc);
 	    } else if (format == CF_TEXT || format == CF_OEMTEXT || format == CF_DIF) {

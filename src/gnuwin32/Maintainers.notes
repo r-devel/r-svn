@@ -156,7 +156,6 @@ consolefn
 freeConsoleData
 freemenuitems
 lzma_crc64
-orderVector1
 wgl_histadd etc
 
 for utils
