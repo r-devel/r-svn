@@ -1963,31 +1963,30 @@ static int translateToUTF8(const char *ans, R_StringBuffer *cbuff,
     void **cache = (ttype == NT_FROM_LATIN1) ?
 	&latin1_utf8_obj : &native_utf8_obj;
     void *obj = *cache;
-    const char *inbuf;
+    const char *inbuf, *from = "";
     char *outbuf;
     size_t inb, outb, res;
     bool failed = false;
 
-    if (!obj) {
-	const char *from = "";
-	if (ttype == NT_FROM_LATIN1)
+    if (obj) goto have_obj;
+    if (ttype == NT_FROM_LATIN1)
 #ifdef HAVE_ICONV_CP1252
-	    from = "CP1252";
+	from = "CP1252";
 #else
-	    from = "latin1";
+	from = "latin1";
 #endif
-	/* else (ttype == NT_FROM_NATIVE) */
-	obj = Riconv_open("UTF-8", from);
-	if(obj == (void *)(-1))
+    /* else (ttype == NT_FROM_NATIVE) */
+    obj = Riconv_open("UTF-8", from);
+    if(obj == (void *)(-1))
 #ifdef Win32
-	    error(_("unsupported conversion from '%s' in codepage %d"),
-		  from, localeCP);
+	error(_("unsupported conversion from '%s' in codepage %d"),
+	      from, localeCP);
 #else
-	    error(_("unsupported conversion from '%s' to '%s'"),
-		  from, "UTF-8");
+	error(_("unsupported conversion from '%s' to '%s'"),
+	      from, "UTF-8");
 #endif
-	*cache = obj;
-    }
+    *cache = obj;
+have_obj:
     R_AllocStringBuffer(0, cbuff);
 top_of_loop:
     inbuf = ans; inb = strlen(inbuf);
