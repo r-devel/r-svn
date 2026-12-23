@@ -4861,7 +4861,7 @@ R_DLL_EXPORT /*attribute_hidden*/ int  (IS_CACHED)(SEXP x) { return IS_CACHED(CH
 
 #ifndef R_MEMORY_PROFILING
 
-NORET SEXP do_Rprofmem(SEXP args)
+NORET R_DLL_EXPORT SEXP do_Rprofmem(SEXP args)
 {
     error(_("memory profiling is not available on this system"));
 }

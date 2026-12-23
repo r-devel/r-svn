@@ -1201,7 +1201,7 @@ void F77_SUB(realp0) (const char *label, int *nchar, float *data, int *ndata)
 NORET R_DLL_EXPORT void F77_SUB(xerbla)(const char *srname, int *info,
 			    const FC_LEN_T srname_len)
 #else
-NORET void F77_SUB(xerbla)(const char *srname, int *info)
+NORET R_DLL_EXPORT void F77_SUB(xerbla)(const char *srname, int *info)
 #endif
 {
    /* srname is not null-terminated.  It will be 6 characters for

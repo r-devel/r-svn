@@ -916,7 +916,7 @@ R_DLL_EXPORT SEXP do_Rprof(SEXP args)
     return R_NilValue;
 }
 #else /* not R_PROFILING */
-SEXP do_Rprof(SEXP args)
+R_DLL_EXPORT SEXP do_Rprof(SEXP args)
 {
     error(_("R profiling is not available on this system"));
     return R_NilValue;		/* -Wall */
