@@ -1238,10 +1238,10 @@ static void menureplace(control m)
    top-level call.  PrintWarnings() is not an entry point of R.dll. */
 static void printCollectedWarnings(void)
 {
-    SEXP call = PROTECT(lang2(install(".Internal"),
-			      lang1(install("printWarnings"))));
+    SEXP fun = PROTECT(lang1(install("printWarnings")));
+    SEXP call = PROTECT(lang2(install(".Internal"), fun));
     eval(call, R_BaseEnv);
-    UNPROTECT(1);
+    UNPROTECT(2);
 }
 
 static void menunext(control m)

@@ -181,10 +181,10 @@ SEXP mkCharUTF8(const wchar_t *wc)
     SEXP x = PROTECT(allocVector(RAWSXP, nbytes));
     memcpy(RAW(x), wc, nbytes);
 
-    SEXP call = PROTECT(lang2(install(".Internal"),
-			      lang2(install("wcharToUtf8"), x)));
+    SEXP fun = PROTECT(lang2(install("wcharToUtf8"), x));
+    SEXP call = PROTECT(lang2(install(".Internal"), fun));
     SEXP ans = eval(call, R_BaseEnv);
-    UNPROTECT(2);
+    UNPROTECT(3);
     return STRING_ELT(ans, 0);
 }
 
