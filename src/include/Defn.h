@@ -242,7 +242,7 @@ typedef union { VECTOR_SEXPREC s; double align; } SEXPREC_ALIGN;
 #define ALTREP(x)       ((x)->sxpinfo.alt)
 #define SETALTREP(x, v) (((x)->sxpinfo.alt) = (v))
 #define SETSCALAR(x, v) (((x)->sxpinfo.scalar) = (v))
-#define ANY_ATTRIB(x) (ATTRIB(x) != R_NilValue)
+#define ANY_ATTRIB(x) (ATTRIB(x) != R_NilValue && TYPEOF(x) != CHARSXP)
 
 #if defined(COMPUTE_REFCNT_VALUES)
 # define REFCNT(x) ((x)->sxpinfo.named)
@@ -967,7 +967,10 @@ int IS_CACHED(SEXP x);
 
 /* macros and declarations for managing CHARSXP cache */
 # define CXHEAD(x) (x)
+SEXP (CXTAIL)(SEXP x);
+#ifdef USE_RINTERNALS
 # define CXTAIL(x) ATTRIB(x)
+#endif
 SEXP (SET_CXTAIL)(SEXP x, SEXP y);
 
 #include "Errormsg.h"

@@ -766,7 +766,7 @@ attribute_hidden SEXP do_subset_dflt(SEXP call, SEXP op, SEXP args, SEXP rho)
     else if (cddrArgs != R_NilValue && CDR(cddrArgs) == R_NilValue &&
 	     TAG(cdrArgs) == R_NilValue && TAG(cddrArgs) == R_NilValue) {
 	/* two indices, not named */
-	SEXP attr = ATTRIB(x);
+	SEXP attr = TYPEOF(x) == CHARSXP ? R_NilValue : ATTRIB(x);
 	if (TAG(attr) == R_DimSymbol && CDR(attr) == R_NilValue) {
 	    /* only attribute of x is 'dim' */
 	    SEXP dim = CAR(attr);

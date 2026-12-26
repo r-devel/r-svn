@@ -220,6 +220,8 @@ static SEXP duplicate_child(SEXP s, Rboolean deep) {
    inlining, but probably not worth while until it starts showing up
    significantly in profiling. Based on code from Michael Lawrence. */
 attribute_hidden Rboolean R_cycle_detected(SEXP s, SEXP child) {
+    if (TYPEOF(child) == CHARSXP)
+	return FALSE;
     if (s == child) {
 	switch (TYPEOF(child)) {
 	case NILSXP:
