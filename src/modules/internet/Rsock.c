@@ -26,6 +26,7 @@
 #endif
 
 extern void R_ProcessEvents(void);
+extern double Rf_currentTime(void);
 #ifdef Win32
 #define R_SelectEx(n,rfd,wrd,efd,tv,ih) select(n,rfd,wrd,efd,tv)
 #endif
@@ -269,7 +270,7 @@ static int R_SocketWait(int sockfd, int write, int timeout)
 	    /* was one of the extras */
 	    InputHandler *what;
 	    what = getSelectedHandler(R_InputHandlers, &rfd);
-	    if(what != NULL) what->handler((void*) NULL);
+	    if(what != NULL) what->handler(what->userData);
 	    continue;
 	}
 #endif
@@ -279,6 +280,15 @@ static int R_SocketWait(int sockfd, int write, int timeout)
     return 0;
 }
 
+/* seconds, rounded up to a whole microsecond */
+static void set_timeval_secs(struct timeval *tv, double secs)
+{
+    double usecs = ceil(1e6 * secs);
+
+    tv->tv_sec = (int)(usecs / 1e6);
+    tv->tv_usec = (int)(usecs - 1e6 * tv->tv_sec);
+}
+
 /**** FIXME: merge with R_SocketWait */
 /**** FIXME: add timeout argument instead of using global?? */
 int R_SocketWaitMultiple(int nsock, int *insockfd, int *ready, int *write,
@@ -286,24 +296,26 @@ int R_SocketWaitMultiple(int nsock, int *insockfd, int *ready, int *write,
 {
     fd_set rfd, wfd;
     struct timeval tv;
-    double used = 0.0;
+    /* The time used is measured: select() returns before its timeout
+       when an input handler has work to do. */
+    double start = Rf_currentTime();
     int nready = 0;
 
     while(1) {
 	int maxfd = 0, howmany, i;
+	double left = mytimeout - (Rf_currentTime() - start);
+
+	if (left < 0)
+	    left = 0;
 	R_ProcessEvents();
 #ifdef Unix
 	if(R_wait_usec > 0) {
-	    int delta;
-	    if (mytimeout < 0 || R_wait_usec * 1e-6 < mytimeout - used)
-		delta = R_wait_usec;
+	    if (mytimeout < 0 || R_wait_usec * 1e-6 < left)
+		set_timeval_secs(&tv, R_wait_usec * 1e-6);
 	    else
-		delta = (int)ceil(1e6 * (mytimeout - used));
-	    tv.tv_sec = delta / 1000000; // integer div
-	    tv.tv_usec = (suseconds_t)(delta - tv.tv_sec * 1000000);
+		set_timeval_secs(&tv, left);
 	} else if (mytimeout >= 0) {
-	    tv.tv_sec = (int)(mytimeout - used);
-	    tv.tv_usec = (int)ceil(1e6 * (mytimeout - used - tv.tv_sec));
+	    set_timeval_secs(&tv, left);
 	} else {  /* always poll occasionally--not really necessary */
 	    tv.tv_sec = 60;
 	    tv.tv_usec = 0;
@@ -313,8 +325,7 @@ int R_SocketWaitMultiple(int nsock, int *insockfd, int *ready, int *write,
 	tv.tv_usec = 2e5;
 #else
 	if (mytimeout >= 0) {
-	    tv.tv_sec = mytimeout - used;
-	    tv.tv_usec = ceil(1e6 * (mytimeout - used - tv.tv_sec));
+	    set_timeval_secs(&tv, left);
 	} else {  /* always poll occasionally--not really necessary */
 	    tv.tv_sec = 60;
 	    tv.tv_usec = 0;
@@ -342,17 +353,13 @@ int R_SocketWaitMultiple(int nsock, int *insockfd, int *ready, int *write,
 	    if(maxfd < insockfd[i]) maxfd = insockfd[i];
 	}
 
-	/* increment used value _before_ the select in case select
-	   modifies tv (as Linux does) */
-	used += tv.tv_sec + 1e-6 * tv.tv_usec;
-
 	howmany = R_SelectEx(maxfd+1, &rfd, &wfd, NULL, &tv, NULL);
 
 	if (R_socket_error(howmany)) {
 	    return -R_socket_errno();
 	}
 	if (howmany == 0) {
-	    if(mytimeout >= 0 && used >= mytimeout) {
+	    if(mytimeout >= 0 && Rf_currentTime() - start >= mytimeout) {
 		for (i = 0; i < nsock; i++)
 		    ready[i] = 0; /* FALSE */
 		return 0;
@@ -360,6 +367,7 @@ int R_SocketWaitMultiple(int nsock, int *insockfd, int *ready, int *write,
 	    continue;
 	}
 
+	nready = 0;
 	for (i = 0; i < nsock; i++)
 	    if ((!write[i] && FD_ISSET(insockfd[i], &rfd)) ||
 		(write[i] && FD_ISSET(insockfd[i], &wfd))) {
@@ -373,11 +381,14 @@ int R_SocketWaitMultiple(int nsock, int *insockfd, int *ready, int *write,
 	    /* one of the extras is ready */
 	    InputHandler *what;
 	    what = getSelectedHandler(R_InputHandlers, &rfd);
-	    if(what != NULL) what->handler((void*) NULL);
-	    continue;
+	    if(what != NULL) what->handler(what->userData);
+	    /* a handler that stays ready must not extend the wait */
+	    if(nready == 0 &&
+	       !(mytimeout >= 0 && Rf_currentTime() - start >= mytimeout))
+		continue;
 	}
 #endif
-	/* some sockets are ready */
+	/* some sockets are ready, or the time is up */
 	break;
     }
     return nready;
@@ -501,7 +512,7 @@ int R_SockConnect(int port, char *host, int timeout)
 	} else { /* some other handler needed */
 	    InputHandler *what;
 	    what = getSelectedHandler(R_InputHandlers, &rfd);
-	    if(what != NULL) what->handler((void*) NULL);
+	    if(what != NULL) what->handler(what->userData);
 	    continue;
 #endif
 	}
@@ -645,7 +656,7 @@ int R_SockListen(int sockp, char *buf, int len, int timeout)
 	    /* was one of the extras */
 	    InputHandler *what;
 	    what = getSelectedHandler(R_InputHandlers, &rfd);
-	    if(what != NULL) what->handler((void*) NULL);
+	    if(what != NULL) what->handler(what->userData);
 	    continue;
 #endif
 	}
