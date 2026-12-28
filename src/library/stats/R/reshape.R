@@ -244,7 +244,8 @@ reshape <-
                        times <- seq_len(ntimes)
                    else if (length(times) != ntimes)
                        stop("length of 'varying' must be the product of length of 'v.names' and length of 'times'")
-                   varying <- split(varying, rep(v.names, ntimes))
+                   groups <- factor(v.names, levels = unique(v.names))
+                   varying <- split(varying, rep(groups, ntimes))
                    attr(varying, "v.names") <- v.names
                    attr(varying, "times") <- times
                }
