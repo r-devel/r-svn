@@ -657,6 +657,21 @@ local({
 ## read the first element of the empty vector, giving Inf or a segfault, in R <= 4.6.2
 
 
+## parseLatex() of a verbatim environment that is never closed
+local({
+    for(x in c("\\begin{verbatim}", "\\begin{verbatim}\n",
+               "a\n\\begin{verbatim}b\\end{verbati")) {
+        E <- tryCid(tools::parseLatex(x))
+        stopifnot(inherits(E, "error"),
+                  grepl("END_OF_INPUT", conditionMessage(E), fixed = TRUE))
+    }
+    closed <- "\\begin{verbatim}a\\end{b}\n\\end{verbatim}"
+    stopifnot(identical(tools::deparseLatex(tools::parseLatex(closed)), closed))
+})
+## read empty verbatim text at the end of the input forever, until memory was
+## exhausted, in R <= 4.6.2
+
+
 ## non-central qt() for p below pnorm(-ncp), where the computed pt() jumps at 0
 local({
     q <- suppressWarnings(c(qt(1e-20, df = 1000, ncp = 9),
