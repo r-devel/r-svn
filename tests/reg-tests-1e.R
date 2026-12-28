@@ -5090,7 +5090,7 @@ for(port in c(65536L, 1e9L, NA_integer_, -1L)) {
 }
 close(socketConnection(port = 65535L, open = ""))
 ## used the low 16 bits of the port; socketConnection() then wrote its
-## description past the end of the buffer for ports above 99999, in R <= 4.6.2
+## description past the end of the buffer for ports above 999999, in R <= 4.6.2
 
 
 
