@@ -47,7 +47,7 @@ ssize_t Sock_write(int fd, const void *buf, size_t nbytes, Sock_error_t perr);
 # include<winsock2.h>
 #endif
 
-SOCKET R_new_socket(void);
+void R_socket_no_inherit(SOCKET s);
 int R_close_socket(SOCKET s);
 int R_invalid_socket(SOCKET s);
 int R_socket_error(int s);

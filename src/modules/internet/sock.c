@@ -220,25 +220,26 @@ int Sock_init(void)
     return 0;
 }
 
+/* Keep a connected socket out of child processes, including those run
+   via system(): an inherited one stays open for the peer after it is
+   closed here.  Sock_open() does this for the listening socket. */
+void R_socket_no_inherit(SOCKET sock)
+{
 #if defined(HAVE_FCNTL_H) && defined(HAVE_UNISTD_H) && !defined(Win32)
-static int set_cloexec(int fd)
-{
-    int status = fcntl(fd, F_GETFD, 0);
+    int flags = fcntl(sock, F_GETFD, 0);
 
-    if (status != -1)
-	status = fcntl(fd, F_SETFD, status | FD_CLOEXEC);
-    return status == -1 ? -1 : 0;
-}
+    if (flags != -1)
+	fcntl(sock, F_SETFD, flags | FD_CLOEXEC);
+#elif defined(Win32)
+    SetHandleInformation((HANDLE)(uintptr_t)sock, HANDLE_FLAG_INHERIT, 0);
 #endif
+}
 
-/* Create a TCP socket that child processes, including those run via
-   system(), do not inherit.  An inherited listening socket keeps the port
-   in use, and an inherited connection stays open for the peer after it is
-   closed here.  Sockets returned by accept() need the same treatment on
-   Unix; on Windows they take the setting of the listening socket. */
-SOCKET R_new_socket(void)
+/* open a socket for listening */
+int Sock_open(Sock_port_t port, int blocking, Sock_error_t perr)
 {
-    SOCKET sock;
+    SOCKET sock, status;
+    struct sockaddr_in server;
 #ifdef Win32
     static int use_no_handle_inherit = 1;
 
@@ -256,36 +257,11 @@ SOCKET R_new_socket(void)
 	    sock = socket(AF_INET, SOCK_STREAM, 0);
 	}
     } else
-	sock = socket(AF_INET, SOCK_STREAM, 0);
-
-    if (!use_no_handle_inherit && !R_invalid_socket(sock))
-	/* Clearing the flag after WSASocket does not work with non-IFS LSPs
-	   where "sock" is just a proxy for a real socket, hence we use
-	   WSASocket with WSA_FLAG_NO_HANDLE_INHERIT when supported. */
-	SetHandleInformation((HANDLE)(uintptr_t)sock,
-	                     HANDLE_FLAG_INHERIT, 0);
+	    sock = socket(AF_INET, SOCK_STREAM, 0);
 #else
     sock = socket(AF_INET, SOCK_STREAM, 0);
-
-# if defined(HAVE_FCNTL_H) && defined(HAVE_UNISTD_H)
-    if (!R_invalid_socket(sock) && set_cloexec(sock)) {
-	int err = errno;
-	close(sock);
-	errno = err;
-	return -1;
-    }
-# endif
 #endif
-    return sock;
-}
 
-/* open a socket for listening */
-int Sock_open(Sock_port_t port, int blocking, Sock_error_t perr)
-{
-    SOCKET sock, status;
-    struct sockaddr_in server;
-
-    sock = R_new_socket();
     if (R_invalid_socket(sock)) 
 	return Sock_error(perr, R_socket_errno(), 0);
 
@@ -346,6 +322,26 @@ int Sock_open(Sock_port_t port, int blocking, Sock_error_t perr)
     }
 #endif
 
+#if defined(HAVE_FCNTL_H) && defined(HAVE_UNISTD_H) && !defined(Win32)
+    /* Set FD_CLOEXEC so that child processes, including those run via system(),
+       do not inherit the listening socket, thus blocking the port. */
+    if ((status = fcntl(sock, F_GETFD, 0)) != -1) {
+	status |= FD_CLOEXEC;
+	status = fcntl(sock, F_SETFD, status);
+    }
+    if (status == -1) {
+	close(sock);
+	return Sock_error(perr, errno, 0);
+    }
+#elif defined(Win32)
+    if (!use_no_handle_inherit) 
+	/* Clearing the flag after WSASocket does not work with non-IFS LSPs
+	   where "sock" is just a proxy for a real socket, hence we use
+	   WSASocket with WSA_FLAG_NO_HANDLE_INHERIT when supported. */
+	SetHandleInformation((HANDLE)(uintptr_t)sock,
+	                     HANDLE_FLAG_INHERIT, 0);
+#endif
+
     status = bind(sock, (struct sockaddr *)&server, sizeof(server));
     if (R_socket_error(status)) {
 	R_close_socket(sock);
@@ -374,14 +370,7 @@ int Sock_listen(int fd, char *cname, int buflen, Sock_error_t perr)
     while (R_invalid_socket_eintr(retval));
     if (R_invalid_socket(retval))
 	return Sock_error(perr, R_socket_errno(), 0);
-
-#if defined(HAVE_FCNTL_H) && defined(HAVE_UNISTD_H) && !defined(Win32)
-    if (set_cloexec(retval)) {
-	int err = errno;
-	close(retval);
-	return Sock_error(perr, err, 0);
-    }
-#endif
+    R_socket_no_inherit(retval);
 
     if (cname != NULL && buflen > 0) {
 	size_t nlen;
@@ -414,9 +403,10 @@ int Sock_connect(Sock_port_t port, char *sname, Sock_error_t perr)
 	return Sock_error(perr, R_socket_errno(), h_errno);
 #endif
 
-    sock = R_new_socket();
+    sock = socket(AF_INET, SOCK_STREAM, 0);
     if (R_invalid_socket(sock))
 	return Sock_error(perr, R_socket_errno(), 0);
+    R_socket_no_inherit(sock);
 
     memcpy((char *)&server.sin_addr, hp->h_addr_list[0], hp->h_length);
     server.sin_port = htons((short)port);
