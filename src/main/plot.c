@@ -133,6 +133,8 @@ SEXP CreateAtVector(double axp[], const double usr[], int nint, Rboolean logflag
 	case 1: /* large range:	1	 * 10^k */
 	{
 	    i = (int)(floor(log10(axp[1])) - ceil(log10(axp[0])) + 0.25);
+	    if (nint < 1) /* a divisor below; also NA_INTEGER */
+		error("log - axis(), 'at' creation: invalid nint = %d", nint);
 	    // want nint intervals, i.e. typically nint+1 breaks :
 	    int ne = i / nint;
 	    /* for nint breaks, i.e. typically nint-1 intervals, would be
