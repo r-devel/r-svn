@@ -81,12 +81,7 @@ void init_con(Rconnection new, const char *description, int enc,
 	      const char * const mode);
 Rconnection R_newurl(const char *description, const char * const mode,
 		     SEXP headers, int type);
-/* a TCP port number: also false for NA_INTEGER, which is negative */
-static R_INLINE int isValidPort(int port)
-{
-    return port >= 0 && port <= 65535;
-}
-
+void checkValidPort(int port);
 Rconnection R_newsock(const char *host, int port, int server, int serverfd, const char * const mode, int timeout, int options);
 Rconnection in_R_newsock(const char *host, int port, int server, int serverfd, const char *const mode, int timeout, int options);
 Rconnection R_newservsock(int port);
