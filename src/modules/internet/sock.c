@@ -169,6 +169,23 @@ int R_set_nodelay(SOCKET s)
     return setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (char *) &val, sizeof(val));
 }
 
+/* Keep a connected socket out of child processes, including those run
+   via system(): an inherited one stays open for the peer after it is
+   closed here.  Sock_open() does this for the listening socket. */
+int R_set_cloexec(SOCKET s)
+{
+    int status = 0;
+
+#ifdef Win32
+    if (!SetHandleInformation((HANDLE)(uintptr_t)s, HANDLE_FLAG_INHERIT, 0))
+	status = -1;
+#elif defined(HAVE_FCNTL_H) && defined(HAVE_UNISTD_H)
+    if ((status = fcntl(s, F_GETFD, 0)) != -1)
+	status = fcntl(s, F_SETFD, status | FD_CLOEXEC);
+#endif
+    return status == -1 ? -1 : 0;
+}
+
 #if defined(__hpux)
    extern int h_errno; /* HP-UX 9.05 forgets to declare this in netdb.h */
 #endif
@@ -218,21 +235,6 @@ int Sock_init(void)
     }
 #endif
     return 0;
-}
-
-/* Keep a connected socket out of child processes, including those run
-   via system(): an inherited one stays open for the peer after it is
-   closed here.  Sock_open() does this for the listening socket. */
-void R_socket_no_inherit(SOCKET sock)
-{
-#if defined(HAVE_FCNTL_H) && defined(HAVE_UNISTD_H) && !defined(Win32)
-    int flags = fcntl(sock, F_GETFD, 0);
-
-    if (flags != -1)
-	fcntl(sock, F_SETFD, flags | FD_CLOEXEC);
-#elif defined(Win32)
-    SetHandleInformation((HANDLE)(uintptr_t)sock, HANDLE_FLAG_INHERIT, 0);
-#endif
 }
 
 /* open a socket for listening */
@@ -370,7 +372,7 @@ int Sock_listen(int fd, char *cname, int buflen, Sock_error_t perr)
     while (R_invalid_socket_eintr(retval));
     if (R_invalid_socket(retval))
 	return Sock_error(perr, R_socket_errno(), 0);
-    R_socket_no_inherit(retval);
+    R_set_cloexec(retval);
 
     if (cname != NULL && buflen > 0) {
 	size_t nlen;
@@ -406,7 +408,7 @@ int Sock_connect(Sock_port_t port, char *sname, Sock_error_t perr)
     sock = socket(AF_INET, SOCK_STREAM, 0);
     if (R_invalid_socket(sock))
 	return Sock_error(perr, R_socket_errno(), 0);
-    R_socket_no_inherit(sock);
+    R_set_cloexec(sock);
 
     memcpy((char *)&server.sin_addr, hp->h_addr_list[0], hp->h_length);
     server.sin_port = htons((short)port);
