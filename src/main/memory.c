@@ -3910,8 +3910,11 @@ DL_FUNC R_ExternalPtrAddrFn(SEXP s)
    implement the write barrier. */
 
 /* General Cons Cell Attributes */
-SEXP (ATTRIB)(SEXP x) { return CHK(ATTRIB(CHK(x))); }
-int (ANY_ATTRIB)(SEXP x) { return ANY_ATTRIB(CHK(x)); }
+SEXP (ATTRIB)(SEXP x) {
+    x = CHK(x);
+    return TYPEOF(x) == CHARSXP ? R_NilValue : CHK(ATTRIB(x));
+}
+int (ANY_ATTRIB)(SEXP x) { x = CHK(x); return ANY_ATTRIB(x); }
 int (OBJECT)(SEXP x) { return OBJECT(CHK(x)); }
 int (TYPEOF)(SEXP x) { return TYPEOF(CHK(x)); }
 //attribute_hidden
@@ -3953,6 +3956,8 @@ attribute_hidden
 void (MARK_ASSIGNMENT_CALL)(SEXP x) { MARK_ASSIGNMENT_CALL(CHK(x)); }
 
 void (SET_ATTRIB)(SEXP x, SEXP v) {
+    if (TYPEOF(CHK(x)) == CHARSXP)
+	error("cannot set attributes on a CHARSXP");
     if(TYPEOF(v) != LISTSXP && TYPEOF(v) != NILSXP)
 	error("value of 'SET_ATTRIB' must be a pairlist or NULL, not a '%s'",
 	      R_typeToChar(v));
@@ -3973,18 +3978,24 @@ void (SET_RTRACE)(SEXP x, int v) { SET_RTRACE(CHK(x), v); }
 //attribute_hidden
 int (SETLEVELS)(SEXP x, int v) { return SETLEVELS(CHK(x), v); }
 void DUPLICATE_ATTRIB(SEXP to, SEXP from) {
-    SET_ATTRIB(CHK(to), duplicate(CHK(ATTRIB(CHK(from)))));
+    from = CHK(from);
+    SEXP a = TYPEOF(from) == CHARSXP ? R_NilValue : CHK(ATTRIB(from));
+    SET_ATTRIB(CHK(to), duplicate(a));
     SET_OBJECT(CHK(to), OBJECT(from));
     IS_S4_OBJECT(from) ?  SET_S4_OBJECT(to) : UNSET_S4_OBJECT(to);
 }
 void SHALLOW_DUPLICATE_ATTRIB(SEXP to, SEXP from) {
-    SET_ATTRIB(CHK(to), shallow_duplicate(CHK(ATTRIB(CHK(from)))));
+    from = CHK(from);
+    SEXP a = TYPEOF(from) == CHARSXP ? R_NilValue : CHK(ATTRIB(from));
+    SET_ATTRIB(CHK(to), shallow_duplicate(a));
     SET_OBJECT(CHK(to), OBJECT(from));
     IS_S4_OBJECT(from) ?  SET_S4_OBJECT(to) : UNSET_S4_OBJECT(to);
 }
 void CLEAR_ATTRIB(SEXP x)
 {
-    SET_ATTRIB(CHK(x), R_NilValue);
+    x = CHK(x);
+    if (TYPEOF(x) == CHARSXP) return;
+    SET_ATTRIB(x, R_NilValue);
     SET_OBJECT(x, 0);
     UNSET_S4_OBJECT(x);
 }
@@ -4778,6 +4789,9 @@ attribute_hidden
 void (SET_HASHASH)(SEXP x, int v) { SET_HASHASH(CHK(x), v); }
 attribute_hidden
 void (SET_HASHVALUE)(SEXP x, int v) { SET_HASHVALUE(CHK(x), v); }
+
+attribute_hidden
+SEXP (CXTAIL)(SEXP x) { return CHK(ATTRIB(CHK(x))); }
 #endif
 
 attribute_hidden
