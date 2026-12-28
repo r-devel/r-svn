@@ -29,4 +29,34 @@ while(isIncomplete(incoming)) {
 close(incoming)
 stopifnot(identical(r, "hello")) # r was character(0) in error
 
+
+## Closing a socket connection while a child process is running
+if(.Platform$OS.type == "unix") {
+  sock <- NULL
+  for(p in round(runif(100, 27000, 28000))) {
+    sock <- tryCatch(serverSocket(p), error= function(e) NULL)
+    if (!is.null(sock)) break
+  }
+  stopifnot(!is.null(sock))
+  for(side in c("server", "client")) {
+    outgoing <- socketConnection("localhost", p)
+    incoming <- socketAccept(sock)
+    system("sleep 5 &")
+    if(side == "server") {
+      close(incoming)
+      peer <- outgoing
+    } else {
+      close(outgoing)
+      peer <- incoming
+    }
+    ## the end of file makes the peer readable
+    stopifnot(socketSelect(list(peer), timeout = 2),
+              length(readLines(peer, 1L)) == 0L)
+    close(peer)
+  }
+  close(sock)
+}
+## the child inherited the socket, which kept the connection open until
+## the child exited, in R <= 4.6.2
+
 proc.time()
