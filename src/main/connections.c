@@ -3972,7 +3972,7 @@ attribute_hidden SEXP do_sockconn(SEXP call, SEXP op, SEXP args, SEXP env)
 	host = translateCharFP(STRING_ELT(scmd, 0));
 	args = CDR(args);
 	port = asInteger(CAR(args));
-	if(port == NA_INTEGER || port < 0 || port > 65535)
+	if(!isValidPort(port))
 	    error(_("invalid '%s' argument"), "port");
 	args = CDR(args);
 	server = asLogical(CAR(args));
@@ -6983,7 +6983,7 @@ attribute_hidden SEXP do_serversocket(SEXP call, SEXP op, SEXP args, SEXP rho)
     checkArity(op, args);
 
     port = asInteger(CAR(args));
-    if(port == NA_INTEGER || port < 0 || port > 65535)
+    if(!isValidPort(port))
 	error(_("invalid '%s' argument"), "port");
 
     ncon = NextConnection();

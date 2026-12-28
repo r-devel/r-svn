@@ -141,7 +141,7 @@ SEXP Rsockconnect(SEXP sport, SEXP shost)
 {
     if (length(sport) != 1) error("invalid 'socket' argument");
     int port = asInteger(sport);
-    if (port == NA_INTEGER || port < 0 || port > 65535)
+    if (!isValidPort(port))
 	error(_("invalid '%s' argument"), "port");
     char *host[1];
     host[0] = (char *) translateCharFP(STRING_ELT(shost, 0));
@@ -195,7 +195,7 @@ SEXP Rsockopen(SEXP sport)
 {
     if (length(sport) != 1) error("invalid 'port' argument");
     int port = asInteger(sport);
-    if (port == NA_INTEGER || port < 0 || port > 65535)
+    if (!isValidPort(port))
 	error(_("invalid '%s' argument"), "port");
     if(!initialized) internet_Init();
     if(initialized > 0)
