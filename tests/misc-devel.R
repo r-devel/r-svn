@@ -41,7 +41,8 @@ if(.Platform$OS.type == "unix") {
   for(side in c("server", "client")) {
     outgoing <- socketConnection("localhost", p)
     incoming <- socketAccept(sock)
-    system("sleep 5 &")
+    ## Keep the child running until we close its input.
+    child <- pipe("cat >/dev/null", "w")
     if(side == "server") {
       close(incoming)
       peer <- outgoing
@@ -50,8 +51,9 @@ if(.Platform$OS.type == "unix") {
       peer <- incoming
     }
     ## the end of file makes the peer readable
-    stopifnot(socketSelect(list(peer), timeout = 2),
-              length(readLines(peer, 1L)) == 0L)
+    tryCatch(stopifnot(socketSelect(list(peer), timeout = 2),
+                       length(readLines(peer, 1L)) == 0L),
+             finally = close(child))
     close(peer)
   }
   close(sock)
