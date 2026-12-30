@@ -644,6 +644,23 @@ local({
 ## and x[[]] <- NULL deleted all elements, in R <= 4.6.2
 
 
+## ansari.test(conf.int = TRUE) with ties, when the exact test was asked for
+local({
+    x <- c(-1.6, -0.6, -0.3, 0.2, 0.2, 0.5, 0.7, 1.5)
+    y <- c(-2.9, -1.2, -0.3, 0.2, 0.8, 1.1, 1.6, 2.4, 3.2)
+    asymp <- stats::ansari.test(x, y, exact = FALSE, conf.int = TRUE)
+    for(exact in list(NULL, TRUE)) {
+        assertWarnV(stats::ansari.test(x, y, exact = exact, conf.int = TRUE))
+        r <- suppressWarnings(stats::ansari.test(x, y, exact = exact, conf.int = TRUE))
+        stopifnot(identical(r$conf.int, asymp$conf.int),
+                  identical(r$estimate, asymp$estimate),
+                  all.equal(r$conf.int[1:2], c(0.125, 1.875), tolerance = 1e-3))
+    }
+})
+## failed with "object 'cint' not found" in R <= 4.6.2: the samples are small,
+## so the exact test is also the default
+
+
 ## chol2inv() of a zero-length double vector -- PR#19372
 local({
     msg <- sprintf(gettext("'size' cannot exceed nrow(x) = %d", domain = "R"), 0L)
