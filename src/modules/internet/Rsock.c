@@ -403,9 +403,8 @@ int R_SockConnect(int port, char *host, int timeout)
     struct hostent *hp;
 
     check_init();
-    s = socket(PF_INET, SOCK_STREAM, IPPROTO_TCP);
+    s = R_new_client_socket(IPPROTO_TCP);
     if (R_invalid_socket(s))  return -1;
-    R_set_cloexec(s);
 
 #define CLOSE_N_RETURN(_ST_) { R_close_socket(s); return(_ST_); }
 

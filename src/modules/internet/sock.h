@@ -47,6 +47,7 @@ ssize_t Sock_write(int fd, const void *buf, size_t nbytes, Sock_error_t perr);
 # include<winsock2.h>
 #endif
 
+SOCKET R_new_client_socket(int protocol);
 int R_close_socket(SOCKET s);
 int R_invalid_socket(SOCKET s);
 int R_socket_error(int s);
@@ -56,7 +57,6 @@ int R_socket_errno(void);
 char *R_socket_strerror(int errnum);
 int R_set_nonblocking(SOCKET s);
 int R_set_nodelay(SOCKET s);
-int R_set_cloexec(SOCKET s);
 
 /* R interface (Rsock.c) :*/
 void in_Rsockopen(int *port);
