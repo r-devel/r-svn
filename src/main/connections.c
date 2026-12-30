@@ -477,6 +477,7 @@ int dummy_vfprintf(Rconnection con, const char *format, va_list ap)
     int res;
     const void *vmax = NULL; /* -Wall*/
     int usedVasprintf = FALSE;
+    Rboolean failed = FALSE;
     va_list aq;
 
     va_copy(aq, ap);
@@ -533,13 +534,19 @@ int dummy_vfprintf(Rconnection con, const char *format, va_list ap)
 		warning(_("invalid char string in output conversion"));
 	    }
 	    *ob = '\0';
-	    con->write(outbuf, 1, ob - outbuf, con);
+	    if(con->write(outbuf, 1, ob - outbuf, con) < (size_t)(ob - outbuf))
+		failed = TRUE;
 	} while(again && inb > 0);  /* it seems some iconv signal -1 on
 				       zero-length input */
-    } else
-	con->write(b, 1, res, con);
+    } else {
+	if(con->write(b, 1, res, con) < (size_t) res)
+	    failed = TRUE;
+    }
     if(vmax) vmaxset(vmax);
     if(usedVasprintf) free(b);
+    /* after the buffer is released: the warning may be turned into an error */
+    if(failed)
+	warning(_("problem writing to connection"));
     return res;
 }
 

@@ -29,4 +29,24 @@ while(isIncomplete(incoming)) {
 close(incoming)
 stopifnot(identical(r, "hello")) # r was character(0) in error
 
+
+## writeLines() and cat() to a socket connection whose peer is not reading
+sock <- NULL
+for(p in round(runif(100, 27000, 28000))) {
+  sock <- tryCatch(serverSocket(p), error= function(e) NULL)
+  if (!is.null(sock)) break
+}
+stopifnot(!is.null(sock))
+outgoing <- socketConnection("localhost", p, blocking = TRUE, timeout = 1)
+incoming <- socketAccept(sock)
+close(sock)
+x <- strrep("x", 2e7)
+## repeated, as Windows accepts the first writes whole, whatever their size
+w1 <- tryCatch(for(i in 1:10) writeLines(x, outgoing), warning = conditionMessage)
+w2 <- tryCatch(cat(x, file = outgoing), warning = conditionMessage)
+close(outgoing)
+close(incoming)
+stopifnot(is.character(w1), is.character(w2))
+## both returned silently, with most of the data unsent, in R <= 4.6.2
+
 proc.time()
