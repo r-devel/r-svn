@@ -744,6 +744,11 @@
       time stamp, fixing \PR{19434}.
 
       \item Named (package or \R) version vectors are printed with names now.
+
+      \item \code{quantile(x, .., type = <k>)} gains a new \code{hfuzz}
+      argument, positive by default, back compatible with \code{hfuzz = 0},
+      all relevant only for the non-default discontinuous types 1, 2, or 3,
+      fixing \PR{19442} by \I{Naoyuki Umetani}.
     }
   }
 }
