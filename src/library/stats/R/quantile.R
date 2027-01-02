@@ -1,7 +1,7 @@
 #  File src/library/stats/R/quantile.R
-#  Part of the R package, https://www.R-project.org
+#  Part of R, https://www.R-project.org
 #
-#  Copyright (C) 1995-2025 The R Core Team
+#  Copyright (C) 1995-2027 The R Core Team
 #
 #  This program is free software; you can redistribute it and/or modify
 #  it under the terms of the GNU General Public License as published by
@@ -24,7 +24,7 @@ quantile.POSIXt <- function(x, ...)
 quantile.default <-
     function(x, probs = seq(0, 1, 0.25), na.rm = FALSE, names = TRUE,
              type = 7L, digits = 7,
-             fuzz = if(type == 7L) 0 else 4 * .Machine$double.eps, ...)
+             fuzz = if(type == 7L) 0 else 4 * .Machine$double.eps, hfuzz = fuzz, ...)
 {
     if(length(type) != 1L || is.na(type) || !is.numeric(type) || !any(type == 1:9))
         stop("'type' must be an integer in 1..9")
@@ -71,10 +71,10 @@ quantile.default <-
                 nppm <- if (type == 3L) n * probs - .5 # n * probs + m; m = -0.5
                         else            n * probs      #                m = 0
                 j <- floorF(nppm)
-		h <- switch(type,
-			    !p.ok | (nppm > j),	# type 1
-			    ((nppm > j) + 1)/2, # type 2
-			    !p.ok | (nppm != j) | ((j %% 2L) == 1L)) # type 3
+		h <- switch(type, # PR#19442: add 'hfuzz' too in addition to use j := floorF(.)
+                            !p.ok | (nppm * (1-hfuzz) > j),	   # type 1
+                            (       (nppm * (1-hfuzz) > j) + 1)/2, # type 2
+                            !p.ok | (abs(nppm - j) > hfuzz * nppm) | ((j %% 2L) == 1L)) # type 3
             } else {
                 ## Types 4 through 9 are continuous sample qs.
                 switch(type - 3L,

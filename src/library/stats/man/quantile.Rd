@@ -1,6 +1,6 @@
 % File src/library/stats/man/quantile.Rd
-% Part of the R package, https://www.R-project.org
-% Copyright 1995-2025 R Core Team
+% Part of R, https://www.R-project.org
+% Copyright 1995-2026 R Core Team
 % Distributed under GPL 2 or later
 
 \name{quantile}
@@ -19,6 +19,7 @@ quantile(x, \dots)
 \method{quantile}{default}(x, probs = seq(0, 1, 0.25), na.rm = FALSE,
          names = TRUE, type = 7, digits = 7,
          fuzz = if(type == 7L) 0 else 4 * .Machine$double.eps,
+         hfuzz= fuzz,
          \dots)
 }
 \arguments{
@@ -39,9 +40,12 @@ quantile(x, \dots)
   \item{digits}{used only when \code{names} is true: the precision to use
     when formatting the percentages.  In \R versions up to 4.0.x, this had
     been set to \code{max(2, getOption("digits"))}, internally.}
-  \item{fuzz}{small non-negative number to protect against rounding errors
-    when \code{j <- \link{floor}(np + m)}, (\eqn{np} \dQuote{a version of}
-    \code{n * probs}, see the formula below), is computed.}
+  \item{fuzz, hfuzz}{small non-negative number to protect against rounding
+    errors; for \code{fuzz} when \code{j <- \link{floor}(np + m)},
+    (\eqn{np} \dQuote{a version of} \code{n * probs}, see the formula
+    below), is computed.  \code{hfuzz} (hard-coded to \code{0} in \R <= 4.6.z)
+    is applied for the discontinuous sample types 1, 2, and 3, see \PR{19442}.
+  }
   \item{\dots}{further arguments passed to or from other methods.}
 }
 \details{

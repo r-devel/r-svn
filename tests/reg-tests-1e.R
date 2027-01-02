@@ -5079,7 +5079,7 @@ stopifnot(identical(Sys.getenv(ch0), ch0))
 ## did return *all* env.vars in -- R <= 4.6.2
 
 
-## Socket functions with a port number above 65535
+## Socket functions with a port number above 65535 - PR#19440
 for(port in c(65536L, 1e9L, NA_integer_, -1L)) {
     msgs <- c(tryCmsg(socketConnection(port = port, open = "")),
               tryCmsg(serverSocket(port)),
@@ -5115,6 +5115,19 @@ vers # prints the names now
 out <- capture.output(print(vers))
 stopifnot(identical(names(vers),  scan(text = out[1], what="")))
 ## showed no names in R <= 4.6.z
+
+
+## quantile(*, type = {1,2,3}) gets 'hfuzz > 0', preventing some misrounding, PR#19442
+quant7 <- function(x, pr, ...) sapply(1:7, \(tp) quantile(x, probs = pr, type = tp, ...))
+x <- 1:100; pr <- 0.07
+q1ct7 <- c(7, 7.5, 7, 7, 7.5, 7.07, 7.93)
+q1cold <-c(8, 8,   q1ct7[-(1:2)])
+rbind(q7  <- quant7(x, pr),
+      q7o <- quant7(x, pr, hfuzz = 0))
+stopifnot(all.equal13(q1ct7,  unname(q7 )),
+          all.equal13(q1cold, unname(q7o)),
+          quantile(1:25, 0.58, type = 3) == 14) # was 15 in R
+## hfuzz = 0 was _hard wired_ in R <= 4.6.*
 
 
 
